@@ -1241,14 +1241,15 @@ class OptionsPage(QWidget):
         grid2 = QGridLayout()
         grid2.setHorizontalSpacing(12)
         grid2.addWidget(QLabel(tr("tr_vision_keep")), 0, 0)
-        keep = QComboBox()
+        self.keep_combo = keep = QComboBox()  # auch im VR-Panel: ⚙ → 🌐 → 💾
         for value in vision.KEEP_ALIVE:
             keep.addItem(tr("tr_vision_keep_" + value.replace("-", "forever")), value)
         keep.setCurrentIndex(max(0, keep.findData(self.cfg.get("tr_vision_keep_alive") or "2m")))
         keep.currentIndexChanged.connect(lambda _: self.set_cfg("tr_vision_keep_alive", keep.currentData()))
         grid2.addWidget(keep, 0, 1)
-        grid2.addWidget(QLabel(tr("tr_vision_url")), 1, 0)
-        grid2.addWidget(self.line_edit("tr_vision_url", vision.DEFAULT_URL), 1, 1)
+        grid2.addWidget(dim(tr("tr_vision_keep_hint")), 1, 1)
+        grid2.addWidget(QLabel(tr("tr_vision_url")), 2, 0)
+        grid2.addWidget(self.line_edit("tr_vision_url", vision.DEFAULT_URL), 2, 1)
         grid2.setColumnStretch(1, 1)
         b.addLayout(grid2)
 
@@ -1748,6 +1749,10 @@ class OptionsPage(QWidget):
             self.tr_auto_check.blockSignals(True)
             self.tr_auto_check.setChecked(bool(self.cfg["tr_auto"]))
             self.tr_auto_check.blockSignals(False)
+        if hasattr(self, "keep_combo"):  # 💾 im VR-Panel umgestellt
+            self.keep_combo.blockSignals(True)
+            self.keep_combo.setCurrentIndex(max(0, self.keep_combo.findData(self.cfg.get("tr_vision_keep_alive") or "2m")))
+            self.keep_combo.blockSignals(False)
 
     # --- LibreTranslate: läuft ein Server? -------------------------------
     def check_libre(self):

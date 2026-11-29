@@ -3,6 +3,11 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.1.5 – 2026-11-29
+
+- **💾 Graphics memory in VR:** *Free graphics memory after …* – choose when the local AI model leaves VRAM after an answer, right in VR (⚙ → 🌐 Translation) or in the desktop options.
+- **New choices:** *Right away* (most VRAM for your game), 5 min and 30 min.
+
 ## v1.1.4 – 2026-11-29
 
 - **Translation settings in VR:** ⚙ Settings has a new **🌐 Translation** section – mode, decision, services per task (Main / Translate / Explain / Answer) **with model**, and languages.

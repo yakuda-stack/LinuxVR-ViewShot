@@ -873,6 +873,8 @@ def test_task_model_own_model_per_task():
     # anderer Dienst bei Übersetzen → das Aufgaben-Modell gilt nicht für Main
     assert L.task_model(dict(cfg, tr_translate_method="deepl"), "translate", L.METHOD_VISION) == ""
     assert L.task_model_of(cfg, "translate", L.METHOD_VISION) == "translategemma:12b"
+    # „Letzte KI“ zeigt das Modell, das wirklich übersetzt hat – nicht das von Main
+    assert L.task_model_of(cfg, "explain", L.METHOD_VISION) == "translategemma:4b"
 
 
 def test_options_task_model_does_not_change_main():
@@ -960,6 +962,10 @@ def test_panel_translation_settings_in_vr(tmp_path, monkeypatch):
     pw.choose("@model:tr_translate_method")
     pw.picked(pw.pick_list.item(pw.pick_values.index("opus")))
     assert w.cfg["tr_translate_model"] == "opus" and w.cfg["tr_llm_claude_model"] == "haiku"
+    # 💾 Grafikspeicher: Sofort freigeben – Optionen ziehen nach
+    tap(find(tr("vr_keep_group")))
+    tap(find(tr("vr_keep_short_0")))
+    assert w.cfg["tr_vision_keep_alive"] == "0" and opts.keep_combo.currentData() == "0"
     # 🤖 Modus → ✋ Manuell: „Entscheidung“ verschwindet
     pw.refresh(force=True)
     tap(find(tr("tr_route")))
@@ -1335,6 +1341,10 @@ TASK_RULE_CASES = [
     ("Where is the exit?\nFollow the signs", 0),
     ("問題：日本の首都は？\nA. 東京\nB. 大阪", 6),
     ("これは何ですか？\nりんご\nみかん\nぶどう", 4),
+    ("花より○○\nお茶\n桜\n団子\n談合", 4),        # ○○ = Lücke → Frage beantworten
+    ("花よりOO\nお茶\n桜\n団子\n談合", 3),        # so liest es die OCR oft
+    ("Hello OO\nfoo\nbar", 0),
+    ("○ 正解\n× 不正解\nおわり", 1),
 ]
 
 

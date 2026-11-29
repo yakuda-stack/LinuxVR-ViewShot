@@ -731,6 +731,51 @@
    "en": "Languages",
    "fr": "Langues"
   },
+  "vr_keep_group": {
+   "de": "KI-Grafikspeicher",
+   "en": "AI graphics memory",
+   "fr": "Mémoire graphique de l'IA"
+  },
+  "tr_vision_keep": {
+   "de": "Grafikspeicher leeren nach",
+   "en": "Free graphics memory after",
+   "fr": "Libérer la mémoire graphique après"
+  },
+  "vr_keep_short_0": {
+   "de": "Sofort",
+   "en": "Right away",
+   "fr": "Tout de suite"
+  },
+  "tr_vision_keep_2m": {
+   "de": "2 min",
+   "en": "2 min",
+   "fr": "2 min"
+  },
+  "tr_vision_keep_5m": {
+   "de": "5 min",
+   "en": "5 min",
+   "fr": "5 min"
+  },
+  "tr_vision_keep_10m": {
+   "de": "10 min",
+   "en": "10 min",
+   "fr": "10 min"
+  },
+  "tr_vision_keep_30m": {
+   "de": "30 min",
+   "en": "30 min",
+   "fr": "30 min"
+  },
+  "vr_keep_short_forever1": {
+   "de": "Nie",
+   "en": "Never",
+   "fr": "Jamais"
+  },
+  "tr_vision_keep_hint": {
+   "de": "Nach der letzten Anfrage bleibt das Ollama-Modell so lange im Grafikspeicher – kürzer = VR bekommt den Speicher schneller zurück, länger = nächste Antwort schneller. Rechnen tut es nur, während es antwortet.",
+   "en": "After the last request the Ollama model stays in graphics memory this long – shorter = VR gets the memory back sooner, longer = next answer is faster. It only computes while answering.",
+   "fr": "Après la dernière requête, le modèle Ollama reste aussi longtemps en mémoire graphique – plus court = la VR récupère la mémoire plus tôt, plus long = la réponse suivante est plus rapide. Il ne calcule que pendant qu'il répond."
+  },
   "tr_m_lingva": {
    "de": "Lingva (anonym, kein Key)",
    "en": "Lingva (anonymous, no key)",
@@ -1416,6 +1461,54 @@
         "key": "tr_target",
         "label": "tr_target",
         "store": "ui"
+       }
+      ]
+     },
+     {
+      "id": "tr_keep",
+      "icon": "💾",
+      "title": "vr_keep_group",
+      "items": [
+       {
+        "type": "choice",
+        "key": "tr_vision_keep_alive",
+        "label": "tr_vision_keep",
+        "options": [
+         [
+          "0",
+          "vr_keep_short_0"
+         ],
+         [
+          "30s",
+          "=30 s"
+         ],
+         [
+          "2m",
+          "tr_vision_keep_2m"
+         ],
+         [
+          "5m",
+          "tr_vision_keep_5m"
+         ],
+         [
+          "10m",
+          "tr_vision_keep_10m"
+         ],
+         [
+          "30m",
+          "tr_vision_keep_30m"
+         ],
+         [
+          "-1",
+          "vr_keep_short_forever1"
+         ]
+        ],
+        "cols": 4,
+        "store": "ui"
+       },
+       {
+        "type": "hint",
+        "hint": "tr_vision_keep_hint"
        }
       ]
      }

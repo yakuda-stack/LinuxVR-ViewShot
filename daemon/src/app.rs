@@ -475,7 +475,9 @@ impl State {
             return;
         }
         let mut text = self.short(&self.method_name(method));
-        let model = llm::model_of(method, &self.cfg);
+        // 🧩 eigenes Modell der Aufgabe (z. B. Übersetzen 12B, Main 8B)
+        let mode = if task.is_empty() { llm::MODE_TRANSLATE } else { task };
+        let model = llm::task_model_of(&self.cfg, mode, method);
         if !model.is_empty() {
             text.push_str(&format!(" ({model})"));
         }
@@ -882,6 +884,9 @@ impl State {
                     let mut ui = self.cfg.0.clone();
                     ui.insert("tr_route".into(), Value::from(trn::route_mode(&self.cfg)));
                     ui.insert("tr_classify".into(), Value::from(trn::classify_mode(&self.cfg)));
+                    if self.cfg.s("tr_vision_keep_alive").is_empty() {
+                        ui.insert("tr_vision_keep_alive".into(), Value::from("2m"));
+                    }
                     ui
                 },
                 route_auto: trn::route_mode(&self.cfg) == trn::ROUTE_AUTO,
@@ -1221,10 +1226,12 @@ impl State {
             Action::Route(r) => self.set_route(&r),
             Action::UiSet(key, value) if key == "tr_route" => self.set_route(&value),
             Action::UiSet(key, value) => {
-                // 🌐 z. B. Entscheidung ⚡ Regeln / 🧠 Main-KI
+                // 🌐 z. B. Entscheidung ⚡ Regeln / 🧠 Main-KI · 💾 Grafikspeicher (gilt ab der nächsten Anfrage)
                 self.cfg.set(&key, value.as_str());
                 self.save_cfg(&[key.as_str()]);
-                self.retranslate();
+                if key != "tr_vision_keep_alive" {
+                    self.retranslate();
+                }
             }
             Action::UiToggle(key) => {
                 // neue Fotos automatisch übersetzen – gilt ab dem nächsten Foto

@@ -1,6 +1,19 @@
 # Changelog
 
 
+## [v1.1.5] – 2026-11-29
+- **💾 Graphics memory time for the local image LLM – now in VR too**
+  - **VR panel:** ⚙ Settings → 🌐 Translation → **💾 AI graphics memory** → *Free graphics memory after* Right away · 30 s · 2 · 5 · 10 · 30 min · Never, with a short explanation
+  - **Desktop app:** *Options → Translation → Local image LLM* – same choices + explanation below the dropdown
+  - **Clearer name:** *Keep in graphics memory* is now **Free graphics memory after …** (*Always* → *Never*)
+  - **New:** *Right away* (`0`, Ollama unloads the model straight after the answer – saves the most VRAM, loads again every time), **5 min** and **30 min**
+  - The model only computes while it answers – this setting is just how long it stays in VRAM after the last request (shorter = VR gets the memory back sooner, longer = next answer is faster)
+  - Applies from the next request, nothing is translated again. Changes in VR show up in the desktop options right away
+  - Same in the app and the background service (`UI/core/vision.py`, `UI/core/vr_settings.py`, `daemon/src/panel.rs`) – **needs a service rebuild**
+- **Fix: ⚡ Rules didn't see fill-in quizzes like 「花より○○」** – the photo was only translated instead of answered. **○○ (two or more circles in a row) now counts as a gap**, like `___` or `□` → 🤖 automatic sends it to *Answer question*. Also when the OCR reads the circles as `OO` / `00` behind Japanese/Chinese characters (app + service: `UI/core/task_rules.py`, `daemon/src/tr/rules.rs`)
+- **Fix: *Last AI* showed the wrong model** – with Main and Translate on the same AI (e.g. Main `qwen3-vl:8b`, Translate `translategemma:12b`) it always showed the Main model, although the translation was really done by the Translate model. Now it shows the model that actually answered (app + service)
+
+
 ## [v1.1.4] – 2026-11-29
 - **🌐 Translation settings in VR** – no need to take off the headset to switch services anymore
   - **Side panel** (🌐 Translation tab): new **Decision ⚡ Rules / 🧠 Main AI** (only shown in 🤖 automatic mode) and **✔ Translate new photos** on/off (`tr_auto`)

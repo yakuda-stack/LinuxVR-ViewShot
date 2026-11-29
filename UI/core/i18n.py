@@ -589,12 +589,23 @@ TEXTS = {
                               "systemctl enable --now ollama"},
     "tr_vision_pull_manual": {"de": "Kein Terminal/Ollama gefunden – selbst ausführen: ollama pull {model}",
                               "en": "No terminal/Ollama found – run it yourself: ollama pull {model}"},
-    "tr_vision_keep":  {"de": "Im Grafikspeicher lassen", "en": "Keep in graphics memory"},
+    "tr_vision_keep":  {"de": "Grafikspeicher leeren nach", "en": "Free graphics memory after"},
+    "vr_keep_group":   {"de": "KI-Grafikspeicher", "en": "AI graphics memory"},
+    "tr_vision_keep_0": {"de": "Sofort (spart am meisten, lädt jedes Mal neu)",
+                         "en": "Right away (saves the most, loads again every time)"},
     "tr_vision_keep_30s": {"de": "30 s (VR bekommt den Speicher schnell zurück)",
                            "en": "30 s (VR gets the memory back quickly)"},
     "tr_vision_keep_2m": {"de": "2 min", "en": "2 min"},
+    "tr_vision_keep_5m": {"de": "5 min", "en": "5 min"},
     "tr_vision_keep_10m": {"de": "10 min", "en": "10 min"},
-    "tr_vision_keep_forever1": {"de": "Immer (schnellste Antwort)", "en": "Always (fastest answer)"},
+    "tr_vision_keep_30m": {"de": "30 min", "en": "30 min"},
+    "tr_vision_keep_hint": {"de": "Nach der letzten Anfrage bleibt das Ollama-Modell so lange im Grafikspeicher – "
+                                  "kürzer = VR bekommt den Speicher schneller zurück, länger = nächste Antwort schneller. "
+                                  "Rechnen tut es nur, während es antwortet.",
+                            "en": "After the last request the Ollama model stays in graphics memory this long – "
+                                  "shorter = VR gets the memory back sooner, longer = next answer is faster. "
+                                  "It only computes while answering."},
+    "tr_vision_keep_forever1": {"de": "Nie (schnellste Antwort)", "en": "Never (fastest answer)"},
     "tr_vision_url":   {"de": "Adresse",          "en": "Address"},
     "panel_card":      {"de": "Übersetzungs-Panel in VR", "en": "Translation panel in VR"},
     "panel_hint":      {"de": "Ein Fenster in VR: oben das Foto mit Nummern ①②③ auf den Textzeilen, darunter "
@@ -629,6 +640,8 @@ TEXTS = {
     "vr_tr_languages": {"de": "Sprachen", "en": "Languages"},
     "vr_tr_route_noai": {"de": "Nur ✋ Manuell – Main ist keine KI", "en": "Only ✋ Manual – main is not an AI"},
     "vr_tr_auto_short": {"de": "Neue Fotos übersetzen", "en": "Translate new photos"},
+    "vr_keep_short_0": {"de": "Sofort", "en": "Right away"},
+    "vr_keep_short_forever1": {"de": "Nie", "en": "Never"},
     "tr_classify_short_rules": {"de": "⚡ Regeln", "en": "⚡ Rules"},
     "tr_classify_short_ai": {"de": "🧠 Main-KI", "en": "🧠 Main AI"},
     "vr_overlay_short": {"de": "🥽 Overlay", "en": "🥽 Overlay"},

@@ -846,6 +846,8 @@ class VRPanel(QWidget):
                 value = translation.route_mode(cfg)
             elif key == "tr_classify":
                 value = translation.classify_mode(cfg)
+            elif key == "tr_vision_keep_alive":
+                value = value or "2m"
         else:
             value = lcfg.get(key, layer_config.DEFAULTS.get(key))
         if item.get("noai") and not llm.is_llm(cfg.get("tr_method", "")):
@@ -933,6 +935,11 @@ class VRPanel(QWidget):
                                 f"border-radius: 10px; min-height: 44px; font-size: 22px; color: #10131a; }}")
                 row.addWidget(b, 1)
             col.addLayout(row)
+        elif kind == "hint":
+            hint = QLabel(tr(item["hint"]))  # grauer Erklärtext
+            hint.setObjectName("dim")
+            hint.setWordWrap(True)
+            col.addWidget(hint)
         elif kind == "list":
             hint = QLabel(tr(item["hint"]))
             hint.setObjectName("dim")
@@ -1950,7 +1957,7 @@ class VRPanel(QWidget):
         p.fill_method_combo()
         p.sync_combos()
         p.settings_changed.emit()
-        if key != "tr_auto":  # an/aus gilt erst fürs nächste Foto
+        if key not in ("tr_auto", "tr_vision_keep_alive"):  # gilt erst fürs nächste Foto / die nächste Anfrage
             p.clear_translation()
             p.start_translation()
 

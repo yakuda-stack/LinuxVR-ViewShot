@@ -220,7 +220,7 @@ class TranslationMixin:
             return
         short = lambda t: t.split(" (")[0].removeprefix("KI: ").removeprefix("AI: ").removeprefix("IA : ")  # noqa: E731
         text = short(tr("tr_m_" + method))
-        model = llm.model_of(method, self.cfg)
+        model = llm.task_model_of(self.cfg, task or llm.MODE_TRANSLATE, method)  # 🧩 eigenes Modell der Aufgabe
         if model:
             text += f" ({model})"
         if task and task != llm.MODE_TRANSLATE:

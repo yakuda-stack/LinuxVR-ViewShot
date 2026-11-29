@@ -32,7 +32,9 @@ RECOMMENDED = {"translategemma:12b": "tr_model_best_translate",
                "translategemma:4b": "tr_model_good_translate"}
 # Wie lange Ollama das Modell nach der letzten Anfrage im Grafikspeicher behält.
 # Kurz = VR hat den Speicher schnell wieder, lang = nächste Anfrage schneller.
-KEEP_ALIVE = ["30s", "2m", "10m", "-1"]  # -1 = immer
+# Auswahl in Optionen → Übersetzung und im VR-Panel (⚙ → 🌐 → 💾): "0" = gleich nach der
+# Antwort freigeben (jedes Mal neu laden), "-1" = immer behalten
+KEEP_ALIVE = ["0", "30s", "2m", "5m", "10m", "30m", "-1"]
 NO_TEXT = "NO_TEXT"
 MAX_IMAGE = 1600  # längere Seite fürs Bild-LLM (größer bringt nichts, kostet nur Zeit)
 # Namen typischer Bild-Modelle (falls Ollama zu alt ist, um "capabilities" zu melden)

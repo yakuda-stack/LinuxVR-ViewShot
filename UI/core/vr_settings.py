@@ -17,6 +17,7 @@ Einträge (alle Werte aus layer.json):
     actions  actions [[name, label]]           ✥ Verschieben, ⟲ Position
     colors   key                               🔘 Farben zum Antippen
     list     key, hint, empty                  Liste, antippen = entfernen
+    hint     hint                              grauer Erklärtext
     pick     key, label                        [Wert ▸] öffnet die Auswahl-Liste im Panel;
                                                bei KIs mit Modell daneben [Modell ▸]
 Texte in options: "=1:1" = genau so anzeigen, sonst i18n-Schlüssel.
@@ -26,7 +27,7 @@ when  "auto" = nur zeigen, wenn der Modus 🤖 Automatisch gilt (Main ist eine K
 noai  i18n-Schlüssel: statt der Knöpfe dieser Hinweis, wenn Main keine KI ist.
 """
 
-from core import layer_config
+from core import layer_config, vision
 
 
 def _toggle(key: str, label: str) -> dict:
@@ -56,6 +57,9 @@ def _group(gid: str, icon: str, title: str, items: list) -> dict:
 
 
 COMBOS = [(c, "combo_short_" + c) for c in layer_config.COMBOS]
+
+# 💾 Kurze Texte für VR (die langen aus Optionen → Übersetzung passen nicht auf die Knöpfe)
+KEEP_SHORT = {"0": "vr_keep_short_0", "30s": "=30 s", "-1": "vr_keep_short_forever1"}
 
 TABS = [
     {"id": "shot", "label": "vr_tab_shot", "groups": [
@@ -119,6 +123,12 @@ TABS = [
         _group("tr_lang", "🗣", "vr_tr_languages", [
             _pick("tr_source", "tr_source"),
             _pick("tr_target", "tr_target"),
+        ]),
+        # 💾 Lokales Bild-LLM (Ollama): wie lange das Modell nach der letzten Anfrage im Grafikspeicher bleibt
+        _group("tr_keep", "💾", "vr_keep_group", [
+            _ui(_choice("tr_vision_keep_alive", "tr_vision_keep", [(v, KEEP_SHORT.get(v, "tr_vision_keep_" + v))
+                                                       for v in vision.KEEP_ALIVE], cols=4)),
+            {"type": "hint", "hint": "tr_vision_keep_hint"},
         ]),
     ]},
 ]

@@ -8,7 +8,7 @@ Punkte sammeln statt einer einzigen Bedingung – ab MIN_SCORE Punkten = Quiz:
     Zeile endet mit ? / か / 吗 …          +2
     Fragewort am Zeilenanfang (wer, what …) +1
     ≥ 2 Antwort-Optionen (A) B) 1. ① …)    +2
-    Lücke (___, □, （　）)                  +3
+    Lücke (___, □, （　）, ○○)              +3   ○○ = Platzhalter „花より○○“ (OCR: 花よりOO)
     ○ / 〇 (Japan: richtig/falsch)          +1
     Wort wie Quiz / Rätsel / 問題            +1
     ≥ 2 kurze Zeilen nach der Frage         +1  (sehen aus wie Antworten)
@@ -25,6 +25,9 @@ MIN_SCORE = 3
 QUESTION_ENDS = ("?", "？", "か", "か。", "吗", "吗。", "까", "까?")
 BLANKS = ("___", "＿＿", "□", "（　）", "(  )", "( )")
 YES_NO_MARKS = ("○", "〇")
+# ○○ als Lücke: zwei oder mehr Kreise hintereinander (花より○○) – die OCR liest sie hinter
+# japanischen/chinesischen Zeichen oft als „OO“ / „00“ (nur am Zeilen-/Satzende, sonst zu riskant)
+CIRCLE_BLANK = re.compile(r"[○〇◯]{2,}|[\u3040-\u30ff\u3400-\u9fff]\s*[OoＯｏ0０]{2,}\s*(?:$|[。？?])", re.M)
 QUIZ_WORDS = ("quiz", "rätsel", "riddle", "trivia", "question", "frage", "énigme", "devinette",
               "問題", "クイズ", "问题", "퀴즈")
 # Erstes Wort einer Zeile (klein, ohne ¿ ¡)
@@ -77,7 +80,7 @@ def quiz_score(text: str) -> int:
     low = text.lower()
     questions = [i for i, line in enumerate(lines) if _is_question(line)]
     options = sum(1 for line in lines if OPTION.match(line))
-    blank = any(b in text for b in BLANKS)
+    blank = any(b in text for b in BLANKS) or bool(CIRCLE_BLANK.search(text))
 
     score = 0
     if questions:

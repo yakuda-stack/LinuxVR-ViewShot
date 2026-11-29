@@ -38,6 +38,14 @@ fn option_re() -> &'static Regex {
     })
 }
 
+/// ○○ als Lücke (花より○○) – OCR liest sie hinter CJK-Zeichen oft als „OO“ / „00“ (wie task_rules.CIRCLE_BLANK)
+fn circle_blank_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?m)[○〇◯]{2,}|[\u{3040}-\u{30ff}\u{3400}-\u{9fff}]\s*[OoＯｏ0０]{2,}\s*(?:$|[。？?])").unwrap()
+    })
+}
+
 fn lines(text: &str) -> Vec<String> {
     crate::ocr::splitlines(text).into_iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect()
 }
@@ -67,7 +75,7 @@ pub fn quiz_score(text: &str) -> u32 {
     let low = text.to_lowercase();
     let questions: Vec<usize> = (0..lines.len()).filter(|&i| is_question(&lines[i])).collect();
     let options = lines.iter().filter(|l| option_re().is_match(l)).count();
-    let blank = BLANKS.iter().any(|b| text.contains(b));
+    let blank = BLANKS.iter().any(|b| text.contains(b)) || circle_blank_re().is_match(text);
 
     let mut score = 0;
     if !questions.is_empty() {
@@ -110,7 +118,7 @@ mod tests {
     /// Gleiche Beispiele wie tests/test_core.py (test_task_rules)
     #[test]
     fn same_scores_as_app() {
-        let cases: [(&str, u32); 9] = [
+        let cases: [(&str, u32); 13] = [
             ("Welches Tier?\nHund\nKatze", 4),
             ("Willkommen\nim Hotel", 0),
             ("Hello? Is anyone there?\nI heard something.\nLet's go.", 2),
@@ -120,6 +128,10 @@ mod tests {
             ("Where is the exit?\nFollow the signs", 0),
             ("問題：日本の首都は？\nA. 東京\nB. 大阪", 6),
             ("これは何ですか？\nりんご\nみかん\nぶどう", 4),
+            ("花より○○\nお茶\n桜\n団子\n談合", 4),
+            ("花よりOO\nお茶\n桜\n団子\n談合", 3),
+            ("Hello OO\nfoo\nbar", 0),
+            ("○ 正解\n× 不正解\nおわり", 1),
         ];
         for (text, score) in cases {
             assert_eq!(quiz_score(text), score, "{text:?}");

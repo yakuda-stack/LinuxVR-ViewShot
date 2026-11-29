@@ -1626,6 +1626,11 @@ fn setting_item(l: &mut Layout, v: &View, s: &SettingsView, item: &serde_json::V
             }
             y + BTN_H
         }
+        "hint" => {
+            // grauer Erklärtext
+            let dim = Style::new(16.0, false, SECTION);
+            y + l.label(&t(item["hint"].as_str().unwrap_or("")), mx, y, inner, dim)
+        }
         "list" => {
             let dim = Style::new(16.0, false, SECTION);
             y += l.label(&t(item["hint"].as_str().unwrap_or("")), mx, y, inner, dim) + 6.0;
@@ -1969,6 +1974,14 @@ mod tests {
         let (_, hits, _) = render(&mut f, &tr_settings("tr_lang", true, true), &Pics::default()).unwrap();
         assert!(hits.iter().any(|h| h.1 == Action::Choose(Choice::Source)) && hits.iter().any(|h| h.1 == Action::Choose(Choice::Target)));
         assert_eq!(pick_choice("tr_explain_method"), Some(Choice::Task("tr_explain_method")));
+        // 💾 Grafikspeicher: 7 Knöpfe (Sofort … Immer) + Erklärtext
+        let (c, hits, _) = render(&mut f, &tr_settings("tr_keep", true, true), &Pics::default()).unwrap();
+        let keep: Vec<_> = hits.iter().filter(|h| matches!(&h.1, Action::UiSet(k, _) if k == "tr_vision_keep_alive")).collect();
+        assert_eq!(keep.len(), 7);
+        assert!(hits.iter().any(|h| h.1 == Action::UiSet("tr_vision_keep_alive".into(), "0".into())));
+        if let Some(out) = std::env::var_os("PANEL_OUT_KEEP") {
+            c.save(std::path::Path::new(&out), &[]).unwrap();
+        }
     }
 
     #[test]
