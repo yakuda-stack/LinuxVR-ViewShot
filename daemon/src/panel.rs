@@ -85,6 +85,23 @@ pub enum Choice {
     Source,
     Target,
     Mode,
+    /// 🧩 Dienst für eine Aufgabe (tr_translate_method / tr_explain_method / tr_answer_method)
+    Task(&'static str),
+    /// 🧩 Modell für diese Auswahl („tr_method“ = Main, sonst eine aus TASK_PICKS)
+    Model(&'static str),
+}
+
+/// 🧩 Dienst je Aufgabe (Schlüssel in ui.json) – wie vr_settings.TASK_PICKS
+pub const TASK_PICKS: [&str; 3] = ["tr_translate_method", "tr_explain_method", "tr_answer_method"];
+
+/// ⚙ → 🌐 Übersetzung: welche Auswahl-Liste ein „pick“-Eintrag öffnet
+pub fn pick_choice(key: &str) -> Option<Choice> {
+    match key {
+        "tr_method" => Some(Choice::Method),
+        "tr_source" => Some(Choice::Source),
+        "tr_target" => Some(Choice::Target),
+        _ => TASK_PICKS.iter().find(|k| **k == key).map(|k| Choice::Task(k)),
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -117,6 +134,10 @@ pub enum Action {
     /// 🚫 Liste: (Schlüssel, Eintrag) entfernen
     ListRemove(String, String),
     Route(String),
+    /// 🌐 ui.json-Wert (tr_route / tr_classify) – wie Optionen → Übersetzung
+    UiSet(String, String),
+    /// 🌐 ui.json an/aus (tr_auto = neue Fotos automatisch übersetzen)
+    UiToggle(String),
     Page(i32),
     /// Tab-Leiste ganz unten: zu dieser Seite
     Goto(Page),
@@ -285,6 +306,23 @@ pub struct SettingsView {
     pub size_cm: Option<i32>,
     /// 🔘 Knopf-Größe (cm, None = Knopf war noch nie in VR)
     pub button_cm: Option<i32>,
+    /// 🌐 ui.json (tr_route / tr_classify schon als gültiger Modus)
+    pub ui: serde_json::Map<String, serde_json::Value>,
+    /// 🤖 Automatisch gilt (Main ist eine KI und Modus = auto)
+    pub route_auto: bool,
+    /// Main ist eine KI (sonst geht nur ✋ Manuell)
+    pub main_ai: bool,
+    /// 🧩 Knöpfe der „pick“-Einträge: Text + evtl. Modell-Knopf
+    pub picks: Vec<Pick>,
+}
+
+/// 🧩 „pick“-Eintrag: [Wert ▸] und bei KIs mit Modell [Modell ▸]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Pick {
+    pub key: String,
+    pub text: String,
+    /// Modell-Knopf: (Auswahl-Schlüssel für Choice::Model, angezeigtes Modell)
+    pub model: Option<(&'static str, String)>,
 }
 
 /// Alles, was man im Panel sieht
@@ -323,6 +361,10 @@ pub struct View {
     /// 🖐 Rahmen-Geste on / auto / off und 🥽 Overlay – schnell im Seitenpanel umschaltbar
     pub gesture_mode: String,
     pub overlay: bool,
+    /// 🤖 Entscheidung ⚡ Regeln / 🧠 Main-KI (None = nicht 🤖 Automatisch → nicht zeigen)
+    pub classify: Option<String>,
+    /// neue Fotos automatisch übersetzen
+    pub tr_auto: bool,
     /// Hauptseite: Übersetzung / Galerie
     pub page: Page,
     pub gallery: Option<GalleryView>,
@@ -788,20 +830,29 @@ fn side_panel(l: &mut Layout, v: &View) -> f32 {
         l.button(&format!("{mode}  ▸"), x, y, w, false, Action::Choose(Choice::Mode));
         y += BTN_H + GAP;
     }
+    let section = Style::new(16.0, false, SECTION);
+    let (mx, mw) = (l.mx, l.w);
+    // 🤖 Automatisch: wer entscheidet? ⚡ Regeln / 🧠 Main-KI (wie Optionen → Übersetzung)
+    if let Some(classify) = &v.classify {
+        y += l.label(&tr(lang, "tr_classify", &[]), x, y, w, section) + 4.0;
+        let options = spec_options(lang, "tr_classify");
+        l.mx = x;
+        l.w = w;
+        y = l.choices(y, &options, classify, |m| Action::UiSet("tr_classify".into(), m.to_string())) + GAP;
+        l.mx = mx;
+        l.w = mw;
+    }
+    // neue Fotos automatisch übersetzen an/aus
+    let text = format!("{}  {}", if v.tr_auto { "✔" } else { "✕" }, tr(lang, "vr_tr_auto_short", &[]));
+    l.button(&text, x, y, w, v.tr_auto, Action::UiToggle("tr_auto".into()));
+    y += BTN_H + GAP;
     let dim = Style::new(16.0, false, DIM);
     let last = format!("{}:  {}", tr(lang, "tr_last_ai", &[]), v.last_ai);
     y += l.label(&last, x, y, w, dim) + GAP + 4.0;
 
     // 🖐 Rahmen-Geste (🔫 Auto = Waffen-Schutz) und 🥽 Overlay – schnell umschalten
-    let section = Style::new(16.0, false, SECTION);
     y += l.label(&tr(lang, "gesture_mode", &[]), x, y, w, section) + 4.0;
-    let options: Vec<(String, String)> = spec_item("gesture_mode")
-        .and_then(|i| i["options"].as_array())
-        .into_iter()
-        .flatten()
-        .map(|o| (o[0].as_str().unwrap_or("").to_string(), spec_text(lang, o[1].as_str().unwrap_or(""))))
-        .collect();
-    let (mx, mw) = (l.mx, l.w);
+    let options = spec_options(lang, "gesture_mode");
     l.mx = x;
     l.w = w;
     y = l.choices(y, &options, &v.gesture_mode, |m| Action::Layer("gesture_mode".into(), m.to_string())) + GAP;
@@ -1299,6 +1350,16 @@ fn spec_text(lang: &str, key: &str) -> String {
     }
 }
 
+/// Knöpfe (Wert, Text) eines „choice“-Eintrags der Einstellungs-Liste
+fn spec_options(lang: &str, key: &str) -> Vec<(String, String)> {
+    spec_item(key)
+        .and_then(|i| i["options"].as_array())
+        .into_iter()
+        .flatten()
+        .map(|o| (o[0].as_str().unwrap_or("").to_string(), spec_text(lang, o[1].as_str().unwrap_or(""))))
+        .collect()
+}
+
 /// Zahl aus layer.json (true/false zählt als 1/0, fehlt → 0)
 fn layer_num(layer: &serde_json::Map<String, serde_json::Value>, key: &str) -> i64 {
     match layer.get(key) {
@@ -1414,6 +1475,9 @@ fn settings_content(l: &mut Layout, v: &View, s: &SettingsView) -> f32 {
         let text = if icon.is_empty() { name } else { format!("{icon}  {name}") };
         y += l.label(&text, l.mx, y, l.w, Style::new(22.0, true, HEAD)) + GAP;
         for item in group["items"].as_array().into_iter().flatten() {
+            if item["when"].as_str() == Some("auto") && !s.route_auto {
+                continue; // z. B. „Entscheidung“ gibt es nur bei 🤖 Automatisch
+            }
             y = setting_item(l, v, s, item, y) + 10.0;
         }
         y - 10.0
@@ -1437,11 +1501,33 @@ fn setting_item(l: &mut Layout, v: &View, s: &SettingsView, item: &serde_json::V
     let t = |k: &str| tr(lang, k, &[]);
     let key = item["key"].as_str().unwrap_or("");
     let label = item["label"].as_str().unwrap_or("");
+    // 🌐 Übersetzung: Wert steht in ui.json (Optionen → Übersetzung), nicht in layer.json
+    let ui = item["store"].as_str() == Some("ui");
+    let values = if ui { &s.ui } else { &s.layer };
+    if let Some(noai) = item["noai"].as_str().filter(|_| !s.main_ai) {
+        return y + l.label(&t(noai), mx, y, inner, section); // z. B. Modus: nur ✋ Manuell
+    }
     match item["type"].as_str().unwrap_or("") {
         "toggle" => {
-            let on = layer_num(&s.layer, key) != 0;
+            let on = layer_num(values, key) != 0;
             let text = format!("{}  {}", if on { "✔" } else { "✕" }, t(label));
-            l.button(&text, mx, y, inner, on, Action::Toggle(key.to_string()));
+            let action = if ui { Action::UiToggle(key.to_string()) } else { Action::Toggle(key.to_string()) };
+            l.button(&text, mx, y, inner, on, action);
+            y + BTN_H
+        }
+        "pick" => {
+            // 🧩 [Dienst ▸] [Modell ▸] – antippen öffnet die Auswahl-Liste
+            y += l.label(&t(label), mx, y, inner, section) + 4.0;
+            let Some(p) = s.picks.iter().find(|p| p.key == key) else { return y };
+            let gap = 8.0;
+            let mw = if p.model.is_some() { ((inner - gap) * 0.4).round() } else { 0.0 };
+            let bw = if p.model.is_some() { inner - gap - mw } else { inner };
+            if let Some(c) = pick_choice(key) {
+                l.button(&format!("{}  ▸", p.text), mx, y, bw, false, Action::Choose(c));
+            }
+            if let Some((pick, text)) = &p.model {
+                l.button(&format!("{text}  ▸"), mx + bw + gap, y, mw, false, Action::Choose(Choice::Model(pick)));
+            }
             y + BTN_H
         }
         "choice" => {
@@ -1458,9 +1544,11 @@ fn setting_item(l: &mut Layout, v: &View, s: &SettingsView, item: &serde_json::V
                 0 => options.len().max(1),
                 n => n,
             };
-            let chosen = layer_str(&s.layer, key);
+            let chosen = layer_str(values, key);
             let make = |value: &str| {
-                if key == "panel_anchor" {
+                if ui {
+                    Action::UiSet(key.to_string(), value.to_string())
+                } else if key == "panel_anchor" {
                     Action::Anchor(value.to_string())
                 } else {
                     Action::Layer(key.to_string(), value.to_string())
@@ -1728,6 +1816,15 @@ mod tests {
                   Action::Layer("gesture_mode".into(), "auto".into())] {
             assert!(hits.iter().any(|h| h.1 == a), "{a:?} fehlt");
         }
+        // 🌐 neue Fotos übersetzen immer da, ⚡ Regeln / 🧠 Main-KI nur bei 🤖 Automatisch
+        assert!(hits.iter().any(|h| h.1 == Action::UiToggle("tr_auto".into())));
+        assert!(!hits.iter().any(|h| matches!(&h.1, Action::UiSet(k, _) if k == "tr_classify")));
+        let (c_auto, hits_auto, _) =
+            render(&mut f, &View { classify: Some("rules".into()), tr_auto: true, ..view() }, &Pics::default()).unwrap();
+        assert!(hits_auto.iter().any(|h| h.1 == Action::UiSet("tr_classify".into(), "ai".into())));
+        if let Some(out) = std::env::var_os("PANEL_OUT_SIDE") {
+            c_auto.save(std::path::Path::new(&out), &[]).unwrap();
+        }
         // eingeklappt: nur die Leiste „Einstellungen“ – antippen klappt wieder auf
         let (c_closed, hits_closed, _) = render(&mut f, &View { side_closed: true, ..view() }, &Pics::default()).unwrap();
         assert_eq!(c_closed.pix.width(), c.pix.width(), "Breite bleibt gleich");
@@ -1781,6 +1878,7 @@ mod tests {
                 size_page: Page::Translate,
                 size_cm: Some(32),
                 button_cm: Some(5),
+                ..SettingsView::default()
             }),
             fixed_height: Some(300.0),
             ..view()
@@ -1829,6 +1927,48 @@ mod tests {
         if let Some(out) = std::env::var_os("PANEL_OUT2") {
             c.save(std::path::Path::new(&out), &[]).unwrap();
         }
+        // ⚙ → 🌐 Übersetzung: Modus / Entscheidung (nur 🤖) / neue Fotos · Dienste mit Modell · Sprachen
+        let tr_settings = |open: &str, auto: bool, main_ai: bool| {
+            let mut v = settings("tr", Some(open));
+            let s = v.settings.as_mut().unwrap();
+            s.ui = serde_json::from_str(crate::settings::UI_DEFAULTS).unwrap();
+            s.ui.insert("tr_route".into(), (if auto { "auto" } else { "manual" }).into());
+            s.route_auto = auto;
+            s.main_ai = main_ai;
+            s.picks = vec![
+                Pick { key: "tr_method".into(), text: "Lokales Bild-LLM".into(), model: Some(("tr_method", "qwen2.5vl:7b".into())) },
+                Pick { key: "tr_translate_method".into(), text: "Wie Main".into(), model: None },
+                Pick { key: "tr_explain_method".into(), text: "Claude Code".into(), model: Some(("tr_explain_method", "sonnet".into())) },
+                Pick { key: "tr_answer_method".into(), text: "Wie Main".into(), model: None },
+                Pick { key: "tr_source".into(), text: "Automatisch erkennen".into(), model: None },
+                Pick { key: "tr_target".into(), text: "Deutsch".into(), model: None },
+            ];
+            v
+        };
+        let (c, hits, _) = render(&mut f, &tr_settings("tr_mode", true, true), &Pics::default()).unwrap();
+        for a in [Action::UiSet("tr_route".into(), "manual".into()), Action::UiSet("tr_classify".into(), "ai".into()),
+                  Action::UiToggle("tr_auto".into()), Action::Group("tr_services".into()), Action::FoldTab("tr".into())] {
+            assert!(hits.iter().any(|h| h.1 == a), "{a:?} fehlt");
+        }
+        if let Some(out) = std::env::var_os("PANEL_OUT_TR") {
+            c.save(std::path::Path::new(&out), &[]).unwrap();
+        }
+        let (_, hits, _) = render(&mut f, &tr_settings("tr_mode", false, true), &Pics::default()).unwrap();
+        assert!(!hits.iter().any(|h| matches!(&h.1, Action::UiSet(k, _) if k == "tr_classify")), "Entscheidung nur bei 🤖");
+        let (_, hits, _) = render(&mut f, &tr_settings("tr_mode", false, false), &Pics::default()).unwrap();
+        assert!(!hits.iter().any(|h| matches!(&h.1, Action::UiSet(k, _) if k == "tr_route")), "ohne KI nur ✋ Manuell");
+        let (c, hits, _) = render(&mut f, &tr_settings("tr_services", true, true), &Pics::default()).unwrap();
+        for a in [Action::Choose(Choice::Method), Action::Choose(Choice::Model("tr_method")),
+                  Action::Choose(Choice::Task("tr_translate_method")), Action::Choose(Choice::Task("tr_answer_method")),
+                  Action::Choose(Choice::Model("tr_explain_method"))] {
+            assert!(hits.iter().any(|h| h.1 == a), "{a:?} fehlt");
+        }
+        if let Some(out) = std::env::var_os("PANEL_OUT_TR2") {
+            c.save(std::path::Path::new(&out), &[]).unwrap();
+        }
+        let (_, hits, _) = render(&mut f, &tr_settings("tr_lang", true, true), &Pics::default()).unwrap();
+        assert!(hits.iter().any(|h| h.1 == Action::Choose(Choice::Source)) && hits.iter().any(|h| h.1 == Action::Choose(Choice::Target)));
+        assert_eq!(pick_choice("tr_explain_method"), Some(Choice::Task("tr_explain_method")));
     }
 
     #[test]

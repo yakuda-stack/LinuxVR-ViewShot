@@ -189,7 +189,13 @@ pub fn route(cfg: &Cfg, text: &str, image: Option<&Path>, log: &mut Vec<String>,
         method = main; // 🌐 Übersetzen-Dienst nicht eingerichtet → Main übersetzt
     }
     let mut out = cfg.clone();
-    out.set("tr_method", if method.is_empty() { cfg.s("tr_method") } else { method });
+    let method = if method.is_empty() { cfg.s("tr_method") } else { method };
+    // 🧩 eigenes Modell der Aufgabe (z. B. Main 4B, Übersetzen 12B)
+    let model = llm::task_model(cfg, &mode, &method);
+    if let Some(key) = llm::model_key(&method).filter(|_| !model.is_empty()) {
+        out.set(key, model);
+    }
+    out.set("tr_method", method);
     out.set("tr_llm_mode", mode);
     out.set("_routed", auto);
     out
@@ -263,14 +269,21 @@ fn svc(method: &str, cfg: &Cfg) -> String {
     if model.is_empty() { method.to_string() } else { format!("{method}@{model}") }
 }
 
+/// Wie svc, aber für eine Aufgabe – mit ihrem eigenen Modell (falls eingestellt)
+fn task_svc(mode: &str, cfg: &Cfg) -> String {
+    let method = task_method(cfg, mode);
+    let model = llm::task_model_of(cfg, mode, &method);
+    if model.is_empty() { method } else { format!("{method}@{model}") }
+}
+
 /// Cache-Schlüssel – exakt wie translation._key in der App
 pub fn key(cfg: &Cfg) -> String {
     let main = cfg.s("tr_method");
     let mut method = svc(&main, cfg);
     let mode = mode_or_translate(cfg);
-    // 🌐 eigener Übersetzen-Dienst (nur wenn ≠ Main – sonst bleiben alte Schlüssel gleich)
-    let t = task_method(cfg, MODE_TRANSLATE);
-    let trans = if t != main { format!("translate={}", svc(&t, cfg)) } else { String::new() };
+    // 🌐 eigener Übersetzen-Dienst/-Modell (nur wenn ≠ Main – sonst bleiben alte Schlüssel gleich)
+    let t = task_svc(MODE_TRANSLATE, cfg);
+    let trans = if t != method { format!("translate={t}") } else { String::new() };
     if mode == MODE_AUTO && has_tasks(cfg) {
         method.push_str("#auto");
         if !trans.is_empty() {
@@ -279,14 +292,15 @@ pub fn key(cfg: &Cfg) -> String {
         for (m, _) in TASK_KEYS {
             let t = task_method(cfg, m);
             if !t.is_empty() {
-                method.push_str(&format!("|{m}={}{}", svc(&t, cfg), llm::prompt_version(&t, m)));
+                method.push_str(&format!("|{m}={}{}", task_svc(m, cfg), llm::prompt_version(&t, m)));
             }
         }
     } else if TASK_KEYS.iter().any(|(m, _)| *m == mode) && !task_method(cfg, &mode).is_empty() {
         let s = task_method(cfg, &mode);
+        let (main_svc, own) = (method.clone(), task_svc(&mode, cfg));
         method.push_str(&format!("#{mode}{}", llm::prompt_version(&s, &mode)));
-        if s != main {
-            method.push_str(&format!("={}", svc(&s, cfg)));
+        if own != main_svc {
+            method.push_str(&format!("={own}"));
         }
     } else if !trans.is_empty() {
         method.push_str(&format!("#{trans}"));
@@ -469,6 +483,19 @@ mod tests {
 
     fn cfg(pairs: &[(&str, &str)]) -> Cfg {
         Cfg::with_defaults(UI_DEFAULTS, None).with(pairs)
+    }
+
+    #[test]
+    fn task_model_only_for_its_task() {
+        // 🧩 Main 4B, Übersetzen mit derselben KI, aber 12B – Main bleibt 4B
+        let quiet = |_: &str, _: &str| {};
+        let c = cfg(&[("tr_method", llm::VISION), ("tr_llm_vision_model", "translategemma:4b"),
+                      ("tr_translate_method", llm::VISION), ("tr_translate_model", "translategemma:12b"),
+                      ("tr_llm_mode", MODE_TRANSLATE)]);
+        let out = route(&c, "Hallo", None, &mut Vec::new(), &quiet);
+        assert_eq!(out.s("tr_llm_vision_model"), "translategemma:12b");
+        assert_eq!(c.s("tr_llm_vision_model"), "translategemma:4b");
+        assert!(llm::task_model(&c.with(&[("tr_translate_method", "deepl")]), MODE_TRANSLATE, llm::VISION).is_empty());
     }
 
     #[test]

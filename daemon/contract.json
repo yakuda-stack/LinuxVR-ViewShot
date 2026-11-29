@@ -421,6 +421,41 @@
    "en": "Link",
    "fr": "Lien"
   },
+  "tr_classify": {
+   "de": "Entscheidung",
+   "en": "Decision",
+   "fr": "Décision"
+  },
+  "vr_tr_auto_short": {
+   "de": "Neue Fotos übersetzen",
+   "en": "Translate new photos",
+   "fr": "Traduire les nouvelles photos"
+  },
+  "tr_model": {
+   "de": "Modell",
+   "en": "Model",
+   "fr": "Modèle"
+  },
+  "tr_tasks_same": {
+   "de": "Wie Main",
+   "en": "Same as main",
+   "fr": "Comme le principal"
+  },
+  "tr_tasks_off": {
+   "de": "— aus (nur übersetzen)",
+   "en": "— off (translate only)",
+   "fr": "— désactivé (traduire seulement)"
+  },
+  "tr_model_best_translate": {
+   "de": "⭐ Am besten zum Übersetzen",
+   "en": "⭐ Best for translation",
+   "fr": "⭐ Le meilleur pour traduire"
+  },
+  "tr_model_good_translate": {
+   "de": "⭐ Gut zum Übersetzen (schnell)",
+   "en": "⭐ Good for translation (fast)",
+   "fr": "⭐ Bon pour traduire (rapide)"
+  },
   "month_1": {
    "de": "Januar",
    "en": "January",
@@ -651,6 +686,51 @@
    "en": "🥽 Show translation over the text",
    "fr": "🥽 Afficher la traduction par-dessus le texte"
   },
+  "vr_tab_tr": {
+   "de": "🌐 Übersetzung",
+   "en": "🌐 Translation",
+   "fr": "🌐 Traduction"
+  },
+  "tr_route": {
+   "de": "Modus",
+   "en": "Mode",
+   "fr": "Mode"
+  },
+  "vr_tr_route_noai": {
+   "de": "Nur ✋ Manuell – Main ist keine KI",
+   "en": "Only ✋ Manual – main is not an AI",
+   "fr": "Seulement ✋ Manuel – le principal n'est pas une IA"
+  },
+  "tr_classify_short_rules": {
+   "de": "⚡ Regeln",
+   "en": "⚡ Rules",
+   "fr": "⚡ Règles"
+  },
+  "tr_classify_short_ai": {
+   "de": "🧠 Main-KI",
+   "en": "🧠 Main AI",
+   "fr": "🧠 IA principale"
+  },
+  "tr_auto": {
+   "de": "Neues Foto automatisch übersetzen",
+   "en": "Translate new photos automatically",
+   "fr": "Traduire automatiquement les nouvelles photos"
+  },
+  "vr_tr_services": {
+   "de": "Dienste",
+   "en": "Services",
+   "fr": "Services"
+  },
+  "tr_main": {
+   "de": "Main",
+   "en": "Main",
+   "fr": "Principal"
+  },
+  "vr_tr_languages": {
+   "de": "Sprachen",
+   "en": "Languages",
+   "fr": "Langues"
+  },
   "tr_m_lingva": {
    "de": "Lingva (anonym, kein Key)",
    "en": "Lingva (anonymous, no key)",
@@ -818,6 +898,9 @@
    "tr_translate_method": "",
    "tr_explain_method": "",
    "tr_answer_method": "",
+   "tr_translate_model": "",
+   "tr_explain_model": "",
+   "tr_answer_model": "",
    "tr_route": "auto",
    "tr_classify": "rules",
    "tr_auto_once": "",
@@ -1232,6 +1315,111 @@
       ]
      }
     ]
+   },
+   {
+    "id": "tr",
+    "label": "vr_tab_tr",
+    "groups": [
+     {
+      "id": "tr_mode",
+      "icon": "🤖",
+      "title": "tr_route",
+      "items": [
+       {
+        "type": "choice",
+        "key": "tr_route",
+        "label": null,
+        "options": [
+         [
+          "auto",
+          "tr_route_auto"
+         ],
+         [
+          "manual",
+          "tr_route_manual"
+         ]
+        ],
+        "cols": 0,
+        "store": "ui",
+        "noai": "vr_tr_route_noai"
+       },
+       {
+        "type": "choice",
+        "key": "tr_classify",
+        "label": "tr_classify",
+        "options": [
+         [
+          "rules",
+          "tr_classify_short_rules"
+         ],
+         [
+          "ai",
+          "tr_classify_short_ai"
+         ]
+        ],
+        "cols": 0,
+        "store": "ui",
+        "when": "auto"
+       },
+       {
+        "type": "toggle",
+        "key": "tr_auto",
+        "label": "tr_auto",
+        "store": "ui"
+       }
+      ]
+     },
+     {
+      "id": "tr_services",
+      "icon": "🧩",
+      "title": "vr_tr_services",
+      "items": [
+       {
+        "type": "pick",
+        "key": "tr_method",
+        "label": "tr_main",
+        "store": "ui"
+       },
+       {
+        "type": "pick",
+        "key": "tr_translate_method",
+        "label": "tr_mode_translate",
+        "store": "ui"
+       },
+       {
+        "type": "pick",
+        "key": "tr_explain_method",
+        "label": "tr_mode_explain",
+        "store": "ui"
+       },
+       {
+        "type": "pick",
+        "key": "tr_answer_method",
+        "label": "tr_mode_answer",
+        "store": "ui"
+       }
+      ]
+     },
+     {
+      "id": "tr_lang",
+      "icon": "🗣",
+      "title": "vr_tr_languages",
+      "items": [
+       {
+        "type": "pick",
+        "key": "tr_source",
+        "label": "tr_source",
+        "store": "ui"
+       },
+       {
+        "type": "pick",
+        "key": "tr_target",
+        "label": "tr_target",
+        "store": "ui"
+       }
+      ]
+     }
+    ]
    }
   ],
   "size_pages": [
@@ -1248,6 +1436,44 @@
     "panel_settings"
    ]
   ]
+ },
+ "models": {
+  "llm_claude": [
+   "sonnet",
+   "opus",
+   "haiku"
+  ],
+  "llm_gemini": [
+   "flash",
+   "pro",
+   "flash-lite",
+   "gemini-2.5-flash",
+   "gemini-3-flash-preview"
+  ],
+  "llm_chatgpt": [
+   "gpt-5.6-luna",
+   "gpt-5.6-terra",
+   "gpt-5.6-sol",
+   "gpt-5.5"
+  ],
+  "llm_grok": [
+   "grok-4.7",
+   "grok-build-0.1"
+  ],
+  "llm_vision": [
+   "qwen2.5vl:7b",
+   "qwen2.5vl:3b",
+   "gemma3:4b",
+   "gemma3:12b",
+   "llama3.2-vision",
+   "translategemma:4b",
+   "translategemma:12b"
+  ],
+  "llm_custom": []
+ },
+ "model_badges": {
+  "translategemma:12b": "tr_model_best_translate",
+  "translategemma:4b": "tr_model_good_translate"
  },
  "keys": [
   {
@@ -1395,6 +1621,50 @@
     "tr_llm_mode": "auto"
    },
    "key": "lingva|auto|de"
+  },
+  {
+   "cfg": {
+    "tr_method": "llm_vision",
+    "tr_llm_vision_model": "translategemma:4b",
+    "tr_translate_method": "llm_vision",
+    "tr_translate_model": "translategemma:12b"
+   },
+   "key": "llm_vision@translategemma:4b#translate=llm_vision@translategemma:12b|auto|de"
+  },
+  {
+   "cfg": {
+    "tr_method": "llm_vision",
+    "tr_translate_method": "llm_vision"
+   },
+   "key": "llm_vision@qwen2.5vl:7b|auto|de"
+  },
+  {
+   "cfg": {
+    "tr_method": "llm_vision",
+    "tr_llm_mode": "auto",
+    "tr_explain_method": "llm_claude",
+    "tr_explain_model": "opus",
+    "tr_translate_method": "llm_vision",
+    "tr_translate_model": "gemma3:12b"
+   },
+   "key": "llm_vision@qwen2.5vl:7b#auto|translate=llm_vision@gemma3:12b|explain=llm_claude@opus3|answer=llm_vision@qwen2.5vl:7b4|auto|de"
+  },
+  {
+   "cfg": {
+    "tr_method": "llm_claude",
+    "tr_llm_mode": "answer",
+    "tr_answer_method": "llm_claude",
+    "tr_answer_model": "opus"
+   },
+   "key": "llm_claude@sonnet#answer4=llm_claude@opus|auto|de"
+  },
+  {
+   "cfg": {
+    "tr_method": "llm_vision",
+    "tr_translate_method": "deepl",
+    "tr_translate_model": "x"
+   },
+   "key": "llm_vision@qwen2.5vl:7b#translate=deepl|auto|de"
   }
  ],
  "prompts": [

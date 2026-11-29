@@ -7,6 +7,7 @@ nie auseinanderlaufen, kommt alles, was gleich sein MUSS, aus der App:
     i18n       Texte im VR-Panel (der Dienst baut sie beim Kompilieren ein)
     languages  Sprachen für Von/Nach
     defaults   Standardwerte aus ui.json / layer.json
+    models     Modelle je KI fürs VR-Panel (⚙ → 🌐 Übersetzung → 🧩 Dienste)
     keys       Cache-Schlüssel (translations.json) für verschiedene Einstellungen
     prompts    Prompts für die KIs (Rust-Test vergleicht Wort für Wort)
 
@@ -40,6 +41,8 @@ I18N_KEYS = [
     "vr_copied_image", "vr_link_copied", "vr_uploading", "vr_upload_failed", "vr_shared_paste", "vr_shared",
     "panel_button", "panel_button_short", "panel_open_on_shot_short", "panel_button_size",
     "vr_share_none", "vr_info_folder", "vr_info_date", "vr_info_size", "vr_info_type", "vr_info_link",
+    "tr_classify", "vr_tr_auto_short", "tr_model", "tr_tasks_same", "tr_tasks_off",
+    "tr_model_best_translate", "tr_model_good_translate",
 ] + [f"month_{m}" for m in range(1, 13)]
 
 # Keys, die der Dienst aus ui.json liest (Standardwerte müssen gleich sein)
@@ -49,7 +52,7 @@ UI_KEYS = [
     "tr_llm_claude_model", "tr_llm_gemini_model", "tr_llm_chatgpt_model", "tr_llm_grok_model", "tr_llm_custom_cmd",
     "tr_llm_custom_model",
     "tr_llm_vision_model", "tr_vision_url", "tr_vision_keep_alive", "tr_translate_method", "tr_explain_method",
-    "tr_answer_method", "tr_route", "tr_classify", "tr_auto_once", "tr_auto_once_photo", "tr_auto_once_next",
+    "tr_answer_method", "tr_translate_model", "tr_explain_model", "tr_answer_model", "tr_route", "tr_classify", "tr_auto_once", "tr_auto_once_photo", "tr_auto_once_next",
     "tr_llm_mode", "tr_llm_gemini_retry", "tr_llm_gemini_retry_s", "tr_llm_claude_retry",
     "tr_llm_claude_retry_s", "tr_llm_chatgpt_retry", "tr_llm_chatgpt_retry_s",
     "tr_llm_grok_retry", "tr_llm_grok_retry_s",
@@ -84,6 +87,15 @@ KEY_CASES = [
     {"tr_method": "libre", "tr_llm_mode": "answer", "tr_answer_method": "llm_claude"},
     {"tr_method": "libre", "tr_llm_mode": "explain"},
     {"tr_method": "lingva", "tr_llm_mode": "auto"},
+    # 🧩 eigenes Modell je Aufgabe (gleiche KI wie Main, anderes Modell)
+    {"tr_method": "llm_vision", "tr_llm_vision_model": "translategemma:4b", "tr_translate_method": "llm_vision",
+     "tr_translate_model": "translategemma:12b"},
+    {"tr_method": "llm_vision", "tr_translate_method": "llm_vision"},
+    {"tr_method": "llm_vision", "tr_llm_mode": "auto", "tr_explain_method": "llm_claude",
+     "tr_explain_model": "opus", "tr_translate_method": "llm_vision", "tr_translate_model": "gemma3:12b"},
+    {"tr_method": "llm_claude", "tr_llm_mode": "answer", "tr_answer_method": "llm_claude",
+     "tr_answer_model": "opus"},
+    {"tr_method": "llm_vision", "tr_translate_method": "deepl", "tr_translate_model": "x"},
 ]
 
 PROMPT_TEXT = "鬼の居ぬ間の○○\nせんたく\nすいじ"
@@ -133,6 +145,10 @@ def build() -> dict:
                                for k in dict.fromkeys(LAYER_KEYS + vr_settings.layer_keys())}},
         # ⚙ Einstellungs-Seite im VR-Panel (core/vr_settings.py)
         "vr_settings": {"tabs": vr_settings.TABS, "size_pages": [list(p) for p in vr_settings.SIZE_PAGES]},
+        # 🧩 Modelle zur Auswahl je KI (Bild-LLM / eigener Befehl: + installierte Ollama-Modelle)
+        # und Hinweise für empfohlene Modelle (i18n-Schlüssel)
+        "models": {m: list(L.MODELS.get(m, [])) for m in L.MODEL_KEYS},
+        "model_badges": dict(vision.RECOMMENDED),
         "keys": keys,
         "prompts": prompts,
     }

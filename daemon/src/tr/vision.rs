@@ -16,6 +16,59 @@ pub fn url_of(cfg: &Cfg) -> String {
     if u.is_empty() { DEFAULT_URL.to_string() } else { u }.trim_end_matches('/').to_string()
 }
 
+/// Namen typischer Bild-Modelle (falls Ollama zu alt ist, um "capabilities" zu melden)
+const VISION_HINTS: [&str; 8] = ["vl", "vision", "llava", "gemma3", "minicpm-v", "moondream", "bakllava", "pixtral"];
+
+/// Installierte Ollama-Modelle – vision_only: nur die, die Bilder verstehen (wie vision.vision_models,
+/// sonst wie vision.all_models). [] = Ollama läuft nicht. Nur beim Öffnen der Modell-Auswahl.
+pub fn installed_models(cfg: &Cfg, vision_only: bool) -> Vec<String> {
+    let url = url_of(cfg);
+    let agent = ureq::AgentBuilder::new().timeout(Duration::from_millis(800)).build();
+    let Ok(tags) = agent.get(&format!("{url}/api/tags")).call().and_then(|r| r.into_json::<Value>().map_err(Into::into)) else {
+        return Vec::new();
+    };
+    let names: Vec<String> = tags["models"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["name"].as_str().filter(|n| !n.is_empty()).map(String::from))
+        .collect();
+    if !vision_only {
+        return names;
+    }
+    names
+        .into_iter()
+        .filter(|name| {
+            let caps = agent
+                .post(&format!("{url}/api/show"))
+                .send_json(json!({ "model": name }))
+                .ok()
+                .and_then(|r| r.into_json::<Value>().ok())
+                .and_then(|v| v["capabilities"].as_array().cloned());
+            match caps {
+                Some(caps) => caps.iter().any(|c| c.as_str() == Some("vision")),
+                None => VISION_HINTS.iter().any(|h| name.to_lowercase().contains(h)),
+            }
+        })
+        .collect()
+}
+
+/// Modelle fürs VR-Panel – wie llm_translator.models_for: Bild-LLM = installierte zuerst, dann
+/// Vorschläge; eigener Befehl = alle Ollama-Modelle; sonst die Liste aus der App
+pub fn models_for(method: &str, cfg: &Cfg) -> Vec<String> {
+    let listed = crate::i18n::models(method);
+    match method {
+        llm::VISION => {
+            let mut all = installed_models(cfg, true);
+            let suggested: Vec<String> = listed.into_iter().filter(|m| !all.contains(m)).collect();
+            all.extend(suggested);
+            all
+        }
+        llm::LLM_CUSTOM => installed_models(cfg, false),
+        _ => listed,
+    }
+}
+
 pub fn build_prompt(text: &str, target: &str, mode: &str, has_image: bool) -> String {
     let tgt = lang_name(target);
     let ocr = if text.trim().is_empty() { "(nothing found – read the text from the image yourself)".to_string() } else { text.trim().to_string() };

@@ -30,6 +30,24 @@ pub fn vr_settings() -> &'static Value {
     &contract()["vr_settings"]
 }
 
+/// 🧩 Modelle zur Auswahl je KI (UI/core/llm_translator.py MODELS)
+pub fn models(method: &str) -> Vec<String> {
+    contract()["models"][method]
+        .as_array()
+        .map(|a| a.iter().filter_map(|m| m.as_str().map(String::from)).collect())
+        .unwrap_or_default()
+}
+
+/// i18n-Schlüssel des Hinweises für ein empfohlenes Modell ("" = keiner) – wie vision.badge_key
+pub fn model_badge(model: &str) -> String {
+    let low = model.trim().to_lowercase();
+    contract()["model_badges"]
+        .as_object()
+        .and_then(|b| b.iter().find(|(name, _)| low == **name || low.starts_with(&format!("{name}-"))))
+        .and_then(|(_, key)| key.as_str().map(String::from))
+        .unwrap_or_default()
+}
+
 /// (Code, Deutsch, Englisch) – erster Eintrag = „Automatisch erkennen“ (Code "")
 pub fn languages() -> Vec<(String, String, String)> {
     contract()["languages"]

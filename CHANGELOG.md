@@ -1,6 +1,23 @@
 # Changelog
 
 
+## [v1.1.4] – 2026-11-29
+- **🌐 Translation settings in VR** – no need to take off the headset to switch services anymore
+  - **Side panel** (🌐 Translation tab): new **Decision ⚡ Rules / 🧠 Main AI** (only shown in 🤖 automatic mode) and **✔ Translate new photos** on/off (`tr_auto`)
+  - **⚙ Settings → 🌐 Translation** (new third heading next to 📸 Shot / 🥽 VR, folds away like them):
+    - **🤖 Mode:** 🤖 Automatic / ✋ Manual (without an AI as main only ✋ Manual), Decision ⚡ Rules / 🧠 Main AI, translate new photos
+    - **🧩 Services:** Main, 🌐 Translate, 💡 Explain context, ❓ Answer question – each as **[service ▸]** and, for AIs, **[model ▸]** next to it. Lists like in *Options → Translation* (only set-up services, ⭐ favourites count, *Same as main*). Local image LLM: installed Ollama models first, ⭐ TranslateGemma marked
+    - **🗣 Languages:** Translate from / Translate to
+  - Values are stored in `ui.json` – the desktop options follow right away (decision, task services, checkbox)
+  - API keys, favourites and installing stay in the desktop app (no keyboard in VR)
+  - Same in the app and the background service (`UI/core/vr_settings.py`, `UI/ui/vr_panel.py`, `daemon/src/panel.rs`, `daemon/src/app.rs`, model list in `daemon/contract.json`) – **needs a service rebuild**
+- **🧩 Own model per task** – *Translate* / *Explain context* / *Answer question* can now use the **same AI as Main with a different model** (e.g. Main = Ollama `translategemma:4b`, Translate = Ollama `translategemma:12b`)
+  - **Fix:** changing the model next to *Translate* changed the Main model too (both used the one setting of the AI)
+  - New `ui.json` keys `tr_translate_model` / `tr_explain_model` / `tr_answer_model` ("" = the model set for that AI, as before) – reset when you pick another service for the task
+  - Old translation cache keys stay the same as long as no own model is set
+  - Same in *Options → Translation*, the VR panel and the background service (`UI/core/llm_translator.py`, `UI/core/translation.py`, `daemon/src/tr/`)
+
+
 ## [v1.1.3] – 2026-11-26
 - **🎨 New look for the VR panel** – dark with blue lines like the VRChat world menus
   - **Tabs at the bottom** (🌐 Translation · 🖼 Gallery · ⚙ Settings) instead of ◀ ▶

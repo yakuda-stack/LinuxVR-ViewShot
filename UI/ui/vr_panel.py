@@ -16,9 +16,10 @@ Fenster und nicht im Bild) · ↻ · ⚙ springt auf die Einstellungs-Seite.
 
 Seiten: 🌐 Übersetzung, 🖼 Galerie und ⚙ Einstellungen – Tabs ganz unten wechseln die Seite.
 Jede Seite hat ihre eigene Größe in VR (panel_sizes.json) – die Galerie ist standardmäßig größer.
-🌐 Übersetzung: links Foto + Übersetzung, rechts ein Seitenpanel (Dienst, Sprachen, Aufgabe),
+🌐 Übersetzung: links Foto + Übersetzung, rechts ein Seitenpanel (Dienst, Sprachen, Aufgabe,
+Entscheidung ⚡ Regeln / 🧠 Main-KI, neue Fotos übersetzen an/aus),
 mit › einklappbar (dann nur „Einstellungen“ senkrecht, layer.json „panel_side_closed“).
-⚙ Einstellungen: links Kategorien (📸 Shot / 🥽 VR), rechts das Untermenü der gewählten –
+⚙ Einstellungen: links Kategorien (📸 Shot / 🥽 VR / 🌐 Übersetzung), rechts das Untermenü der gewählten –
 was drinsteht, kommt aus core/vr_settings.py (gleiche Liste nutzt der Rust-Dienst).
 Galerie = Raster mit Vorschaubildern über die
 ganze Fläche, Monats-Trenner („── 2026 Oktober ──“); Antippen öffnet das Foto groß mit
@@ -497,6 +498,7 @@ class VRPanel(QWidget):
         self.setFixedWidth(PAGE_WIDTH.get(current_page(), WIDE))
         self.last_sig = None
         self.choosing = None     # welches Auswahl-Menü ist offen ("tr_method", …)
+        self.pick_values = []    # Werte der Zeilen in der Auswahl-Liste (None = Überschrift)
         self.result_full = ""    # ganze Übersetzung …
         self.result_page = 0     # … angezeigte Seite (▼ / ▲)
         self.mode = current_page()  # Hauptseite: "translate" / "gallery" / "settings" (wie zuletzt)
@@ -651,6 +653,17 @@ class VRPanel(QWidget):
         scol.addWidget(self.dst_btn)
         self.mode_btn = self.button("", lambda: self.choose("tr_llm_mode"))
         scol.addWidget(self.mode_btn)
+        # 🤖 Automatisch: wer entscheidet? ⚡ Regeln / 🧠 Main-KI (wie Optionen → Übersetzung)
+        self.classify_label = QLabel(tr("tr_classify"))
+        self.classify_label.setObjectName("vrsection")
+        scol.addWidget(self.classify_label)
+        self.classify_row, self.classify_btns = self.choice_row(
+            [(v, tr(t)) for v, t in vr_settings.find("tr_classify")["options"]],
+            lambda v: self.set_ui("tr_classify", v))
+        scol.addWidget(self.classify_row)
+        # neue Fotos automatisch übersetzen an/aus
+        self.auto_btn = self.button("", lambda: self.set_ui("tr_auto", not self.page.cfg.get("tr_auto")))
+        scol.addWidget(self.auto_btn)
         self.last_ai = QLabel()  # „Letzte KI: …“ wie auf der Main-Seite
         self.last_ai.setObjectName("dim")
         self.last_ai.setWordWrap(True)
@@ -803,7 +816,10 @@ class VRPanel(QWidget):
                 btn.show()  # neu in ein schon sichtbares Fenster → selbst zeigen
             self.set_cats.addSpacing(6)
         self.set_sub_title.setText((chosen["icon"] + "  " if chosen["icon"] else "") + tr(chosen["title"]))
+        auto_route = translation.route_mode(self.page.cfg) == translation.ROUTE_AUTO
         for item in chosen["items"]:
+            if item.get("when") == "auto" and not auto_route:
+                continue  # z. B. „Entscheidung“ gibt es nur bei 🤖 Automatisch
             w = self.setting_widget(item, lcfg)
             self.set_body.addWidget(w)
             w.show()
@@ -822,12 +838,40 @@ class VRPanel(QWidget):
             col.addWidget(label)
 
         kind, key = item["type"], item.get("key", "")
-        value = lcfg.get(key, layer_config.DEFAULTS.get(key))
+        ui = item.get("store") == "ui"  # 🌐 Übersetzung: Wert steht in ui.json
+        cfg = self.page.cfg
+        if ui:
+            value = cfg.get(key, config.DEFAULTS.get(key))
+            if key == "tr_route":
+                value = translation.route_mode(cfg)
+            elif key == "tr_classify":
+                value = translation.classify_mode(cfg)
+        else:
+            value = lcfg.get(key, layer_config.DEFAULTS.get(key))
+        if item.get("noai") and not llm.is_llm(cfg.get("tr_method", "")):
+            section(tr(item["noai"]))  # z. B. Modus: ohne KI als Main geht nur ✋ Manuell
+            return box
         if kind == "toggle":
             on = bool(value)
-            btn = self.button(("✔  " if on else "✕  ") + tr(item["label"]), lambda: self.set_toggle(key))
+            slot = (lambda: self.set_ui(key, not on)) if ui else (lambda: self.set_toggle(key))
+            btn = self.button(("✔  " if on else "✕  ") + tr(item["label"]), slot)
             self.mark({True: btn}, on)
             col.addWidget(btn)
+        elif kind == "pick":
+            # 🧩 [Dienst ▸] [Modell ▸] – antippen öffnet die Auswahl-Liste
+            section(tr(item["label"]))
+            row = QHBoxLayout()
+            row.setSpacing(6)
+            if key in ("tr_source", "tr_target"):
+                text = language_name(cfg.get(key, ""), key == "tr_source")
+            else:
+                text = vr_settings.pick_text(cfg, key)
+            row.addWidget(self.button(elide(text, 330) + "  ▸", lambda: self.choose(key)), 3)
+            if vr_settings.model_method(cfg, key):
+                model_key = "@model:" + key
+                row.addWidget(self.button(elide(vr_settings.pick_text(cfg, model_key), 180) + "  ▸",
+                                          lambda: self.choose(model_key)), 2)
+            col.addLayout(row)
         elif kind == "choice":
             if item.get("label"):
                 section(tr(item["label"]))
@@ -837,7 +881,8 @@ class VRPanel(QWidget):
             grid.setSpacing(6)
             btns = {}
             for i, (v, text) in enumerate(options):
-                btn = self.button(text, lambda v=v: self.set_choice(key, v))
+                slot = (lambda v=v: self.set_ui(key, v)) if ui else (lambda v=v: self.set_choice(key, v))
+                btn = self.button(text, slot)
                 btn.setStyleSheet("padding: 4px 6px;")
                 grid.addWidget(btn, i // cols, i % cols)
                 btns[v] = btn
@@ -1590,6 +1635,8 @@ class VRPanel(QWidget):
                 p.cfg.get("tr_source"), p.cfg.get("tr_target"), p.cfg.get("tr_llm_mode"),
                 p.cfg.get("tr_explain_method"), p.cfg.get("tr_answer_method"),
                 p.cfg.get("tr_route"), p.cfg.get("tr_auto_once"), p.last_ai_label.text(),
+                p.cfg.get("tr_classify"), p.cfg.get("tr_auto"), p.cfg.get("tr_translate_method"),
+                tuple(p.cfg.get(k) for k in (*llm.MODEL_KEYS.values(), *llm.TASK_MODEL_KEYS.values())),
                 self.choosing, self.stack.currentIndex(), self.result_page,
                 tuple(self.lines_for(photo, live)),
                 self.mode, self.gal_page, str(self.gal_open), self.gal_confirm, self.gal_toast,
@@ -1633,6 +1680,13 @@ class VRPanel(QWidget):
         self.src_btn.setText(elide(language_name(cfg.get("tr_source", ""), True), full_w - 30) + "  ▸")
         self.dst_btn.setText("→  " + elide(language_name(cfg["tr_target"], False), full_w - 60) + "  ▸")
         self.mode_btn.setText(elide(p.mode_combo.currentText(), full_w - 30) + "  ▸")
+        auto_route = translation.route_mode(cfg) == translation.ROUTE_AUTO
+        self.classify_label.setVisible(auto_route)
+        self.classify_row.setVisible(auto_route)
+        self.mark(self.classify_btns, translation.classify_mode(cfg))
+        auto_on = bool(cfg.get("tr_auto"))
+        self.auto_btn.setText(("✔  " if auto_on else "✕  ") + elide(tr("vr_tr_auto_short"), full_w - 40))
+        self.mark({True: self.auto_btn}, auto_on)
         self.last_ai.setText(tr("tr_last_ai") + ":  " + p.last_ai_label.text())
         self.photo_pix = photo_with_numbers(photo, lines, self.content_w(PAGE_MAIN))  # Kasten: fill_pages
         prefix = "🔁 " + tr("live_title") + " · " if live else ""
@@ -1878,40 +1932,77 @@ class VRPanel(QWidget):
         p.clear_translation()
         p.start_translation()
 
-    def choose(self, key: str):
-        """Auswahl-Liste im Panel öffnen (statt Dropdown)."""
+    def set_ui(self, key: str, value):
+        """🌐 Einstellung aus ui.json (wie Optionen → Übersetzung): speichern, Main-Seite und
+        Optionen nachziehen, neu übersetzen. Modelle kommen als „@model:<Auswahl>“ (Main oder Aufgabe)."""
         p = self.page
-        combo = {"tr_method": p.method_combo, "tr_source": p.src_combo, "tr_target": p.dst_combo,
-                 "tr_llm_mode": p.mode_combo}[key]
+        if key.startswith("@model:"):
+            key = vr_settings.model_setting(p.cfg, key[7:])
+        elif key in vr_settings.TASK_MODES:
+            p.cfg[llm.TASK_MODEL_KEYS[vr_settings.TASK_MODES[key]]] = ""  # anderer Dienst → sein Modell
+        if key == "tr_route":
+            translation.set_route(p.cfg, value)
+        elif key == "tr_method":
+            translation.set_main(p.cfg, value)
+        else:
+            p.cfg[key] = value
+        config.save(p.cfg)
+        p.fill_method_combo()
+        p.sync_combos()
+        p.settings_changed.emit()
+        if key != "tr_auto":  # an/aus gilt erst fürs nächste Foto
+            p.clear_translation()
+            p.start_translation()
+
+    def chooser_combos(self) -> dict:
+        p = self.page
+        return {"tr_method": p.method_combo, "tr_source": p.src_combo, "tr_target": p.dst_combo,
+                "tr_llm_mode": p.mode_combo}
+
+    def choose(self, key: str):
+        """Auswahl-Liste im Panel öffnen (statt Dropdown). Dienst / Sprachen / Aufgabe nehmen die
+        Dropdowns der Main-Seite, 🧩 Übersetzen / Kontext / Frage und Modelle core/vr_settings.py."""
+        combo = self.chooser_combos().get(key)
         self.choosing = key
-        self.pick_title.setText({"tr_method": tr("tr_service"), "tr_source": tr("tr_source"),
-                                 "tr_target": tr("tr_target"), "tr_llm_mode": tr("tr_task")}[key])
+        titles = {"tr_method": tr("tr_service"), "tr_source": tr("tr_source"), "tr_target": tr("tr_target"),
+                  "tr_llm_mode": tr("tr_task"), "tr_translate_method": tr("tr_mode_translate"),
+                  "tr_explain_method": tr("tr_mode_explain"), "tr_answer_method": tr("tr_mode_answer")}
+        self.pick_title.setText(titles.get(key) or tr("tr_model") + " · " + tr("tr_m_" + vr_settings.model_method(
+            self.page.cfg, key[7:])))
         self.pick_list.clear()
-        from ui.widgets import is_header
-        for i in range(combo.count()):
-            if is_header(combo, i):  # ── KI-Übersetzung ── : nur Gliederung, nicht wählbar
-                item = QListWidgetItem(combo.itemText(i))
+        if combo is not None:
+            from ui.widgets import is_header
+            rows = [(None if is_header(combo, i) else i, combo.itemText(i), i == combo.currentIndex())
+                    for i in range(combo.count())]
+        else:
+            rows = vr_settings.pick_items(self.page.cfg, key)
+        self.pick_values = []
+        for value, text, chosen in rows:
+            if value is None:  # ── KI-Übersetzung ── : nur Gliederung, nicht wählbar
+                item = QListWidgetItem(text)
                 item.setFlags(Qt.ItemFlag.NoItemFlags)
                 item.setForeground(QColor("#7a8290"))
-                item.setData(Qt.ItemDataRole.UserRole, -1)
             else:
-                item = QListWidgetItem(("✔  " if i == combo.currentIndex() else "     ") + combo.itemText(i))
-                item.setData(Qt.ItemDataRole.UserRole, i)
+                item = QListWidgetItem(("✔  " if chosen else "     ") + text)
+            item.setData(Qt.ItemDataRole.UserRole, len(self.pick_values))
+            self.pick_values.append(value)
             self.pick_list.addItem(item)
-        rows = combo.count()
-        self.pick_list.setFixedHeight(sum(self.pick_list.sizeHintForRow(i) for i in range(rows))
+        self.pick_list.setFixedHeight(sum(self.pick_list.sizeHintForRow(i) for i in range(len(rows)))
                                       + 2 * self.pick_list.frameWidth() + 6)
         self.stack.setCurrentIndex(PAGE_PICK)
 
     def picked(self, item):
-        p = self.page
-        combo = {"tr_method": p.method_combo, "tr_source": p.src_combo, "tr_target": p.dst_combo,
-                 "tr_llm_mode": p.mode_combo}[self.choosing]
-        index = item.data(Qt.ItemDataRole.UserRole)
-        if index is None or index < 0:
+        row = item.data(Qt.ItemDataRole.UserRole)
+        value = self.pick_values[row] if row is not None and row < len(self.pick_values) else None
+        if value is None:
             return  # Überschrift
-        combo.setCurrentIndex(index)  # löst alles Weitere aus
+        combo = self.chooser_combos().get(self.choosing)
+        key = self.choosing
         self.close_chooser()
+        if combo is not None:
+            combo.setCurrentIndex(value)  # löst alles Weitere aus
+        else:
+            self.set_ui(key, value)
 
     def close_chooser(self):
         self.choosing = None

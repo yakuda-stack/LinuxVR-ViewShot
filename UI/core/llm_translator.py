@@ -99,6 +99,11 @@ DEFAULTS = {
     "tr_translate_method": "",
     "tr_explain_method": "",
     "tr_answer_method": "",
+    # 🧩 eigenes Modell je Aufgabe (nur wenn dort ein eigener Dienst gewählt ist), "" = das bei
+    # der KI eingestellte – so geht z. B. Main = translategemma:4b, Übersetzen = translategemma:12b
+    "tr_translate_model": "",
+    "tr_explain_model": "",
+    "tr_answer_model": "",
     # Modus: "auto" = Haupt-KI teilt jedes Foto zu (nur wenn der Haupt-Dienst eine KI ist),
     # "manual" = Aufgabe (tr_llm_mode) selbst wählen, bleibt fest
     "tr_route": "auto",
@@ -297,6 +302,8 @@ def models_for(method: str) -> list[str]:
 
 TASK_KEYS = {"explain": "tr_explain_method", "answer": "tr_answer_method"}
 TRANSLATE_KEY = "tr_translate_method"  # 🌐 Übersetzen – darf auch Lingva/DeepL & Co. sein
+# 🧩 eigenes Modell je Aufgabe ("" = das Modell der KI, wie bei Main)
+TASK_MODEL_KEYS = {"translate": "tr_translate_model", "explain": "tr_explain_model", "answer": "tr_answer_model"}
 
 
 def task_method(cfg: dict, mode: str) -> str:
@@ -309,6 +316,22 @@ def task_method(cfg: dict, mode: str) -> str:
         return main
     method = cfg.get(TASK_KEYS[mode]) or main
     return method if is_llm(method) else ""
+
+
+def task_model(cfg: dict, mode: str, method: str) -> str:
+    """Eigenes Modell der Aufgabe – nur wenn dort ein eigener Dienst gewählt ist und `method`
+    genau dieser Dienst ist (springt Main ein, gilt das Main-Modell). "" = kein eigenes."""
+    service_key = TRANSLATE_KEY if mode == "translate" else TASK_KEYS.get(mode)
+    if not service_key or not cfg.get(service_key) or cfg.get(service_key) != method:
+        return ""
+    if method not in MODEL_KEYS or (method == METHOD_LLM_CUSTOM and not custom_has_model(cfg)):
+        return ""
+    return (cfg.get(TASK_MODEL_KEYS[mode]) or "").strip()
+
+
+def task_model_of(cfg: dict, mode: str, method: str) -> str:
+    """Modell, mit dem `method` diese Aufgabe macht: eigenes Modell der Aufgabe, sonst das der KI."""
+    return task_model(cfg, mode, method) or model_of(method, cfg)
 
 
 def planned_methods(cfg: dict) -> set[str]:

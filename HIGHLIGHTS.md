@@ -3,6 +3,12 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.1.4 – 2026-11-29
+
+- **Translation settings in VR:** ⚙ Settings has a new **🌐 Translation** section – mode, decision, services per task (Main / Translate / Explain / Answer) **with model**, and languages.
+- **Side panel:** switch the decision **⚡ Rules / 🧠 Main AI** and **translate new photos** on/off right next to the translation.
+- **Own model per task:** e.g. Main = `translategemma:4b`, Translate = `translategemma:12b` – changing the Translate model no longer changes Main.
+
 ## v1.1.3 – 2026-11-26
 
 - **New look for the VR panel:** dark with blue lines like the VRChat world menus, tabs at the bottom (🌐 Translation · 🖼 Gallery · ⚙ Settings).

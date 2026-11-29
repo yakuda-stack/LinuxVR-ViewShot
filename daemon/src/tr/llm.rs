@@ -28,6 +28,9 @@ pub const MODE_CLASSIFY: &str = "classify";
 pub const MODES: [&str; 3] = [MODE_TRANSLATE, MODE_EXPLAIN, MODE_ANSWER];
 pub const TRANSLATE_KEY: &str = "tr_translate_method";
 pub const TASK_KEYS: [(&str, &str); 2] = [(MODE_EXPLAIN, "tr_explain_method"), (MODE_ANSWER, "tr_answer_method")];
+/// 🧩 eigenes Modell je Aufgabe ("" = das Modell der KI, wie bei Main)
+pub const TASK_MODEL_KEYS: [(&str, &str); 3] =
+    [(MODE_TRANSLATE, "tr_translate_model"), (MODE_EXPLAIN, "tr_explain_model"), (MODE_ANSWER, "tr_answer_model")];
 
 const RETRIES: usize = 2;
 const TIMEOUT: u64 = 300;
@@ -94,6 +97,29 @@ pub fn model_of(method: &str, cfg: &Cfg) -> String {
         return m;
     }
     crate::settings::Cfg::with_defaults(crate::settings::UI_DEFAULTS, None).s(key)
+}
+
+/// Eigenes Modell der Aufgabe – nur wenn dort ein eigener Dienst gewählt ist und `method` genau
+/// dieser Dienst ist (springt Main ein, gilt das Main-Modell). "" = kein eigenes – wie llm_translator.task_model
+pub fn task_model(cfg: &Cfg, mode: &str, method: &str) -> String {
+    let service_key = if mode == MODE_TRANSLATE {
+        Some(TRANSLATE_KEY)
+    } else {
+        TASK_KEYS.iter().find(|(m, _)| *m == mode).map(|(_, k)| *k)
+    };
+    let Some(service_key) = service_key else { return String::new() };
+    let chosen = cfg.s(service_key);
+    if chosen.is_empty() || chosen != method || model_key(method).is_none() || (method == LLM_CUSTOM && !custom_has_model(cfg)) {
+        return String::new();
+    }
+    let Some((_, key)) = TASK_MODEL_KEYS.iter().find(|(m, _)| *m == mode) else { return String::new() };
+    cfg.s(key).trim().to_string()
+}
+
+/// Modell, mit dem `method` diese Aufgabe macht: eigenes Modell der Aufgabe, sonst das der KI
+pub fn task_model_of(cfg: &Cfg, mode: &str, method: &str) -> String {
+    let m = task_model(cfg, mode, method);
+    if m.is_empty() { model_of(method, cfg) } else { m }
 }
 
 /// Programm im PATH suchen – und in ~/.local/bin (dort landet der Installier-Knopf)

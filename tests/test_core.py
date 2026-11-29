@@ -856,6 +856,119 @@ def test_panel_click_from_vr_presses_button(tmp_path, monkeypatch):
     os.environ.pop("VIEWSHOT_OUTPUT_DIR", None)
 
 
+def test_task_model_own_model_per_task():
+    """🧩 Main und Übersetzen mit derselben KI, aber eigenem Modell (4B / 12B) – Main bleibt."""
+    from core import config, translation
+    from core import llm_translator as L
+    cfg = dict(config.DEFAULTS, tr_method=L.METHOD_VISION, tr_llm_vision_model="translategemma:4b",
+               tr_translate_method=L.METHOD_VISION, tr_translate_model="translategemma:12b",
+               tr_llm_mode=L.MODE_TRANSLATE)
+    out = translation.route(cfg, "Hallo")
+    assert out["tr_llm_vision_model"] == "translategemma:12b"
+    assert cfg["tr_llm_vision_model"] == "translategemma:4b"  # Main unverändert
+    assert translation._key(cfg) != translation._key(dict(cfg, tr_translate_model=""))
+    # ohne eigenes Modell: Schlüssel wie früher
+    assert translation._key(dict(cfg, tr_translate_model="")) == \
+        translation._key(dict(cfg, tr_translate_method="", tr_translate_model=""))
+    # anderer Dienst bei Übersetzen → das Aufgaben-Modell gilt nicht für Main
+    assert L.task_model(dict(cfg, tr_translate_method="deepl"), "translate", L.METHOD_VISION) == ""
+    assert L.task_model_of(cfg, "translate", L.METHOD_VISION) == "translategemma:12b"
+
+
+def test_options_task_model_does_not_change_main():
+    """Optionen: Main = Ollama translategemma:4b, Übersetzen = Ollama translategemma:12b –
+    das Modell bei Übersetzen ändert Main nicht mehr mit."""
+    from PyQt6.QtWidgets import QApplication, QGridLayout
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from core import llm_translator as L
+    from ui.mainwindow import MainWindow
+    w = MainWindow()
+    o = w.options_page
+    w.cfg.update(tr_method=L.METHOD_VISION, tr_llm_vision_model="translategemma:4b", tr_translate_model="")
+    combo, mode, _key = o.task_combos[0]
+    assert mode == L.MODE_TRANSLATE
+    combo.setCurrentIndex(combo.findData(L.METHOD_VISION))
+    grid = next(g for g in combo.parentWidget().findChildren(QGridLayout) if g.indexOf(combo) >= 0)
+    row, _c, _rs, _cs = grid.getItemPosition(grid.indexOf(combo))
+    model = grid.itemAtPosition(row, 2).widget()
+    i = model.findData("translategemma:12b")
+    model.setCurrentIndex(i)
+    model.activated.emit(i)
+    o.sync_translation()
+    assert w.cfg["tr_translate_model"] == "translategemma:12b"
+    assert w.cfg["tr_llm_vision_model"] == "translategemma:4b"
+    assert model.currentData() == "translategemma:12b" and o.main_model.currentData() == "translategemma:4b"
+
+
+def test_panel_translation_settings_in_vr(tmp_path, monkeypatch):
+    """🌐 Übersetzung in VR: Seitenpanel ⚡ Regeln / 🧠 Main-KI + neue Fotos übersetzen,
+    ⚙ → 🌐 Übersetzung: Modus, Dienst je Aufgabe, Modell – Optionen ziehen nach."""
+    import os
+    monkeypatch.setenv("VIEWSHOT_OUTPUT_DIR", str(tmp_path))
+    from PyQt6.QtWidgets import QApplication, QPushButton
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from core import config, layer_config, translation
+    from core import llm_translator as L
+    monkeypatch.setattr(layer_config, "CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(layer_config, "LAYER_FILE", tmp_path / "layer.json")
+    from ui import vr_panel
+    monkeypatch.setattr(vr_panel, "sizes_file", lambda: tmp_path / "panel_sizes.json")
+    from ui.mainwindow import MainWindow
+    w = MainWindow()
+    w.cfg.update(tr_method=L.METHOD_CLAUDE, tr_route="auto", tr_classify="rules", tr_auto=True,
+                 tr_translate_method="")
+    pw = w.main_page.vr_panel
+    pw.refresh(force=True)
+    from core.i18n import tr
+
+    def tap(widget):
+        c = widget.mapTo(pw, widget.rect().center())
+        pw.click(c.x() / pw.width(), c.y() / pw.height())
+        pw.refresh(force=True)
+
+    def find(text):
+        return next(b for b in pw.findChildren(QPushButton) if b.isVisible() and text in b.text())
+
+    # Seitenpanel: Entscheidung + neue Fotos übersetzen
+    assert pw.classify_row.isVisible()
+    tap(pw.classify_btns["ai"])
+    assert w.cfg["tr_classify"] == "ai" and config.load()["tr_classify"] == "ai"
+    tap(pw.auto_btn)
+    assert w.cfg["tr_auto"] is False
+    opts = w.options_page
+    assert opts.classify_combo.currentData() == "ai" and not opts.tr_auto_check.isChecked()
+
+    # ⚙ → 🌐 Übersetzung → 🧩 Dienste → Übersetzen: Lingva
+    tap(pw.nav_tabs["settings"])
+    tap(find(tr("vr_tr_services")))
+    assert pw.set_open == "tr_services"
+    tap(find(tr("tr_tasks_same")))                     # 🌐 Übersetzen: „Wie Main ▸“
+    assert pw.stack.currentIndex() == vr_panel.PAGE_PICK and pw.choosing == "tr_translate_method"
+    row = pw.pick_values.index(translation.T.METHOD_LINGVA)
+    pw.picked(pw.pick_list.item(row))
+    assert w.cfg["tr_translate_method"] == "lingva" and pw.stack.currentIndex() == vr_panel.PAGE_SETTINGS
+    pw.refresh(force=True)
+    # Modell der Main-KI umstellen
+    tap(find(L.model_of(L.METHOD_CLAUDE, w.cfg) + "  ▸"))
+    assert pw.choosing == "@model:tr_method"
+    pw.picked(pw.pick_list.item(pw.pick_values.index("haiku")))
+    assert w.cfg["tr_llm_claude_model"] == "haiku"
+    # 🧩 gleiche KI, anderes Modell: Übersetzen bekommt sein eigenes – Main bleibt
+    w.cfg["tr_translate_method"] = L.METHOD_CLAUDE
+    pw.refresh(force=True)
+    tap(find(tr("vr_tr_services")))
+    pw.choose("@model:tr_translate_method")
+    pw.picked(pw.pick_list.item(pw.pick_values.index("opus")))
+    assert w.cfg["tr_translate_model"] == "opus" and w.cfg["tr_llm_claude_model"] == "haiku"
+    # 🤖 Modus → ✋ Manuell: „Entscheidung“ verschwindet
+    pw.refresh(force=True)
+    tap(find(tr("tr_route")))
+    tap(find(tr("tr_route_manual")))
+    assert w.cfg["tr_route"] == "manual"
+    assert not any(b.isVisible() and b.text() == tr("tr_classify_short_ai") for b in pw.findChildren(QPushButton))
+    os.environ.pop("VIEWSHOT_OUTPUT_DIR", None)
+
+
 def test_panel_gallery_nav_months_and_photo_view(tmp_path, monkeypatch):
     """Tabs unten wechseln Übersetzung ↔ Galerie (je eigene Größe) · Monats-Trenner ·
     weiterer Ordner mit Unterordnern · Kachel → Foto groß · 🗑 zweimal · 📋 · 🌐."""

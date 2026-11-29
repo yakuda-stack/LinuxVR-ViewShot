@@ -272,7 +272,11 @@ def route(cfg: dict, text: str, image=None, log=lambda s: None,
     if mode == L.MODE_TRANSLATE and method != cfg["tr_method"] and (
             not is_configured(method, cfg) or (not text.strip() and method != L.METHOD_VISION)):
         method = cfg["tr_method"]  # 🌐 Übersetzen-Dienst nicht eingerichtet → Main übersetzt
-    return dict(cfg, tr_method=method or cfg["tr_method"], tr_llm_mode=mode, _routed=auto)
+    out = dict(cfg, tr_method=method or cfg["tr_method"], tr_llm_mode=mode, _routed=auto)
+    model = L.task_model(cfg, mode, out["tr_method"])
+    if model:  # 🧩 eigenes Modell der Aufgabe (z. B. Main 4B, Übersetzen 12B)
+        out[L.MODEL_KEYS[out["tr_method"]]] = model
+    return out
 
 
 def looks_like_quiz(text: str) -> bool:
@@ -338,22 +342,30 @@ def _svc(method: str, cfg: dict) -> str:
     return method + ("@" + model if model else "")  # anderes KI-Modell = andere Übersetzung
 
 
+def _task_svc(mode: str, cfg: dict) -> str:
+    """Wie _svc, aber für eine Aufgabe – mit ihrem eigenen Modell (falls eingestellt)."""
+    method = L.task_method(cfg, mode)
+    model = L.task_model_of(cfg, mode, method)
+    return method + ("@" + model if model else "")
+
+
 def _key(cfg: dict) -> str:
     main = cfg["tr_method"]
     method = _svc(main, cfg)
     mode = cfg.get("tr_llm_mode") or L.MODE_TRANSLATE
-    # 🌐 eigener Übersetzen-Dienst (nur wenn ≠ Main – sonst bleiben alte Schlüssel gleich)
-    trans = L.task_method(cfg, L.MODE_TRANSLATE)
-    trans = f"translate={_svc(trans, cfg)}" if trans != main else ""
+    # 🌐 eigener Übersetzen-Dienst/-Modell (nur wenn ≠ Main – sonst bleiben alte Schlüssel gleich)
+    trans = _task_svc(L.MODE_TRANSLATE, cfg)
+    trans = f"translate={trans}" if trans != method else ""
     if mode == L.MODE_AUTO and L.has_tasks(cfg):  # 🤖 alle beteiligten Dienste gehören dazu
-        method += "#auto" + (f"|{trans}" if trans else "") + "".join(f"|{m}={_svc(L.task_method(cfg, m), cfg)}"
+        method += "#auto" + (f"|{trans}" if trans else "") + "".join(f"|{m}={_task_svc(m, cfg)}"
                                     f"{L.prompt_version(L.task_method(cfg, m), m)}"
                                     for m in L.TASK_KEYS if L.task_method(cfg, m))
     elif mode in L.TASK_KEYS and L.task_method(cfg, mode):  # Kontext / Antwort ≠ Übersetzung
         svc = L.task_method(cfg, mode)
+        main_svc = method
         method += f"#{mode}{L.prompt_version(svc, mode)}"
-        if svc != main:
-            method += "=" + _svc(svc, cfg)
+        if _task_svc(mode, cfg) != main_svc:
+            method += "=" + _task_svc(mode, cfg)
     elif trans:
         method += "#" + trans
     return f"{method}|{cfg.get('tr_source', '') or 'auto'}|{cfg['tr_target']}"

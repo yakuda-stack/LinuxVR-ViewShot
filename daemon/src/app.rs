@@ -257,6 +257,8 @@ struct State {
     /// zuletzt geloggter Lens/Pin-Zustand (nur Änderungen ins Log, kein Spam alle 3 s)
     live_note: String,
     choosing: Option<Choice>,
+    /// 🧩 Modell-Auswahl offen: Modelle dieser KI (beim Öffnen einmal geholt – Ollama fragen dauert)
+    model_list: Vec<String>,
     hits: panel::Hits,
     panel_size: (u32, u32),
     last_view: Option<View>,
@@ -654,14 +656,106 @@ impl State {
 
     /// Dienste fürs Menü: eingerichtete, bei ⭐ Favoriten nur diese (+ der gewählte)
     fn menu_methods(&self) -> Vec<String> {
-        let cur = self.cfg.s("tr_method");
+        self.favorite_methods(&self.cfg.s("tr_method"))
+    }
+
+    /// Eingerichtete Dienste (Main immer dabei), bei ⭐ Favoriten nur diese – `keep` bleibt trotzdem
+    /// (wie translation.favorites_only(cfg, configured_methods(cfg), keep=(keep,)))
+    fn favorite_methods(&self, keep: &str) -> Vec<String> {
+        let main = self.cfg.s("tr_method");
         let methods: Vec<String> =
-            METHODS.iter().filter(|m| **m == cur || trn::is_configured(m, &self.cfg)).map(|m| m.to_string()).collect();
+            METHODS.iter().filter(|m| **m == main || trn::is_configured(m, &self.cfg)).map(|m| m.to_string()).collect();
         let favs: Vec<String> = self.cfg.0.get("tr_favorites").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
-        if !methods.iter().any(|m| favs.contains(m)) {
-            return methods;
+        let mut methods: Vec<String> = if !methods.iter().any(|m| favs.contains(m)) {
+            methods
+        } else {
+            methods.into_iter().filter(|m| favs.contains(m) || *m == keep).collect()
+        };
+        if !keep.is_empty() && !methods.iter().any(|m| m == keep) {
+            methods.push(keep.to_string());
         }
-        methods.into_iter().filter(|m| favs.contains(m) || *m == cur).collect()
+        methods
+    }
+
+    /// 🧩 Text für "" bei Übersetzen / Kontext / Frage – wie vr_settings.task_empty_text
+    fn task_empty_text(&self, key: &str) -> String {
+        let main_ai = llm::is_llm(&self.cfg.s("tr_method")) || key == llm::TRANSLATE_KEY;
+        self.t(if main_ai { "tr_tasks_same" } else { "tr_tasks_off" }, &[])
+    }
+
+    /// 🧩 KI hinter einer Auswahl, bei der man das Modell wählen kann – wie vr_settings.model_method
+    fn model_method(&self, key: &str) -> Option<&'static str> {
+        if key != "tr_method" && !panel::TASK_PICKS.contains(&key) {
+            return None;
+        }
+        let method = self.cfg.s(key);
+        let m = *llm::METHODS.iter().find(|m| **m == method)?;
+        if m == llm::LLM_CUSTOM && !llm::custom_has_model(&self.cfg) {
+            return None;
+        }
+        llm::model_key(m).map(|_| m)
+    }
+
+    /// Aufgabe einer 🧩-Auswahl (tr_translate_method → "translate") – None = Main
+    fn pick_mode(key: &str) -> Option<&'static str> {
+        match key {
+            "tr_translate_method" => Some(llm::MODE_TRANSLATE),
+            "tr_explain_method" => Some(llm::MODE_EXPLAIN),
+            "tr_answer_method" => Some(llm::MODE_ANSWER),
+            _ => None,
+        }
+    }
+
+    /// Modell einer 🧩-Auswahl: Main = das der KI, Aufgabe = ihr eigenes (sonst das der KI)
+    fn model_value(&self, key: &str) -> String {
+        let Some(method) = self.model_method(key) else { return String::new() };
+        match Self::pick_mode(key) {
+            Some(mode) => llm::task_model_of(&self.cfg, mode, method),
+            None => llm::model_of(method, &self.cfg),
+        }
+    }
+
+    /// ⚙ → 🌐 Übersetzung: Knöpfe der „pick“-Einträge (Dienst / Sprache + evtl. Modell)
+    fn picks(&self) -> Vec<panel::Pick> {
+        let lang = self.lang();
+        let mut out = Vec::new();
+        let keys: [&'static str; 6] = ["tr_method", panel::TASK_PICKS[0], panel::TASK_PICKS[1], panel::TASK_PICKS[2], "tr_source", "tr_target"];
+        for key in keys {
+            let value = self.cfg.s(key);
+            let text = match key {
+                "tr_source" | "tr_target" => language_name(&lang, &value, key == "tr_source"),
+                _ if value.is_empty() => self.task_empty_text(key),
+                _ => self.method_name(&value),
+            };
+            let model = self.model_method(key).map(|_| {
+                let name = self.model_value(key);
+                (key, if name.is_empty() { "–".to_string() } else { name })
+            });
+            out.push(panel::Pick { key: key.to_string(), text, model });
+        }
+        out
+    }
+
+    /// Modus 🤖 Automatisch / ✋ Manuell – wie translation.set_route: → ✋ Manuell fängt mit „Übersetzen“ an
+    fn set_route(&mut self, r: &str) {
+        let was_auto = trn::route_mode(&self.cfg) == trn::ROUTE_AUTO;
+        self.cfg.set("tr_route", r);
+        if was_auto && trn::route_mode(&self.cfg) == trn::ROUTE_MANUAL {
+            self.cfg.set("tr_llm_mode", llm::MODE_TRANSLATE);
+        }
+        self.save_cfg(&["tr_route", "tr_llm_mode"]);
+        self.retranslate();
+    }
+
+    /// Einstellung geändert → aktuelles Foto neu übersetzen (Cache wird benutzt, falls schon mal gemacht)
+    fn retranslate(&mut self) {
+        if !self.live_shown {
+            self.auto_task.clear();
+            self.start_photo(false, true);
+        } else {
+            self.live_text.clear();
+            self.live_result = None;
+        }
     }
 
     fn choice_items(&self, c: Choice) -> (String, panel::Items) {
@@ -697,6 +791,44 @@ impl State {
                 (self.t(title, &[]), items)
             }
             Choice::Mode => (self.t("tr_task", &[]), self.mode_items()),
+            Choice::Task(key) => {
+                // 🧩 Übersetzen: alle eingerichteten Dienste · Kontext / Frage: nur KIs (wie vr_settings.pick_items)
+                let cur = self.cfg.s(key);
+                let mut items = vec![(String::new(), self.task_empty_text(key), cur.is_empty())];
+                let methods = self.favorite_methods(&cur);
+                if key == llm::TRANSLATE_KEY {
+                    for (title, ai) in [("tr_group_plain", false), ("tr_group_ai", true)] {
+                        let group: Vec<&String> = methods.iter().filter(|m| llm::is_llm(m) == ai).collect();
+                        if group.is_empty() {
+                            continue;
+                        }
+                        items.push((panel::HEADER.to_string(), self.t(title, &[]), false));
+                        items.extend(group.into_iter().map(|m| (m.clone(), self.method_name(m), *m == cur)));
+                    }
+                } else {
+                    items.extend(methods.iter().filter(|m| llm::is_llm(m)).map(|m| (m.clone(), self.method_name(m), *m == cur)));
+                }
+                let mode = key.trim_start_matches("tr_").trim_end_matches("_method");
+                (self.t(&format!("tr_mode_{mode}"), &[]), items)
+            }
+            Choice::Model(pick) => {
+                let method = self.model_method(pick).unwrap_or_default();
+                let cur = self.model_value(pick);
+                let mut models = self.model_list.clone();
+                if !cur.is_empty() && !models.contains(&cur) {
+                    models.push(cur.clone());
+                }
+                let items = models
+                    .into_iter()
+                    .map(|m| {
+                        let badge = crate::i18n::model_badge(&m);
+                        let text = if badge.is_empty() { m.clone() } else { format!("{m}   {}", self.t(&badge, &[])) };
+                        let chosen = m == cur;
+                        (m, text, chosen)
+                    })
+                    .collect();
+                (format!("{} · {}", self.t("tr_model", &[]), self.method_name(method)), items)
+            }
         }
     }
 
@@ -718,6 +850,8 @@ impl State {
             source_label: language_name(&lang, &self.cfg.s("tr_source"), true),
             target_label: language_name(&lang, &self.cfg.s("tr_target"), false),
             mode_label: self.mode_label(),
+            classify: (trn::route_mode(&self.cfg) == trn::ROUTE_AUTO).then(|| trn::classify_mode(&self.cfg).to_string()),
+            tr_auto: self.cfg.b("tr_auto"),
             last_ai: if self.last_ai.is_empty() { "–".into() } else { self.last_ai.clone() },
             edit: self.lcfg.b("panel_edit"),
             rec_video: self.lcfg.b("rec_video"),
@@ -744,6 +878,15 @@ impl State {
                 size_page: self.size_page,
                 size_cm: panel::page_width_cm(self.size_page),
                 button_cm: panel::button_cm(),
+                ui: {
+                    let mut ui = self.cfg.0.clone();
+                    ui.insert("tr_route".into(), Value::from(trn::route_mode(&self.cfg)));
+                    ui.insert("tr_classify".into(), Value::from(trn::classify_mode(&self.cfg)));
+                    ui
+                },
+                route_auto: trn::route_mode(&self.cfg) == trn::ROUTE_AUTO,
+                main_ai: llm::is_llm(&self.cfg.s("tr_method")),
+                picks: self.picks(),
             }),
             result_page: self.result_page,
             fixed_height: panel::fixed_height(self.page),
@@ -1075,18 +1218,19 @@ impl State {
                 }
                 layer(&changes);
             }
-            Action::Route(r) => {
-                // wie translation.set_route: → ✋ Manuell fängt mit „Übersetzen“ an
-                let was_auto = trn::route_mode(&self.cfg) == trn::ROUTE_AUTO;
-                self.cfg.set("tr_route", r.as_str());
-                if was_auto && trn::route_mode(&self.cfg) == trn::ROUTE_MANUAL {
-                    self.cfg.set("tr_llm_mode", llm::MODE_TRANSLATE);
-                }
-                self.save_cfg(&["tr_route", "tr_llm_mode"]);
-                if !self.live_shown {
-                    self.auto_task.clear();
-                    self.start_photo(false, true);
-                }
+            Action::Route(r) => self.set_route(&r),
+            Action::UiSet(key, value) if key == "tr_route" => self.set_route(&value),
+            Action::UiSet(key, value) => {
+                // 🌐 z. B. Entscheidung ⚡ Regeln / 🧠 Main-KI
+                self.cfg.set(&key, value.as_str());
+                self.save_cfg(&[key.as_str()]);
+                self.retranslate();
+            }
+            Action::UiToggle(key) => {
+                // neue Fotos automatisch übersetzen – gilt ab dem nächsten Foto
+                let on = !self.cfg.b(&key);
+                self.cfg.set(&key, on);
+                self.save_cfg(&[key.as_str()]);
             }
             Action::Page(step) => {
                 self.result_page = (self.result_page as i64 + step as i64).clamp(0, self.pages.saturating_sub(1) as i64) as usize;
@@ -1207,7 +1351,13 @@ impl State {
                     self.start_photo(true, true);
                 }
             }
-            Action::Choose(c) => self.choosing = Some(c),
+            Action::Choose(c) => {
+                if let Choice::Model(pick) = c {
+                    let method = self.model_method(pick).unwrap_or_default();
+                    self.model_list = trn::vision::models_for(method, &self.cfg);
+                }
+                self.choosing = Some(c);
+            }
             Action::Back => self.choosing = None,
             Action::Pick(_, value) if value == panel::HEADER => return,
             Action::Pick(c, value) => {
@@ -1254,15 +1404,31 @@ impl State {
                     self.save_cfg(&["tr_llm_mode"]);
                 }
             }
+            Choice::Task(key) => {
+                // anderer Dienst → dessen eigenes Modell (eigenes Modell der Aufgabe zurücksetzen)
+                let model_key = Self::pick_mode(key).and_then(|m| llm::TASK_MODEL_KEYS.iter().find(|(t, _)| *t == m)).map(|(_, k)| *k);
+                self.cfg.set(key, value);
+                if let Some(mk) = model_key {
+                    self.cfg.set(mk, "");
+                    self.save_cfg(&[key, mk]);
+                } else {
+                    self.save_cfg(&[key]);
+                }
+            }
+            Choice::Model(pick) => {
+                // Main → Modell der KI · Aufgabe → ihr eigenes Modell (Main bleibt, wie es ist)
+                let key = match Self::pick_mode(pick) {
+                    Some(mode) => llm::TASK_MODEL_KEYS.iter().find(|(t, _)| *t == mode).map(|(_, k)| *k),
+                    None => self.model_method(pick).and_then(llm::model_key),
+                };
+                if let Some(key) = key {
+                    self.cfg.set(key, value);
+                    self.save_cfg(&[key]);
+                }
+            }
         }
         // neu übersetzen (Cache wird benutzt, falls schon mal gemacht)
-        if !self.live_shown {
-            self.auto_task.clear();
-            self.start_photo(false, true);
-        } else {
-            self.live_text.clear();
-            self.live_result = None;
-        }
+        self.retranslate();
     }
 }
 
@@ -1298,6 +1464,7 @@ pub fn run(stay: bool) {
         live_lines: Vec::new(),
         live_note: String::new(),
         choosing: None,
+        model_list: Vec::new(),
         hits: Vec::new(),
         panel_size: (1, 1),
         last_view: None,

@@ -17,7 +17,13 @@ Einträge (alle Werte aus layer.json):
     actions  actions [[name, label]]           ✥ Verschieben, ⟲ Position
     colors   key                               🔘 Farben zum Antippen
     list     key, hint, empty                  Liste, antippen = entfernen
+    pick     key, label                        [Wert ▸] öffnet die Auswahl-Liste im Panel;
+                                               bei KIs mit Modell daneben [Modell ▸]
 Texte in options: "=1:1" = genau so anzeigen, sonst i18n-Schlüssel.
+
+store "ui" = Wert steht in ui.json (Optionen → Übersetzung), nicht in layer.json.
+when  "auto" = nur zeigen, wenn der Modus 🤖 Automatisch gilt (Main ist eine KI).
+noai  i18n-Schlüssel: statt der Knöpfe dieser Hinweis, wenn Main keine KI ist.
 """
 
 from core import layer_config
@@ -34,6 +40,15 @@ def _choice(key: str, label: str | None, options: list, cols: int = 0) -> dict:
 def _slider(key: str, label: str | None, lo: int, hi: int, step: int = 1, unit: str = "", fmt: str = "") -> dict:
     return {"type": "slider", "key": key, "label": label, "min": lo, "max": hi, "step": step,
             "unit": unit, "fmt": fmt}
+
+
+def _ui(item: dict, **extra) -> dict:
+    """Eintrag, dessen Wert in ui.json steht (🌐 Übersetzung)."""
+    return dict(item, store="ui", **extra)
+
+
+def _pick(key: str, label: str) -> dict:
+    return {"type": "pick", "key": key, "label": label, "store": "ui"}
 
 
 def _group(gid: str, icon: str, title: str, items: list) -> dict:
@@ -86,7 +101,31 @@ TABS = [
         _group("lens", "", "vr_lens_group", [_slider("live_interval_s", None, 1, 10, 1, fmt="vr_live_value")]),
         _group("overlay", "", "overlay_card", [_toggle("overlay", "overlay_on")]),
     ]},
+    # 🌐 Übersetzung – gleiche Reihenfolge wie Optionen → Übersetzung → Übersetzungsdienst
+    {"id": "tr", "label": "vr_tab_tr", "groups": [
+        _group("tr_mode", "🤖", "tr_route", [
+            _ui(_choice("tr_route", None, [("auto", "tr_route_auto"), ("manual", "tr_route_manual")]),
+                noai="vr_tr_route_noai"),
+            _ui(_choice("tr_classify", "tr_classify", [("rules", "tr_classify_short_rules"),
+                                                       ("ai", "tr_classify_short_ai")]), when="auto"),
+            _ui(_toggle("tr_auto", "tr_auto")),
+        ]),
+        _group("tr_services", "🧩", "vr_tr_services", [
+            _pick("tr_method", "tr_main"),
+            _pick("tr_translate_method", "tr_mode_translate"),
+            _pick("tr_explain_method", "tr_mode_explain"),
+            _pick("tr_answer_method", "tr_mode_answer"),
+        ]),
+        _group("tr_lang", "🗣", "vr_tr_languages", [
+            _pick("tr_source", "tr_source"),
+            _pick("tr_target", "tr_target"),
+        ]),
+    ]},
 ]
+
+# 🧩 Auswahl-Listen für Dienste je Aufgabe (Schlüssel in ui.json) → ihre Aufgabe
+TASK_PICKS = ("tr_translate_method", "tr_explain_method", "tr_answer_method")
+TASK_MODES = {"tr_translate_method": "translate", "tr_explain_method": "explain", "tr_answer_method": "answer"}
 
 # Seiten, deren Größe man unter 🪟 einstellen kann (wie vr_panel.PAGES)
 SIZE_PAGES = [("translate", "vr_page_translate"), ("gallery", "nav_gallery"), ("settings", "panel_settings")]
@@ -99,6 +138,8 @@ def layer_keys() -> list[str]:
         for group in tab["groups"]:
             for item in group["items"]:
                 key = item.get("key", "")
+                if item.get("store") == "ui":
+                    continue  # steht in ui.json
                 if key and not key.startswith("@") and key not in keys:
                     keys.append(key)
     return keys
@@ -106,13 +147,14 @@ def layer_keys() -> list[str]:
 
 def text_keys() -> list[str]:
     """Alle i18n-Schlüssel der Seite (für den Vertrag mit dem Dienst)."""
-    keys = ["panel_settings", "panel_size", "panel_size_later"] + [k for _, k in SIZE_PAGES]
+    keys = ["panel_settings", "panel_size", "panel_size_later", "tr_tasks_same", "tr_tasks_off", "tr_model",
+            "vr_tr_auto_short"] + [k for _, k in SIZE_PAGES]
     for tab in TABS:
         keys.append(tab["label"])
         for group in tab["groups"]:
             keys.append(group["title"])
             for item in group["items"]:
-                for k in ("label", "fmt", "hint", "empty"):
+                for k in ("label", "fmt", "hint", "empty", "noai"):
                     if item.get(k):
                         keys.append(item[k])
                 for _, label in item.get("options", []):
@@ -137,3 +179,91 @@ def snap(item: dict, value: float) -> int:
     lo, hi, step = item["min"], item["max"], max(1, item["step"])
     v = lo + round((value - lo) / step) * step
     return int(max(lo, min(hi, v)))
+
+
+# ------------------------------------------------------------ 🌐 Übersetzung (Werte in ui.json)
+def model_method(cfg: dict, key: str) -> str:
+    """KI hinter einer 🧩-Auswahl (Main / Übersetzen / Kontext / Frage), bei der man das Modell
+    wählen kann – "" = keine (kein KI-Dienst, „Wie Main“ oder eigener Befehl ohne Modell)."""
+    from core import llm_translator as L
+    if key == "tr_method":
+        method = cfg.get("tr_method", "")
+    elif key in TASK_PICKS:
+        method = cfg.get(key) or ""
+    else:
+        return ""
+    if method not in L.MODEL_KEYS or (method == L.METHOD_LLM_CUSTOM and not L.custom_has_model(cfg)):
+        return ""
+    return method
+
+
+def task_empty_text(cfg: dict, key: str) -> str:
+    """Text für "" bei 🧩 Übersetzen / Kontext / Frage – wie in Optionen → Übersetzung."""
+    from core import llm_translator as L
+    from core.i18n import tr
+    main_ai = L.is_llm(cfg.get("tr_method", "")) or key == L.TRANSLATE_KEY
+    return tr("tr_tasks_same") if main_ai else tr("tr_tasks_off")
+
+
+def model_value(cfg: dict, key: str) -> str:
+    """Modell einer 🧩-Auswahl: Main = das der KI, Aufgabe = ihr eigenes (sonst das der KI)."""
+    from core import llm_translator as L
+    method = model_method(cfg, key)
+    if not method:
+        return ""
+    if key in TASK_MODES:
+        return L.task_model_of(cfg, TASK_MODES[key], method)
+    return L.model_of(method, cfg)
+
+
+def model_setting(cfg: dict, key: str) -> str:
+    """ui.json-Schlüssel, in den das Modell einer 🧩-Auswahl kommt."""
+    from core import llm_translator as L
+    if key in TASK_MODES:
+        return L.TASK_MODEL_KEYS[TASK_MODES[key]]  # eigenes Modell der Aufgabe
+    return L.MODEL_KEYS[model_method(cfg, key)]
+
+
+def pick_text(cfg: dict, key: str) -> str:
+    """Was auf dem Knopf einer 🧩-Auswahl steht (Dienst bzw. Modell „@model:<Auswahl>“)."""
+    from core import llm_translator as L
+    from core.i18n import tr
+    if key.startswith("@model:"):
+        return model_value(cfg, key[7:]) or "–"
+    value = cfg.get(key) or ""
+    if key in TASK_PICKS and not value:
+        return task_empty_text(cfg, key)
+    return tr("tr_m_" + value) if value else "–"
+
+
+def pick_items(cfg: dict, key: str) -> list[tuple]:
+    """Auswahl-Liste im VR-Panel: [(Wert, Text, gewählt)] – Wert None = Überschrift.
+    🧩 Übersetzen: alle eingerichteten Dienste · Kontext / Frage: nur KIs · „@model:<Auswahl>“: Modelle.
+    Wie die Dropdowns in Optionen → Übersetzung (⭐ Favoriten gelten auch hier)."""
+    from core import llm_translator as L
+    from core import translation, vision
+    from core.i18n import tr
+    if key.startswith("@model:"):
+        method = model_method(cfg, key[7:])
+        current = model_value(cfg, key[7:])
+        models = L.models_for(method)  # Bild-LLM: installierte Ollama-Modelle zuerst
+        if current and current not in models:
+            models.append(current)
+        items = []
+        for m in models:
+            badge = vision.badge_key(m)
+            items.append((m, m + (f"   {tr(badge)}" if badge else ""), m == current))
+        return items
+    current = cfg.get(key) or ""
+    items = [("", task_empty_text(cfg, key), not current)]
+    methods = translation.favorites_only(cfg, translation.configured_methods(cfg), keep=(current,))
+    if current and current not in methods:
+        methods.append(current)
+    if key == L.TRANSLATE_KEY:
+        for title, group in translation.method_groups(methods):
+            if group:
+                items.append((None, tr(title), False))
+                items += [(m, tr("tr_m_" + m), m == current) for m in group]
+    else:
+        items += [(m, tr("tr_m_" + m), m == current) for m in methods if L.is_llm(m)]
+    return items

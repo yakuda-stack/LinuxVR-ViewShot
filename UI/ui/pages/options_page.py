@@ -1060,10 +1060,10 @@ class OptionsPage(QWidget):
         self.privacy_note = dim("")
         box.addWidget(self.privacy_note)
 
-        auto = QCheckBox(tr("tr_auto"))
-        auto.setChecked(bool(self.cfg["tr_auto"]))
-        auto.toggled.connect(lambda on: self.set_cfg("tr_auto", on))
-        box.addWidget(auto)
+        self.tr_auto_check = QCheckBox(tr("tr_auto"))
+        self.tr_auto_check.setChecked(bool(self.cfg["tr_auto"]))
+        self.tr_auto_check.toggled.connect(lambda on: self.set_cfg("tr_auto", on))
+        box.addWidget(self.tr_auto_check)
 
         # Texterkennung vorhanden?
         if ocr.available():
@@ -1356,7 +1356,8 @@ class OptionsPage(QWidget):
 
     def add_task_rows(self, grid: QGridLayout, row: int):
         """Übersetzen / Kontext erklären / Frage beantworten: [Dienst ▾] [Modell ▾] – je 2 Zeilen
-        (+ Hinweis). Das Modell gehört zur KI (dasselbe wie bei ihr eingestellt).
+        (+ Hinweis). Das Modell gehört zur Aufgabe (tr_translate_model …) – so kann z. B. Main
+        translategemma:4b nehmen und Übersetzen translategemma:12b, obwohl beides Ollama ist.
         Übersetzen darf jeder Dienst (auch Lingva/DeepL), Kontext/Frage nur KIs."""
         tasks = {L.MODE_TRANSLATE: L.TRANSLATE_KEY, **L.TASK_KEYS}
         self.task_combos = []  # (Dropdown, Aufgabe, Schlüssel) – für ⭐ neu füllen
@@ -1373,12 +1374,10 @@ class OptionsPage(QWidget):
             grid.addWidget(model, r, 2)
             grid.addWidget(status, r + 1, 1, 1, 2)
 
-            def model_chosen(combo=model):
-                method = combo.property("llm_method")
-                self.set_cfg(L.MODEL_KEYS[method], combo.property("llm_model") or "")
-                self.sync_translation()  # gleiches Modell auch im Block der KI unten
+            def model_chosen(combo=model, mode=mode):
+                self.set_cfg(L.TASK_MODEL_KEYS[mode], combo.property("llm_model") or "")
 
-            model.activated.connect(lambda _i, c=model: model_chosen(c))
+            model.activated.connect(lambda _i, c=model, chosen=model_chosen: chosen(c))
 
             def update(combo=service, model=model, status=status, mode=mode):
                 main_ai = L.is_llm(self.cfg["tr_method"]) or mode == L.MODE_TRANSLATE
@@ -1387,7 +1386,7 @@ class OptionsPage(QWidget):
                 has_model = bool(m) and self.has_model(m)
                 model.setVisible(has_model)
                 if has_model:
-                    fill_model_combo(model, m, L.model_of(m, self.cfg))
+                    fill_model_combo(model, m, L.task_model_of(self.cfg, mode, m))
                 if m and not translation.is_configured(m, self.cfg):
                     text = "⚠  " + tr("tr_answer_not_ready")
                 else:
@@ -1395,9 +1394,10 @@ class OptionsPage(QWidget):
                 status.setText(text)
                 status.setVisible(bool(text))
 
-            def changed(_i, key=key, combo=service, update=update):
+            def changed(_i, key=key, combo=service, update=update, mode=mode):
                 if combo.currentData() is None:
                     return  # Überschrift (── KI-Übersetzung ──)
+                self.cfg[L.TASK_MODEL_KEYS[mode]] = ""  # anderer Dienst → dessen eigenes Modell
                 self.set_cfg(key, combo.currentData())
                 update()
 
@@ -1732,6 +1732,22 @@ class OptionsPage(QWidget):
         self._last_main = self.cfg["tr_method"]
         if hasattr(self, "route_combo"):
             self.update_route()
+        # im VR-Panel umgestellt: Entscheidung, Dienst je Aufgabe, neue Fotos übersetzen
+        if hasattr(self, "classify_combo"):
+            self.classify_combo.blockSignals(True)
+            self.classify_combo.setCurrentIndex(
+                max(0, self.classify_combo.findData(translation.classify_mode(self.cfg))))
+            self.classify_combo.blockSignals(False)
+        for combo, _mode, key in getattr(self, "task_combos", []):
+            combo.blockSignals(True)
+            combo.setCurrentIndex(max(0, combo.findData(self.cfg.get(key) or "")))
+            combo.blockSignals(False)
+        for update in getattr(self, "task_updates", []):
+            update()
+        if hasattr(self, "tr_auto_check"):
+            self.tr_auto_check.blockSignals(True)
+            self.tr_auto_check.setChecked(bool(self.cfg["tr_auto"]))
+            self.tr_auto_check.blockSignals(False)
 
     # --- LibreTranslate: läuft ein Server? -------------------------------
     def check_libre(self):
