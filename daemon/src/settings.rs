@@ -80,6 +80,7 @@ pub const LAYER_DEFAULTS: &str = r##"{
   "gif_max_s": 15,
   "gif_stabilize": "off",
   "pin_lock": true,
+  "gif_crop": true,
   "icon_position": "bottom_left",
   "aspect": "free",
   "frame_inset_cm": 7,

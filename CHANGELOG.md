@@ -1,6 +1,16 @@
 # Changelog
 
 
+## [v1.1.6] – 2026-12-01
+- **✂ No more black edges in stabilized GIFs/videos** – with 🎯 *Smooth* / *Locked* or 📌 Pin, the part of the frame that slipped out of view was black. Now every recording is cut to the biggest area that was visible the **whole time** (same aspect ratio, as centred as possible, even sizes for MP4). If less than about a third would be left, the edges stay. Recordings without stabilizer work like before (`layer/src/gifrec.rs`) – **needs a layer rebuild**
+  - **On/off:** *Options → Shot → GIF recording → ✂ Cut off black edges* and in VR under ⚙ → 📸 Shot → 🎞 GIF (default: on, `layer.json` key `gif_crop`)
+  - Saving takes a moment longer after the recording, because the frames are kept in a hidden `.….frames.part` file next to it until the cut is known
+- **⚡ Rules first, also with 🧠 Main AI as decision:** if the rules clearly see a quiz (e.g. 「花より○○」), it goes straight to *Answer question* (the AI often took fill-in quizzes for plain translation). Saves the AI call too. Everything else the AI still decides (incl. 💡 explain context)
+- **Fix: *Last AI* didn't say "Ollama"** – the local image LLM showed as *🖼 Local image LLM (model)*, now **🖼 Ollama (model)**. Your own command with `ollama run …` now shows **Ollama (model)** too (app + service)
+- **Fix: *Last AI* kept the AI of the previous photo** – a saved photo without that info now shows **–** (app + service)
+- **Fix: Clippy** (`result_large_err` in `daemon/src/tr/vision.rs`) – the GitHub test run is green again
+
+
 ## [v1.1.5] – 2026-11-29
 - **💾 Graphics memory time for the local image LLM – now in VR too**
   - **VR panel:** ⚙ Settings → 🌐 Translation → **💾 AI graphics memory** → *Free graphics memory after* Right away · 30 s · 2 · 5 · 10 · 30 min · Never, with a short explanation

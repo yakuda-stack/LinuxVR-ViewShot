@@ -296,9 +296,14 @@ def classify(cfg: dict, text: str, image=None, log=lambda s: None,
              progress=lambda step, arg="": None) -> str:
     """🤖 Auto: Aufgabe für dieses Foto.
     ⚡ Regeln (Standard): looks_like_quiz – kein KI-Aufruf, spart Leistung.
-    🧠 Main-KI: kurze Ein-Wort-Frage an die Haupt-KI; klappt das nicht → Regeln."""
+    🧠 Main-KI: erst die Regeln – erkennen die ein Quiz (z. B. 花より○○), gleich ❓ Frage beantworten
+    (die KI hält Lückentexte gern für reine Übersetzung). Sonst kurze Ein-Wort-Frage an die
+    Haupt-KI (kann auch 💡 Kontext); klappt das nicht → Regeln."""
     main = cfg["tr_method"]
+    quiz = looks_like_quiz(text)
     ask_ai = classify_mode(cfg) == CLASSIFY_AI and L.is_llm(main) and is_configured(main, cfg)
+    if ask_ai and quiz:
+        return L.MODE_ANSWER  # spart auch den KI-Aufruf
     if ask_ai and (text.strip() or main == L.METHOD_VISION):
         progress("classify", main)
         try:
@@ -309,7 +314,7 @@ def classify(cfg: dict, text: str, image=None, log=lambda s: None,
             return vision.parse_task(verdict)
         except L.LLMError as e:
             log(str(e))
-    return L.MODE_ANSWER if looks_like_quiz(text) else L.MODE_TRANSLATE
+    return L.MODE_ANSWER if quiz else L.MODE_TRANSLATE
 
 
 def translate_text(text: str, cfg: dict, log=lambda s: None) -> str:

@@ -33,6 +33,7 @@ DEFAULTS = {
     "video_fps": 24,              # 🎬 Bilder pro Sekunde im Video (10–30)
     "gif_stabilize": "off",       # 🎯 GIF/Video ruhig halten, siehe STABILIZE
     "pin_lock": True,             # 🎯 📌 Pin-Aufnahme entzerren: bleibt fest wie beim Start
+    "gif_crop": True,             # ✂ 🎯 / 📌: schwarze Ränder (Rahmen aus dem Blickfeld) wegschneiden
     "live_interval_s": 3,         # 🔁 Lens: alle so viele Sekunden neu fotografieren + übersetzen
     "photo_only": False,          # 📷 Nur Foto/GIF: nichts übersetzen, auch nicht bei 🔁 Lens / 📌 Pin
     "overlay": False,             # 🥽 Übersetzung in VR über dem Original (overlay/overlay.png)

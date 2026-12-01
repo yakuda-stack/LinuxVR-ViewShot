@@ -68,6 +68,7 @@ TABS = [
             _slider("gif_max_s", "gif_max", 1, 15, 1, " s"),
             _choice("gif_stabilize", "gif_stab", [(m, "gif_stab_short_" + m) for m in layer_config.STABILIZE]),
             _toggle("pin_lock", "vr_pin_lock"),
+            _toggle("gif_crop", "vr_gif_crop"),
         ]),
         _group("buttons", "🎮", "buttons_title", [
             _choice("gesture_mode", "gesture_mode", [(m, "gesture_short_" + m) for m in layer_config.GESTURE_MODES]),

@@ -3,6 +3,12 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.1.6 – 2026-12-01
+
+- **No black edges in stabilized GIFs/videos:** with 🎯 Smooth / Locked or 📌 Pin, the black part you get when the frame slips out of view is cut off automatically – can be switched off under GIF in the options and in VR.
+- **Last AI** now says **Ollama** with the model (local image LLM and your own `ollama run` command) and no longer shows the AI of the previous photo.
+- **⚡ Rules first:** fill-in quizzes like 「花より○○」 go straight to *Answer question*, also with 🧠 Main AI as decision.
+
 ## v1.1.5 – 2026-11-29
 
 - **💾 Graphics memory in VR:** *Free graphics memory after …* – choose when the local AI model leaves VRAM after an answer, right in VR (⚙ → 🌐 Translation) or in the desktop options.

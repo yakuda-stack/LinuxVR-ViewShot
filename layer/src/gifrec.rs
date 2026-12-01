@@ -6,6 +6,10 @@
 //! schreiben –, damit das Spiel nicht ruckelt. Die Datei entsteht wie beim Foto
 //! erst versteckt (".ViewShot_….gif.part") und wird am Ende umbenannt.
 
+use std::error::Error;
+use std::fs::File;
+use std::io::{BufReader, BufWriter, Read, Write};
+use std::path::Path;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::time::{Duration, Instant};
 
@@ -15,6 +19,10 @@ pub const MAX_SIDE: u32 = 512;
 /// So viele Bilder dürfen auf den Schreib-Thread warten – kommt er nicht hinterher,
 /// fällt ein Bild aus (die Zeitstempel halten die Länge trotzdem richtig)
 const QUEUE: usize = 6;
+
+/// ✂ Kleinster Rest beim Wegschneiden schwarzer Ränder (Anteil der Breite) –
+/// bleibt weniger übrig, lieber die Ränder behalten als ein Briefmarken-GIF
+const MIN_CROP: f32 = 0.35;
 
 /// Ecken des Rahmens im Bild (oben links, oben rechts, unten rechts, unten links), Pixel
 /// relativ zum kopierten Ausschnitt. Some = 📌 Pin / 🎯 Stabilisator: Bild wird entzerrt.
@@ -31,12 +39,12 @@ pub struct Recorder {
 
 impl Recorder {
     /// `w`/`h` = Größe des Ausschnitts, `interval` = Abstand zwischen zwei Bildern
-    /// `video` = 🎬 MP4 statt GIF
-    pub fn start(name: String, format: i64, w: u32, h: u32, interval: Duration, video: bool) -> Recorder {
+    /// `video` = 🎬 MP4 statt GIF, `crop` = ✂ schwarze Ränder wegschneiden (layer.json gif_crop)
+    pub fn start(name: String, format: i64, (w, h): (u32, u32), interval: Duration, video: bool, crop: bool) -> Recorder {
         let (tx, rx) = sync_channel(QUEUE);
         std::thread::spawn(move || {
             let dir = crate::save::gif_vid_dir();
-            let r = if video { run_video(rx, &dir, &name, format, w, h, interval) } else { run(rx, &dir, &name, format, w, h, interval) };
+            let r = if video { run_video(rx, &dir, &name, format, (w, h), interval, crop) } else { run(rx, &dir, &name, format, (w, h), interval, crop) };
             if let Err(e) = r {
                 crate::log!("{} speichern fehlgeschlagen: {e}", if video { "Video" } else { "GIF" });
             }
@@ -188,6 +196,141 @@ pub fn warp(rgb: &[u8], w: u32, h: u32, q: &Quad, ow: u32, oh: u32) -> Vec<u8> {
     out
 }
 
+/// ✂ Welche Pixel des entzerrten Bilds (ow × oh) liegen im kopierten Ausschnitt w × h?
+/// Alles andere wird schwarz (der Rahmen ist teils aus dem Blickfeld gerutscht).
+pub fn valid_mask(w: u32, h: u32, q: &Quad, ow: u32, oh: u32) -> Vec<bool> {
+    let m = square_to_quad(q);
+    let (w, h) = (w as f32, h as f32);
+    let mut out = Vec::with_capacity((ow * oh) as usize);
+    for oy in 0..oh {
+        let v = (oy as f32 + 0.5) / oh as f32;
+        for ox in 0..ow {
+            let (x, y) = map(&m, (ox as f32 + 0.5) / ow as f32, v);
+            out.push(x >= 0.0 && y >= 0.0 && x <= w && y <= h);
+        }
+    }
+    out
+}
+
+/// ✂ Größter Ausschnitt (x, y, Breite, Höhe) im Seitenverhältnis ow:oh, in dem `ok` überall true ist –
+/// möglichst mittig, Seiten gerade (MP4 braucht das). None = nichts schwarz oder zu wenig übrig.
+pub fn crop_rect(ok: &[bool], ow: u32, oh: u32) -> Option<(u32, u32, u32, u32)> {
+    if ok.iter().all(|&o| o) {
+        return None;
+    }
+    let (w, h) = (ow as usize, oh as usize);
+    // Summen-Tabelle: Anzahl schwarzer Pixel links/oberhalb von (x, y)
+    let mut bad = vec![0u32; (w + 1) * (h + 1)];
+    for y in 0..h {
+        for x in 0..w {
+            bad[(y + 1) * (w + 1) + x + 1] =
+                u32::from(!ok[y * w + x]) + bad[y * (w + 1) + x + 1] + bad[(y + 1) * (w + 1) + x] - bad[y * (w + 1) + x];
+        }
+    }
+    let at = |x: usize, y: usize| bad[y * (w + 1) + x];
+    let size = |k: usize| (2 * k, (2 * k * h / w) / 2 * 2);
+    // sauberer Platz für Größe k, am nächsten an der Mitte
+    let place = |k: usize| -> Option<(usize, usize)> {
+        let (cw, ch) = size(k);
+        if cw == 0 || ch == 0 || cw > w || ch > h {
+            return None;
+        }
+        let (mx, my) = ((w - cw) as i64, (h - ch) as i64);
+        let mut best: Option<(i64, usize, usize)> = None;
+        for y in 0..=h - ch {
+            for x in 0..=w - cw {
+                if at(x + cw, y + ch) + at(x, y) - at(x + cw, y) - at(x, y + ch) == 0 {
+                    let d = (2 * x as i64 - mx).pow(2) + (2 * y as i64 - my).pow(2);
+                    if best.is_none_or(|b| d < b.0) {
+                        best = Some((d, x, y));
+                    }
+                }
+            }
+        }
+        best.map(|(_, x, y)| (x, y))
+    };
+    // größtes k, das noch passt (kleiner passt immer, wenn größer passt)
+    let (mut lo, mut hi) = (0, w / 2);
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        if place(mid).is_some() {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    if lo == 0 || ((2 * lo) as f32) < w as f32 * MIN_CROP {
+        return None;
+    }
+    let ((x, y), (cw, ch)) = (place(lo)?, size(lo));
+    Some((x as u32, y as u32, cw as u32, ch as u32))
+}
+
+/// RGB8-Ausschnitt (x, y, Breite, Höhe) aus einem Bild der Breite `w`
+pub fn crop(rgb: &[u8], w: u32, (x, y, cw, ch): (u32, u32, u32, u32)) -> Vec<u8> {
+    let (w, x, cw) = (w as usize, x as usize, cw as usize);
+    (y as usize..(y + ch) as usize).flat_map(|r| rgb[(r * w + x) * 3..(r * w + x + cw) * 3].iter().copied()).collect()
+}
+
+/// Alle Bilder einer Aufnahme auf die Ausgabegröße bringen und an `emit` geben (Bild, Breite, Höhe, Zeit).
+/// ✂ Mit 📌 Pin / 🎯 Stabilisator landen sie erst in `spool` (versteckte Datei): Ist der Rahmen
+/// zwischendurch aus dem Blickfeld gerutscht, wird am Ende der schwarze Rand bei ALLEN Bildern
+/// weggeschnitten (gleiches Seitenverhältnis, möglichst mittig). Ohne Entzerren oder mit
+/// `spool` = None (✂ aus) wie bisher direkt.
+type Emit<'a> = dyn FnMut(Vec<u8>, u32, u32, Instant) -> Result<(), Box<dyn Error>> + 'a;
+
+fn collect(rx: Receiver<Frame>, format: i64, (ow, oh): (u32, u32), spool: Option<&Path>, emit: &mut Emit) -> Result<(), Box<dyn Error>> {
+    let mut rx = rx.into_iter().peekable();
+    let spool = match spool {
+        Some(p) if rx.peek().is_some_and(|f| f.4.is_some()) => p,
+        _ => {
+            for (raw, fw, fh, at, quad) in rx {
+                emit(to_out(&crate::save::to_rgb(&raw, format), fw, fh, quad, ow, oh), ow, oh, at)?;
+            }
+            return Ok(());
+        }
+    };
+    let result = (|| -> Result<(), Box<dyn Error>> {
+        let mut file = BufWriter::new(File::create(spool)?);
+        let mut ok = vec![true; (ow * oh) as usize];
+        let mut times = Vec::new();
+        for (raw, fw, fh, at, quad) in rx {
+            if let Some(q) = &quad {
+                for (o, v) in ok.iter_mut().zip(valid_mask(fw, fh, q, ow, oh)) {
+                    *o &= v;
+                }
+            }
+            file.write_all(&to_out(&crate::save::to_rgb(&raw, format), fw, fh, quad, ow, oh))?;
+            times.push(at);
+        }
+        file.flush()?;
+        drop(file);
+        let rect = crop_rect(&ok, ow, oh);
+        if let Some((_, _, cw, ch)) = rect {
+            crate::log!("✂ Schwarzer Rand weggeschnitten: {ow}x{oh} → {cw}x{ch}");
+        }
+        let mut file = BufReader::new(File::open(spool)?);
+        let mut buf = vec![0u8; (ow * oh * 3) as usize];
+        for at in times {
+            file.read_exact(&mut buf)?;
+            match rect {
+                Some(r) => emit(crop(&buf, ow, r), r.2, r.3, at)?,
+                None => emit(buf.clone(), ow, oh, at)?,
+            }
+        }
+        Ok(())
+    })();
+    let _ = std::fs::remove_file(spool);
+    result
+}
+
+/// Ein Bild ins GIF schreiben
+fn gif_frame(enc: &mut gif::Encoder<BufWriter<File>>, rgb: &[u8], (w, h): (u32, u32), delay: u16) -> Result<(), gif::EncodingError> {
+    let mut frame = gif::Frame::from_rgb_speed(w as u16, h as u16, rgb, 10);
+    frame.delay = delay;
+    enc.write_frame(&frame)
+}
+
 /// Zeit zwischen zwei Bildern in 1/100 s (GIF-Einheit), mindestens 2
 fn centis(d: Duration) -> u16 {
     ((d.as_millis() as f32 / 10.0).round() as u16).max(2)
@@ -199,30 +342,39 @@ pub fn poster_path(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
 }
 
 /// 🎬 Wie `run`, nur als MP4 (H.264)
-fn run_video(rx: Receiver<Frame>, dir: &std::path::Path, name: &str, format: i64, w: u32, h: u32, interval: Duration) -> Result<(), Box<dyn std::error::Error>> {
+fn run_video(rx: Receiver<Frame>, dir: &std::path::Path, name: &str, format: i64, (w, h): (u32, u32), interval: Duration, crop: bool) -> Result<(), Box<dyn std::error::Error>> {
     let (ow, oh) = crate::vidrec::out_size(w, h);
     std::fs::create_dir_all(dir)?;
     let path = dir.join(name);
     let tmp = dir.join(format!(".{name}.part"));
-    let result = (|| -> Result<u32, Box<dyn std::error::Error>> {
-        let file = std::io::BufWriter::new(std::fs::File::create(&tmp)?);
+    let spool = dir.join(format!(".{name}.frames.part"));
+    let mut size = (ow, oh);
+    let result = (|| -> Result<u32, Box<dyn Error>> {
         let fps = 1.0 / interval.as_secs_f32().max(0.001);
-        let mut v = crate::vidrec::VideoWriter::new(file, ow, oh, fps)?;
+        let mut v: Option<crate::vidrec::VideoWriter<BufWriter<File>>> = None;
         let mut t0 = None;
-        for (raw, fw, fh, at, quad) in rx {
-            let first = t0.is_none();
+        // Größe erst beim ersten Bild – ✂ ohne schwarze Ränder ist es evtl. kleiner
+        collect(rx, format, (ow, oh), crop.then_some(spool.as_path()), &mut |rgb, w, h, at| {
             let start = *t0.get_or_insert(at);
-            let rgb = to_out(&crate::save::to_rgb(&raw, format), fw, fh, quad, ow, oh);
-            if first {
+            if v.is_none() {
+                size = (w, h);
+                v = Some(crate::vidrec::VideoWriter::new(BufWriter::new(File::create(&tmp)?), w, h, fps)?);
                 // 🖼 Vorschaubild für die Galerien (versteckt: „.ViewShot_….mp4.png“)
-                if let Err(e) = crate::save::write_png(&poster_path(dir, name), &rgb, ow, oh, &[]) {
+                if let Err(e) = crate::save::write_png(&poster_path(dir, name), &rgb, w, h, &[]) {
                     crate::log!("Video: Vorschaubild fehlgeschlagen: {e}");
                 }
             }
-            v.push(&rgb, at.duration_since(start).as_millis() as u64)?;
+            if let Some(v) = v.as_mut() {
+                v.push(&rgb, at.duration_since(start).as_millis() as u64)?;
+            }
+            Ok(())
+        })?;
+        match v {
+            Some(v) => v.finish(interval),
+            None => Ok(0),
         }
-        v.finish(interval)
     })();
+    let (ow, oh) = size;
     match result {
         Ok(n) if n >= 2 => {
             std::fs::rename(&tmp, &path)?;
@@ -247,42 +399,46 @@ fn run(
     dir: &std::path::Path,
     name: &str,
     format: i64,
-    w: u32,
-    h: u32,
+    (w, h): (u32, u32),
     interval: Duration,
+    crop: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let (ow, oh) = out_size(w, h);
     std::fs::create_dir_all(dir)?;
     let path = dir.join(name);
     let tmp = dir.join(format!(".{name}.part"));
+    let spool = dir.join(format!(".{name}.frames.part"));
+    let mut size = (ow, oh);
 
-    let result = (|| -> Result<u32, Box<dyn std::error::Error>> {
-        let file = std::io::BufWriter::new(std::fs::File::create(&tmp)?);
-        let mut enc = gif::Encoder::new(file, ow as u16, oh as u16, &[])?;
-        enc.set_repeat(gif::Repeat::Infinite)?;
+    let result = (|| -> Result<u32, Box<dyn Error>> {
+        let mut enc: Option<gif::Encoder<BufWriter<File>>> = None;
         let mut count = 0u32;
-        let mut write = |enc: &mut gif::Encoder<std::io::BufWriter<std::fs::File>>, rgb: Vec<u8>, delay: u16| -> Result<(), gif::EncodingError> {
-            let mut frame = gif::Frame::from_rgb_speed(ow as u16, oh as u16, &rgb, 10);
-            frame.delay = delay;
-            count += 1;
-            enc.write_frame(&frame)
-        };
         // Ein Bild zurückhalten: seine Anzeigedauer = Abstand zum nächsten
         let mut pending: Option<(Vec<u8>, Instant)> = None;
-        for (raw, fw, fh, at, quad) in rx {
-            // jedes Bild auf dieselbe GIF-Größe (Pin: entzerrt, sonst nur verkleinert)
-            let rgb = to_out(&crate::save::to_rgb(&raw, format), fw, fh, quad, ow, oh);
-            if let Some((prev, t0)) = pending.replace((rgb, at)) {
-                write(&mut enc, prev, centis(at.duration_since(t0)))?;
+        // jedes Bild in derselben GIF-Größe (Pin: entzerrt, ✂ evtl. ohne schwarze Ränder)
+        collect(rx, format, (ow, oh), crop.then_some(spool.as_path()), &mut |rgb, w, h, at| {
+            if enc.is_none() {
+                size = (w, h);
+                let mut e = gif::Encoder::new(BufWriter::new(File::create(&tmp)?), w as u16, h as u16, &[])?;
+                e.set_repeat(gif::Repeat::Infinite)?;
+                enc = Some(e);
             }
-        }
+            if let (Some(e), Some((prev, t0))) = (enc.as_mut(), pending.replace((rgb, at))) {
+                gif_frame(e, &prev, size, centis(at.duration_since(t0)))?;
+                count += 1;
+            }
+            Ok(())
+        })?;
+        let Some(mut e) = enc else { return Ok(0) };
         if let Some((last, _)) = pending {
-            write(&mut enc, last, centis(interval))?;
+            gif_frame(&mut e, &last, size, centis(interval))?;
+            count += 1;
         }
-        let mut file = enc.into_inner()?; // schreibt das GIF-Ende
-        std::io::Write::flush(&mut file)?;
+        let mut file = e.into_inner()?; // schreibt das GIF-Ende
+        file.flush()?;
         Ok(count)
     })();
+    let (ow, oh) = size;
 
     match result {
         Ok(n) if n >= 2 => {
@@ -332,7 +488,7 @@ mod tests {
             tx.send((raw, w, h, t0 + Duration::from_millis(100 * i as u64), None)).unwrap();
         }
         drop(tx);
-        run(rx, &dir, "t.gif", crate::save::R8G8B8A8_SRGB, 8, 4, Duration::from_millis(100)).unwrap();
+        run(rx, &dir, "t.gif", crate::save::R8G8B8A8_SRGB, (8, 4), Duration::from_millis(100), true).unwrap();
         let mut dec = gif::DecodeOptions::new().read_info(std::fs::File::open(dir.join("t.gif")).unwrap()).unwrap();
         let mut n = 0;
         while let Some(f) = dec.read_next_frame().unwrap() {
@@ -342,6 +498,55 @@ mod tests {
         assert_eq!(n, 3);
         // keine .part-Reste
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn crops_black_border_of_pinned_gif() {
+        // Rahmen rutscht nach rechts aus dem Bild: das 2. Bild sieht nur noch die linken 3/4
+        let full: Quad = [[0.0, 0.0], [40.0, 0.0], [40.0, 20.0], [0.0, 20.0]];
+        let moved: Quad = [[10.0, 0.0], [50.0, 0.0], [50.0, 20.0], [10.0, 20.0]];
+        let mask = valid_mask(40, 20, &moved, 40, 20);
+        assert!(mask[0] && !mask[39]);
+        let (x, y, cw, ch) = crop_rect(&mask, 40, 20).unwrap();
+        assert_eq!((cw % 2, ch % 2), (0, 0));
+        assert!((26..=30).contains(&cw) && ch <= cw / 2 && ch + 2 >= cw / 2);
+        assert!(x + cw <= 30 && y + ch <= 20);
+        // nichts schwarz → nichts schneiden; fast alles schwarz → lieber behalten
+        assert_eq!(crop_rect(&valid_mask(40, 20, &full, 40, 20), 40, 20), None);
+        let gone: Quad = [[36.0, 0.0], [76.0, 0.0], [76.0, 20.0], [36.0, 20.0]];
+        assert_eq!(crop_rect(&valid_mask(40, 20, &gone, 40, 20), 40, 20), None);
+
+        // ganzes GIF: alle Bilder in der kleineren Größe, kein schwarzer Rand, keine Reste
+        let dir = std::env::temp_dir().join(format!("viewshot_gif_crop_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (tx, rx) = sync_channel(8);
+        let t0 = Instant::now();
+        for (i, q) in [full, moved, full].into_iter().enumerate() {
+            let raw = [200u8, 200, 200, 255].repeat(40 * 20);
+            tx.send((raw, 40, 20, t0 + Duration::from_millis(100 * i as u64), Some(q))).unwrap();
+        }
+        drop(tx);
+        run(rx, &dir, "c.gif", crate::save::R8G8B8A8_SRGB, (40, 20), Duration::from_millis(100), true).unwrap();
+        let mut opts = gif::DecodeOptions::new();
+        opts.set_color_output(gif::ColorOutput::RGBA);
+        let mut dec = opts.read_info(File::open(dir.join("c.gif")).unwrap()).unwrap();
+        assert_eq!((dec.width() as u32, dec.height() as u32), (cw, ch));
+        while let Some(f) = dec.read_next_frame().unwrap() {
+            assert!(f.buffer.chunks(4).all(|p| p[0] > 150), "schwarzer Rand übrig");
+        }
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+
+        // ✂ aus (gif_crop = false): volle Größe, schwarzer Rand bleibt
+        let (tx, rx) = sync_channel(8);
+        for (i, q) in [full, moved].into_iter().enumerate() {
+            let raw = [200u8, 200, 200, 255].repeat(40 * 20);
+            tx.send((raw, 40, 20, t0 + Duration::from_millis(100 * i as u64), Some(q))).unwrap();
+        }
+        drop(tx);
+        run(rx, &dir, "n.gif", crate::save::R8G8B8A8_SRGB, (40, 20), Duration::from_millis(100), false).unwrap();
+        let dec = gif::DecodeOptions::new().read_info(File::open(dir.join("n.gif")).unwrap()).unwrap();
+        assert_eq!((dec.width(), dec.height()), (40, 20));
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -357,7 +562,7 @@ mod tests {
             tx.send((raw, w, h, t0 + Duration::from_millis(100 * i as u64), None)).unwrap();
         }
         drop(tx);
-        run_video(rx, &dir, "t.mp4", crate::save::R8G8B8A8_SRGB, 64, 48, Duration::from_millis(100)).unwrap();
+        run_video(rx, &dir, "t.mp4", crate::save::R8G8B8A8_SRGB, (64, 48), Duration::from_millis(100), true).unwrap();
         let data = std::fs::read(dir.join("t.mp4")).unwrap();
         assert_eq!(&data[4..8], b"ftyp");
         assert!(poster_path(&dir, "t.mp4").exists());

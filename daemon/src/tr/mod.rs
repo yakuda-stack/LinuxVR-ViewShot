@@ -149,7 +149,13 @@ impl<F: Fn(&str, &str)> Progress for F {
 
 pub fn classify(cfg: &Cfg, text: &str, image: Option<&Path>, log: &mut Vec<String>, progress: &dyn Progress) -> String {
     let main = cfg.s("tr_method");
+    let quiz = looks_like_quiz(text);
     let ask_ai = classify_mode(cfg) == CLASSIFY_AI && is_llm(&main) && is_configured(&main, cfg);
+    // 🧠 Main-KI: erkennen schon die Regeln ein Quiz (z. B. 花より○○) → gleich ❓ Frage beantworten
+    // (die KI hält Lückentexte gern für reine Übersetzung) – wie translation.classify
+    if ask_ai && quiz {
+        return MODE_ANSWER.into();
+    }
     if ask_ai && (!text.trim().is_empty() || main == llm::VISION) {
         progress.step("classify", &main);
         let r = if main == llm::VISION {
@@ -163,7 +169,7 @@ pub fn classify(cfg: &Cfg, text: &str, image: Option<&Path>, log: &mut Vec<Strin
             Err(e) => log.push(e),
         }
     }
-    if looks_like_quiz(text) { MODE_ANSWER.into() } else { MODE_TRANSLATE.into() }
+    if quiz { MODE_ANSWER.into() } else { MODE_TRANSLATE.into() }
 }
 
 /// Aufgabe + Dienst für diesen Text → cfg dafür

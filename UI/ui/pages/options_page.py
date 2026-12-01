@@ -475,6 +475,11 @@ class OptionsPage(QWidget):
         pin.toggled.connect(lambda checked: self.layer_set("pin_lock", checked))
         self.watch("pin_lock", pin, lambda v: pin.setChecked(bool(v)))
         box.addWidget(pin)
+        crop = QCheckBox("✂  " + tr("gif_crop"))
+        crop.setChecked(bool(self.layer.get("gif_crop", layer_config.DEFAULTS["gif_crop"])))
+        crop.toggled.connect(lambda checked: self.layer_set("gif_crop", checked))
+        self.watch("gif_crop", crop, lambda v: crop.setChecked(bool(v)))
+        box.addWidget(crop)
         box.addWidget(dim(tr("gif_note")))
         lay.addWidget(card)
 

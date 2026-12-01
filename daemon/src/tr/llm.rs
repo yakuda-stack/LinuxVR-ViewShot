@@ -74,6 +74,15 @@ pub fn custom_has_model(cfg: &Cfg) -> bool {
     cmd.contains("{model}") || shlex::split(&cmd).is_some_and(|p| ollama_run_index(&p).is_some())
 }
 
+/// Läuft diese KI über Ollama? (Bild-LLM oder eigener Befehl „ollama run …“) – wie llm_translator.is_ollama
+pub fn is_ollama(method: &str, cfg: &Cfg) -> bool {
+    match method {
+        VISION => true,
+        LLM_CUSTOM => shlex::split(&cfg.s("tr_llm_custom_cmd")).is_some_and(|p| ollama_run_index(&p).is_some()),
+        _ => false,
+    }
+}
+
 /// Modell, das im eigenen Befehl steht (nur bei „ollama run <modell>“)
 fn custom_cmd_model(cmd: &str) -> String {
     let Some(parts) = shlex::split(cmd) else { return String::new() };

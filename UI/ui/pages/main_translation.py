@@ -215,11 +215,16 @@ class TranslationMixin:
             fill_model_combo(self.model_combo, method, llm.model_of(method, self.cfg))
 
     def set_last_ai(self, method: str, task: str = ""):
-        """„Letzte KI: Claude Code · ❓ Frage beantworten“ – bleibt stehen bis zur nächsten Antwort."""
+        """„Letzte KI: Claude Code · ❓ Frage beantworten“ – bleibt stehen bis zur nächsten Antwort.
+        Ohne Dienst (Foto ohne gespeicherte Angabe) → „–“, sonst stünde noch die KI vom vorigen Foto da."""
         if not method:
+            self.last_ai_label.setText("–")
             return
         short = lambda t: t.split(" (")[0].removeprefix("KI: ").removeprefix("AI: ").removeprefix("IA : ")  # noqa: E731
-        text = short(tr("tr_m_" + method))
+        if llm.is_ollama(method, self.cfg):  # „(Ollama)“ würde short() abschneiden
+            text = ("🖼 " if method == llm.METHOD_VISION else "") + "Ollama"
+        else:
+            text = short(tr("tr_m_" + method))
         model = llm.task_model_of(self.cfg, task or llm.MODE_TRANSLATE, method)  # 🧩 eigenes Modell der Aufgabe
         if model:
             text += f" ({model})"

@@ -373,6 +373,18 @@ def custom_has_model(cfg: dict) -> bool:
         return False
 
 
+def is_ollama(method: str, cfg: dict) -> bool:
+    """Läuft diese KI über Ollama? (Bild-LLM oder eigener Befehl „ollama run …“) – für „Letzte KI“"""
+    if method == METHOD_VISION:
+        return True
+    if method != METHOD_LLM_CUSTOM:
+        return False
+    try:
+        return _ollama_run_index(shlex.split(cfg.get("tr_llm_custom_cmd") or "")) >= 0
+    except ValueError:
+        return False
+
+
 def model_of(method: str, cfg: dict) -> str:
     """Eingestelltes Modell; leer (alte Einstellung) → Standard-Modell der Vorlage."""
     key = MODEL_KEYS.get(method)

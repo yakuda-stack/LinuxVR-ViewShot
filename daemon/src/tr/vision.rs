@@ -24,7 +24,7 @@ const VISION_HINTS: [&str; 8] = ["vl", "vision", "llava", "gemma3", "minicpm-v",
 pub fn installed_models(cfg: &Cfg, vision_only: bool) -> Vec<String> {
     let url = url_of(cfg);
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_millis(800)).build();
-    let Ok(tags) = agent.get(&format!("{url}/api/tags")).call().and_then(|r| r.into_json::<Value>().map_err(Into::into)) else {
+    let Some(tags) = agent.get(&format!("{url}/api/tags")).call().ok().and_then(|r| r.into_json::<Value>().ok()) else {
         return Vec::new();
     };
     let names: Vec<String> = tags["models"]

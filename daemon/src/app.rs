@@ -472,9 +472,14 @@ impl State {
     /// „Letzte KI: Claude Code (sonnet) · ❓ Frage beantworten“
     fn set_last_ai(&mut self, method: &str, task: &str) {
         if method.is_empty() {
+            self.last_ai.clear();
             return;
         }
-        let mut text = self.short(&self.method_name(method));
+        let mut text = if llm::is_ollama(method, &self.cfg) {
+            format!("{}Ollama", if method == llm::VISION { "🖼 " } else { "" })
+        } else {
+            self.short(&self.method_name(method))
+        };
         // 🧩 eigenes Modell der Aufgabe (z. B. Übersetzen 12B, Main 8B)
         let mode = if task.is_empty() { llm::MODE_TRANSLATE } else { task };
         let model = llm::task_model_of(&self.cfg, mode, method);

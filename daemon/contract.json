@@ -561,6 +561,11 @@
    "en": "📌 Keep Pin recordings locked",
    "fr": "📌 Garder les enregistrements Pin fixes"
   },
+  "vr_gif_crop": {
+   "de": "✂ Schwarze Ränder wegschneiden",
+   "en": "✂ Cut off black edges",
+   "fr": "✂ Couper les bords noirs"
+  },
   "gesture_mode": {
    "de": "Rahmen-Geste",
    "en": "Frame gesture",
@@ -985,6 +990,7 @@
    "gif_max_s": 15,
    "gif_stabilize": "off",
    "pin_lock": true,
+   "gif_crop": true,
    "gesture_mode": "auto",
    "icon_position": "bottom_left",
    "aspect": "free",
@@ -1045,6 +1051,11 @@
         "type": "toggle",
         "key": "pin_lock",
         "label": "vr_pin_lock"
+       },
+       {
+        "type": "toggle",
+        "key": "gif_crop",
+        "label": "vr_gif_crop"
        }
       ]
      },

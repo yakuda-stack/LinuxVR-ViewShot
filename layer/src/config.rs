@@ -21,6 +21,7 @@
 //!   "video_fps": 24,              Bilder pro Sekunde im Video (10–30)
 //!   "pin_lock": true,             🎯 📌 Pin-GIF/-Video entzerren (fest wie beim Start) – aus = alter Ausschnitt
 //!   "gif_stabilize": "off",       🎯 GIF/Video ruhig halten: "off" / "smooth" (Kopf weich folgen) / "lock" (Startposition)
+//!   "gif_crop": true,             ✂ 🎯 / 📌: schwarze Ränder (Rahmen aus dem Blickfeld) wegschneiden
 //!   "icon_position": "bottom_left" Symbol-Position (manual): "bottom_left" / "bottom_right" / "top_left" / "top_right"
 //!   "live_interval_s": 3,         🔁 Lens: alle so viele Sekunden neu fotografieren (→ live/live.png)
 //!   "photo_only": false,          📷 Nur Foto/GIF: 🔁 Lens / 📌 Pin übersetzen nicht, Auslöser macht Foto/GIF
@@ -145,6 +146,8 @@ pub struct LayerConfig {
     pub gif_stabilize: Stabilize,
     /// 🎯 📌 Pin: jedes Bild auf die Startansicht entzerren (Standard an)
     pub pin_lock: bool,
+    /// ✂ 🎯 / 📌: schwarze Ränder wegschneiden, wenn der Rahmen aus dem Blickfeld rutscht (Standard an)
+    pub gif_crop: bool,
     pub live_interval_s: f32,
     /// 📷 Nur Foto/GIF: kein Live-Bild für die Übersetzung, Auslöser macht immer Foto/GIF
     pub photo_only: bool,
@@ -184,6 +187,7 @@ impl Default for LayerConfig {
             video_fps: 24.0,
             gif_stabilize: Stabilize::Off,
             pin_lock: true,
+            gif_crop: true,
             live_interval_s: 3.0,
             photo_only: false,
             overlay: false,
@@ -402,6 +406,9 @@ mod tests {
         assert_eq!(s.gif_stabilize, Stabilize::Lock);
         assert_eq!(LayerConfig::default().gif_stabilize, Stabilize::Off);
         assert!(LayerConfig::default().pin_lock);
+        assert!(LayerConfig::default().gif_crop);
+        let c: LayerConfig = serde_json::from_str(r#"{"gif_crop": false}"#).unwrap();
+        assert!(!c.gif_crop);
     }
 
     #[test]

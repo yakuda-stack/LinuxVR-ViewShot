@@ -695,7 +695,8 @@ def test_auto_main_ai_hands_tasks_to_their_service(fake_ollama, monkeypatch, ver
                tr_classify="ai",  # 🧠 Main-KI entscheidet (Standard wäre ⚡ Regeln)
                tr_answer_method="llm_claude", tr_llm_claude_model="opus",
                tr_explain_method="llm_gemini", tr_target="de")
-    out, method = translation.translate_text_used("Q?\nA\nB", cfg)
+    # kein Quiz für die ⚡ Regeln – sonst ginge es ohne KI-Frage gleich an „Frage beantworten“
+    out, method = translation.translate_text_used("Hallo Welt\nSchild\nText", cfg)
     assert method == used and cfg["tr_method"] == "llm_vision"
     first = seen["all"][0]
     assert first["stream"] is False and "QUIZ, EXPLAIN or TEXT" in first["prompt"]
@@ -1371,6 +1372,9 @@ def test_classify_uses_rules_by_default(monkeypatch):
     assert asked == []  # keine KI gefragt
     assert translation.classify(dict(cfg, tr_classify="ai"), "Hallo") == L.MODE_EXPLAIN
     assert asked == ["Hallo"]
+    # 🧠 Main-KI: sehen die Regeln ein Quiz (花より○○), gilt das – die KI wird gar nicht erst gefragt
+    assert translation.classify(dict(cfg, tr_classify="ai"), "花より○○\nお茶\n桜\n団子\n談合") == L.MODE_ANSWER
+    assert asked == ["Hallo"]
 
 
 
@@ -1623,3 +1627,12 @@ def test_sort_folder_moves_into_subfolders(tmp_path, monkeypatch):
     assert sorted(p.name for p in found) == ["ViewShot_1.png", "ViewShot_2.gif", "ViewShot_3.mp4", "a.jpg", "a.jpg"]
     assert [p.name for p in paths.list_photos()] == ["ViewShot_1.png"]
     assert sort_folder.pending() == [(tmp_path / "a.jpg", tmp_path / "picture" / "a.jpg")]
+
+
+def test_is_ollama_for_last_ai():
+    """„Letzte KI“ zeigt bei Ollama auch „Ollama“ (Bild-LLM und eigener Befehl „ollama run …“)."""
+    from core import llm_translator as L
+    assert L.is_ollama(L.METHOD_VISION, {})
+    assert L.is_ollama(L.METHOD_LLM_CUSTOM, {"tr_llm_custom_cmd": "ollama run llama3.2 {prompt}"})
+    assert not L.is_ollama(L.METHOD_LLM_CUSTOM, {"tr_llm_custom_cmd": "mein-tool {prompt}"})
+    assert not L.is_ollama(L.METHOD_CHATGPT, {})

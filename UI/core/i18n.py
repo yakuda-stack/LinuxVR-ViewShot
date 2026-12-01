@@ -437,6 +437,8 @@ TEXTS = {
     "gif_stab_lock":   {"de": "Fest (Startposition)", "en": "Locked (start position)"},
     "gif_pin_lock":    {"de": "Pin-Aufnahmen fest halten (Kopfdrehen/-neigen wird herausgerechnet)",
                         "en": "Keep Pin recordings locked (turning/tilting your head is cancelled out)"},
+    "gif_crop":        {"de": "Schwarze Ränder automatisch wegschneiden (wenn der Rahmen bei 🎯 / 📌 aus dem Blickfeld rutscht)",
+                        "en": "Cut off black edges automatically (when the frame slips out of view with 🎯 / 📌)"},
     "gif_stab_hint":   {"de": "Gegen Wackeln bei GIF und Video: Glätten nimmt das Zittern raus, Schwenks bleiben. "
                                "Fest rechnet die Kopfbewegung heraus – das Bild bleibt, wo die Aufnahme begann. "
                                "Läuft direkt bei der Aufnahme, kostet kaum Leistung.",
@@ -652,6 +654,7 @@ TEXTS = {
     "gif_stab_short_smooth": {"de": "Glätten", "en": "Smooth"},
     "gif_stab_short_lock": {"de": "Fest", "en": "Locked"},
     "vr_pin_lock":     {"de": "📌 Pin-Aufnahmen fest halten", "en": "📌 Keep Pin recordings locked"},
+    "vr_gif_crop":     {"de": "✂ Schwarze Ränder wegschneiden", "en": "✂ Cut off black edges"},
     "vr_frame_value":  {"de": "{v} cm Abstand zu den Händen", "en": "{v} cm gap to your hands"},
     "vr_eye_value":    {"de": "👁 Links {inv} %  ·  Rechts {v} %", "en": "👁 Left {inv} %  ·  Right {v} %"},
     "vr_excluded_hint": {"de": "Antippen = entfernen · Hinzufügen geht in der Desktop-App",
@@ -790,10 +793,12 @@ TEXTS = {
     "tr_classify_ai":    {"de": "🧠 Main-KI (genauer, langsamer)", "en": "🧠 Main AI (more accurate, slower)"},
     "tr_classify_hint":  {"de": "⚡ Regeln: Quiz/Fragen werden an Fragezeichen, Antwort-Optionen (A) B) 1) 2)) und "
                                 "Lücken (___) erkannt – kostet keine Leistung. „Kontext erklären“ dann nur von Hand. "
-                                "🧠 Main-KI: fragt die KI bei jedem Foto (beim lokalen Bild-LLM ein ganzer Bild-Durchlauf mehr).",
+                                "🧠 Main-KI: fragt die KI bei jedem Foto (beim lokalen Bild-LLM ein ganzer Bild-Durchlauf mehr) – "
+                                "was die Regeln sicher als Quiz erkennen, geht aber gleich an „Frage beantworten“.",
                           "en": "⚡ Rules: quizzes/questions are recognised by question marks, answer options (A) B) 1) 2)) "
                                 "and blanks (___) – costs no performance. “Explain context” only by hand then. "
-                                "🧠 Main AI: asks the AI for every photo (with the local image LLM one more full image pass)."},
+                                "🧠 Main AI: asks the AI for every photo (with the local image LLM one more full image pass) – "
+                                "but what the rules clearly see as a quiz goes straight to “Answer question”."},
     "tr_route_hint_manual": {"de": "Du wählst die Aufgabe auf der Main-Seite / im VR-Panel – jede Aufgabe "
                                    "nimmt fest ihre KI. Nichts stellt sich von selbst um.",
                              "en": "You pick the task on the main page / in the VR panel – each task always "

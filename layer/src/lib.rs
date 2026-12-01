@@ -2307,7 +2307,7 @@ unsafe fn try_gif(nx: &Next, session: xr::Session, info: &xr::FrameEndInfo) {
         let video = cfg.rec_video;
         let interval = cfg.rec_interval();
         let name = if video { save::video_name() } else { save::gif_name() };
-        let rec = gifrec::Recorder::start(name, format, rect.w as u32, rect.h as u32, interval, video);
+        let rec = gifrec::Recorder::start(name, format, (rect.w as u32, rect.h as u32), interval, video, cfg.gif_crop);
         // 📌 Pin: Rahmen bleibt so in der Welt stehen, wie er beim Start gesehen wurde
         let here = WorldFrame { eye, fov: view.fov, img, rect, depth, space: proj.space };
         let world = s.gif_pin.then_some(here);
