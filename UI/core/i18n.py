@@ -12,6 +12,7 @@ TEXTS = {
     "nav_gallery":     {"de": "Galerie",         "en": "Gallery"},
     "nav_options":     {"de": "Optionen",        "en": "Options"},
     "nav_convert":     {"de": "Converter",       "en": "Converter"},
+    "nav_editor":      {"de": "Editor",          "en": "Editor"},
 
     # Main
     "status":          {"de": "Status",          "en": "Status"},
@@ -435,6 +436,18 @@ TEXTS = {
     "gif_stab_off":    {"de": "Aus", "en": "Off"},
     "gif_stab_smooth": {"de": "Glätten (folgt dem Kopf weich)", "en": "Smooth (follows your head gently)"},
     "gif_stab_lock":   {"de": "Fest (Startposition)", "en": "Locked (start position)"},
+    "gif_endless":     {"de": "Endlos-Modus: nach der Höchstlänge nahtlos das nächste GIF",
+                        "en": "Endless mode: after the max. length, the next GIF follows seamlessly"},
+    "gif_endless_hint": {"de": "Statt nach „Höchstens“ aufzuhören, zählt der Rahmen 3-2-1 herunter (blinkt gelb, "
+                               "kurzes Vibrieren) und das nächste GIF schließt ohne Lücke an – für dich läuft es "
+                               "einfach weiter, gespeichert wird in Stücken. Ende: Auslöser los (📌 Pin: nochmal "
+                               "drücken) oder nach 5 min. Gilt auch fürs 🎥 Desktop-GIF (Dauer ♾).",
+                         "en": "Instead of stopping after “At most”, the frame counts down 3-2-1 (blinks yellow, short "
+                               "vibration) and the next GIF follows without a gap – for you it just keeps going, it's "
+                               "saved in pieces. End: let go of the shutter (📌 Pin: press again) or after 5 min. "
+                               "Also for the 🎥 desktop GIF (length ♾)."},
+    "gif_video_split": {"de": "🎬 Video auch in Stücke teilen (aus = ein langes Video, bis 5 min)",
+                        "en": "🎬 Split videos too (off = one long video, up to 5 min)"},
     "gif_pin_lock":    {"de": "Pin-Aufnahmen fest halten (Kopfdrehen/-neigen wird herausgerechnet)",
                         "en": "Keep Pin recordings locked (turning/tilting your head is cancelled out)"},
     "gif_crop":        {"de": "Schwarze Ränder automatisch wegschneiden (wenn der Rahmen bei 🎯 / 📌 aus dem Blickfeld rutscht)",
@@ -493,6 +506,54 @@ TEXTS = {
                                         "Danach den Haken nochmal setzen.",
                                   "en": "This still needs: {packages}\n\nInstall it with:\n{commands}\n\n"
                                         "Then tick the box again."},
+    # 🎥 Desktop-GIF (Streamkamera) – core/stream_cam.py
+    "stream_start":    {"de": "Desktop-GIF aufnehmen", "en": "Record desktop GIF"},
+    "stream_title":    {"de": "Desktop-GIF (Streamkamera)", "en": "Desktop GIF (stream camera)"},
+    "stream_go":       {"de": "Start", "en": "Start"},
+    "stream_prepare":  {"de": "Fenster wählen …", "en": "Choosing window …"},
+    "stream_saving":   {"de": "Speichert …", "en": "Saving …"},
+    "stream_hint":     {"de": "Nimmt auf, was die Streamkamera bzw. das Spiel-Fenster zeigt. 3 s Countdown, "
+                              "Hände frei für Gesten.",
+                        "en": "Records what the stream camera / game window shows. 3 s countdown, "
+                              "hands free for gestures."},
+    "stream_limit":    {"de": "Dauer", "en": "Length"},
+    "stream_tip":      {"de": "🎥 Nimmt auf, was die Streamkamera bzw. das Spiel-Fenster zeigt – nach 3 s Countdown, "
+                              "Rahmen-Geste ist so lange pausiert. ⏹ beendet früher.\n"
+                              "Dauer: 5 / 10 / 15 s oder ✋ bis ⏹ (höchstens 15 s), mit Endlos-Modus auch ♾ (bis 5 min, in Stücken). "
+                              "🎞 GIF / 🎬 VID gilt auch hier, "
+                              "GIFs nutzen die Converter-Einstellungen.\n"
+                              "Beim ersten Mal fragt KDE, welches Fenster – danach merkt es sich die Wahl.",
+                        "en": "🎥 Records what the stream camera / game window shows – after a 3 s countdown, the frame "
+                              "gesture is paused meanwhile. ⏹ stops early.\n"
+                              "Length: 5 / 10 / 15 s or ✋ until ⏹ (max. 15 s), with endless mode also ♾ (up to 5 min, in pieces). "
+                              "🎞 GIF / 🎬 VID applies here too, "
+                              "GIFs use the Converter settings.\n"
+                              "The first time KDE asks which window – after that it remembers."},
+    "stream_pick_hint": {"de": "👀 Schau auf deinen Desktop: Im KDE-Fenster VRChat (das Spiel-Fenster) wählen – nicht "
+                               "den ganzen Bildschirm, sonst sind Ränder und Taskleiste mit drin.",
+                         "en": "👀 Look at your desktop: in the KDE window pick VRChat (the game window) – not the "
+                               "whole screen, or the edges and taskbar end up in it too."},
+    "stream_no_app":   {"de": "Die ViewShot-App einmal öffnen – danach geht das Desktop-GIF auch ohne sie.",
+                        "en": "Open the ViewShot app once – after that the desktop GIF works without it too."},
+    "stream_look_desktop": {"de": "Desktop: VRChat wählen", "en": "Desktop: pick VRChat"},
+    "stream_setup":    {"de": "KDE-Setup", "en": "KDE setup"},
+    "stream_setup_tip": {"de": "🎥 Desktop-GIF einrichten: KDE fragt einmal, welches Fenster aufgenommen wird – VRChat "
+                               "wählen, nicht den ganzen Bildschirm. Danach kurzer Test (1 s, wird nicht gespeichert).",
+                         "en": "🎥 Set up the desktop GIF: KDE asks once which window to record – pick VRChat, not the "
+                               "whole screen. Then a short test (1 s, not saved)."},
+    "stream_setup_check": {"de": "Prüfe …", "en": "Checking …"},
+    "stream_setup_done": {"de": "✔ KDE-Setup fertig – das Fenster ist gemerkt", "en": "✔ KDE setup done – the window is remembered"},
+    "stream_setup_needed": {"de": "Kein Fenster gewählt – 🖥 KDE-Setup auf der Main-Seite oder nochmal starten und VRChat wählen.",
+                            "en": "No window picked – 🖥 KDE setup on the main page, or start again and pick VRChat."},
+    "stream_rechoose": {"de": "Nächste Aufnahme fragt wieder, welches Fenster",
+                        "en": "Next recording asks again which window"},
+    "stream_forgot":   {"de": "✔ Nächste Aufnahme fragt nach dem Fenster", "en": "✔ Next recording asks for the window"},
+    "stream_saved":    {"de": "✔ Gespeichert: {name}", "en": "✔ Saved: {name}"},
+    "stream_saved_parts": {"de": "✔ {n} Stücke gespeichert ({name} …)", "en": "✔ {n} pieces saved ({name} …)"},
+    "stream_missing":  {"de": "Fehlt noch: {packages}", "en": "Still missing: {packages}"},
+    "stream_no_portal": {"de": "Das Bildschirm-Portal von KDE antwortet nicht (xdg-desktop-portal-kde).",
+                         "en": "KDE's screen portal doesn't answer (xdg-desktop-portal-kde)."},
+    "stream_failed":   {"de": "Aufnahme fehlgeschlagen: {error}", "en": "Recording failed: {error}"},
     "gif_note":        {"de": "Ist das an, wird ein Foto erst beim Loslassen gemacht (sonst sofort beim "
                               "Drücken). GIFs landen in der Galerie, werden aber nicht übersetzt.",
                         "en": "When on, a photo is taken when you let go (otherwise right when you press). "
@@ -653,6 +714,23 @@ TEXTS = {
     "gif_stab_short_off": {"de": "Aus", "en": "Off"},
     "gif_stab_short_smooth": {"de": "Glätten", "en": "Smooth"},
     "gif_stab_short_lock": {"de": "Fest", "en": "Locked"},
+    "hud_card":        {"de": "Aufnahme-Anzeige", "en": "Recording display"},
+    "vr_hud_on":       {"de": "⏺ Anzeige im Blickfeld", "en": "⏺ Show in your view"},
+    "hud_pos_top_right": {"de": "↗ Oben rechts", "en": "↗ Top right"},
+    "hud_pos_bottom_right": {"de": "↘ Unten rechts", "en": "↘ Bottom right"},
+    "hud_pos_bottom_left": {"de": "↙ Unten links", "en": "↙ Bottom left"},
+    "hud_pos_top_center": {"de": "⬆ Oben Mitte", "en": "⬆ Top centre"},
+    "vr_hud_edit":     {"de": "Position bearbeiten (Vorschau)", "en": "Edit position (preview)"},
+    "vr_hud_hint":     {"de": "Zeigt beim GIF/Video und 🎥 Desktop-GIF, wie lange schon aufgenommen wird (♾: ▶▶ 3-2-1 "
+                              "vor dem nächsten Stück). Bearbeiten an → Vorschau in VR, mit ◀ ▲ ▼ ▶ schieben, "
+                              "⟲ = zurück auf die Ecke, dann ✔ ausschalten.",
+                        "en": "Shows how long a GIF/video or 🎥 desktop GIF has been recording (♾: ▶▶ 3-2-1 before the "
+                              "next piece). Edit on → preview in VR, move with ◀ ▲ ▼ ▶, ⟲ = back to the corner, "
+                              "then switch ✔ off."},
+    "vr_gif_endless":  {"de": "♾ Endlos-Modus", "en": "♾ Endless mode"},
+    "vr_gif_endless_hint": {"de": "Nach „Höchstens“: 3-2-1, dann nahtlos das nächste GIF · bis 5 min",
+                            "en": "After “At most”: 3-2-1, then the next GIF seamlessly · up to 5 min"},
+    "vr_video_split":  {"de": "♾ 🎬 Video auch in Stücke teilen", "en": "♾ 🎬 Split videos too"},
     "vr_pin_lock":     {"de": "📌 Pin-Aufnahmen fest halten", "en": "📌 Keep Pin recordings locked"},
     "vr_gif_crop":     {"de": "✂ Schwarze Ränder wegschneiden", "en": "✂ Cut off black edges"},
     "vr_frame_value":  {"de": "{v} cm Abstand zu den Händen", "en": "{v} cm gap to your hands"},
@@ -967,6 +1045,44 @@ TEXTS = {
     "sort_hint": {"de": "Lose Dateien im Foto-Ordner einsortieren: Fotos → picture/, GIFs/Videos → gif_vid/.",
                   "en": "Sort loose files in the photo folder: photos → picture/, GIFs/videos → gif_vid/."},
     "conv_gif_files": {"de": "GIFs", "en": "GIFs"},
+    # ✂ Editor (ui/pages/editor_page.py, core/editor.py)
+    "edit_title": {"de": "✂  Editor", "en": "✂  Editor"},
+    "edit_trim_card": {"de": "✂  Kürzen", "en": "✂  Trim"},
+    "edit_pick": {"de": "📁  GIF / Video wählen …", "en": "📁  Choose GIF / video …"},
+    "edit_none": {"de": "Noch nichts gewählt – oder in der Galerie „✂ Bearbeiten“", "en": "Nothing chosen yet – or “✂ Edit” in the gallery"},
+    "edit_files": {"de": "GIFs und Videos", "en": "GIFs and videos"},
+    "edit_start": {"de": "Anfang", "en": "Start"},
+    "edit_end": {"de": "Ende", "en": "End"},
+    "edit_shrink": {"de": "GIF danach komprimieren auf {mb} MB", "en": "Then compress the GIF to {mb} MB"},
+    "edit_trim_start": {"de": "✂  Kürzen", "en": "✂  Trim"},
+    "edit_busy": {"de": "⏳  Arbeite …", "en": "⏳  Working …"},
+    "edit_failed": {"de": "Fehlgeschlagen", "en": "Failed"},
+    "edit_merge_card": {"de": "🔗  Zusammenfügen", "en": "🔗  Join"},
+    "edit_merge_hint": {"de": "Mehrere GIFs/Videos hintereinander zu einem machen. Größe kommt vom ersten Stück, "
+                              "Ton fällt weg. GIF höchstens {gif} s, Video höchstens {video} min – für Längeres "
+                              "ist ein richtiges Schnittprogramm besser.",
+                        "en": "Put several GIFs/videos one after another into one. The size comes from the first "
+                              "piece, sound is dropped. GIF at most {gif} s, video at most {video} min – for longer "
+                              "things a real video editor is better."},
+    "edit_add": {"de": "Datei …", "en": "File …"},
+    "edit_from_gallery": {"de": "🖼  Aus der Galerie …", "en": "🖼  From the gallery …"},
+    "edit_gallery_short": {"de": "Galerie …", "en": "Gallery …"},
+    "pick_media_title": {"de": "GIF / Video aus der Galerie", "en": "GIF / video from the gallery"},
+    "pick_media_hint": {"de": "Klick auf ein GIF oder Video wählt es aus.", "en": "Click a GIF or video to choose it."},
+    "pick_media_hint_multi": {"de": "Nacheinander anklicken – die Nummer ist die Reihenfolge. Nochmal klicken nimmt es raus.",
+                              "en": "Click them one after another – the number is the order. Click again to remove."},
+    "pick_take": {"de": "✔  Übernehmen ({n})", "en": "✔  Use ({n})"},
+    "edit_remove": {"de": "Entfernen", "en": "Remove"},
+    "edit_output": {"de": "Speichern als", "en": "Save as"},
+    "edit_out_gif": {"de": "GIF (bis {s} s)", "en": "GIF (up to {s} s)"},
+    "edit_out_video": {"de": "Video (bis {m} min)", "en": "Video (up to {m} min)"},
+    "edit_total": {"de": "Gesamt: {s} / {max} s", "en": "Total: {s} / {max} s"},
+    "edit_too_long": {"de": "Zusammen zu lang – höchstens {max} s. Stücke entfernen oder vorher kürzen.",
+                      "en": "Too long together – at most {max} s. Remove pieces or trim them first."},
+    "edit_merge_start": {"de": "🔗  Zusammenfügen", "en": "🔗  Join"},
+    "edit_hint": {"de": "Ergebnisse landen in gif_vid/convert/ und erscheinen gleich in der Galerie – das Original bleibt.",
+                  "en": "Results go to gif_vid/convert/ and show up in the gallery right away – the original stays."},
+    "gallery_edit": {"de": "✂  Bearbeiten", "en": "✂  Edit"},
 }
 
 # Französisch steht in einer eigenen Datei (leichter zu prüfen) → hier einsortieren

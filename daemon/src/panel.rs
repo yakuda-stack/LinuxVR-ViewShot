@@ -166,6 +166,12 @@ pub enum Action {
     ShareTo(String),
     /// aus Teilen / Info zurück zum Foto
     SubBack,
+    /// 🎥 Desktop-GIF starten / ⏹
+    Stream,
+    /// ⏺ zwei layer.json-Zahlen schieben: (x-Schlüssel, y-Schlüssel, dx, dy, Schritt, Grenze) – dx = dy = 0: beide auf 0
+    Nudge(String, String, i64, i64, i64, i64),
+    /// 🎥 Dauer: 5 / 10 / 15 s, 0 = ✋, -1 = ♾ (ui.json „stream_limit“)
+    StreamLimit(i64),
 }
 
 /// Hauptseiten (◀ ▶ unten)
@@ -361,6 +367,12 @@ pub struct View {
     /// 🖐 Rahmen-Geste on / auto / off und 🥽 Overlay – schnell im Seitenpanel umschaltbar
     pub gesture_mode: String,
     pub overlay: bool,
+    /// 🎥 Desktop-GIF: Knopf-Text, Meldung darunter, läuft?, Dauer (5/10/15 s, 0 = ✋, -1 = ♾), ♾ zur Wahl?
+    pub stream_label: String,
+    pub stream_message: String,
+    pub stream_busy: bool,
+    pub stream_limit: i64,
+    pub stream_endless: bool,
     /// 🤖 Entscheidung ⚡ Regeln / 🧠 Main-KI (None = nicht 🤖 Automatisch → nicht zeigen)
     pub classify: Option<String>,
     /// neue Fotos automatisch übersetzen
@@ -860,7 +872,37 @@ fn side_panel(l: &mut Layout, v: &View) -> f32 {
     l.w = mw;
     let text = format!("{}  {}", if v.overlay { "✔" } else { "✕" }, tr(lang, "vr_overlay_short", &[]));
     l.button(&text, x, y, w, v.overlay, Action::Toggle("overlay".into()));
-    y + BTN_H
+    y += BTN_H + GAP;
+
+    // 🎥 Desktop-GIF (Streamkamera): Start / ⏹ · Dauer · Meldung (Aufnahme macht der Helfer der App, stream.rs)
+    y += l.label(&tr(lang, "stream_title", &[]), x, y, w, section) + 4.0;
+    l.button(&v.stream_label, x, y, w, v.stream_busy, Action::Stream);
+    y += BTN_H + GAP;
+    let limits: Vec<(String, String)> = STREAM_LIMITS
+        .iter()
+        .filter(|&&s| s >= 0 || v.stream_endless)
+        .map(|&s| (s.to_string(), stream_limit_label(s)))
+        .collect();
+    l.mx = x;
+    l.w = w;
+    y = l.choices(y, &limits, &v.stream_limit.to_string(), |m| Action::StreamLimit(m.parse().unwrap_or(10)));
+    l.mx = mx;
+    l.w = mw;
+    if !v.stream_message.is_empty() {
+        y += GAP + l.label(&v.stream_message, x, y + GAP, w, dim);
+    }
+    y
+}
+
+/// 🎥 Dauer zur Wahl (wie core/stream_cam.LIMITS): Timer, 0 = ✋, -1 = ♾ (nur mit Endlos-Modus)
+pub const STREAM_LIMITS: [i64; 5] = [5, 10, 15, 0, -1];
+
+pub fn stream_limit_label(s: i64) -> String {
+    match s {
+        0 => "✋".into(),
+        -1 => "♾".into(),
+        n => format!("{n} s"),
+    }
 }
 
 /// Seitenpanel eingeklappt: schmale Leiste mit ‹ und „Einstellungen“ senkrecht – antippen klappt auf
@@ -1590,6 +1632,20 @@ fn setting_item(l: &mut Layout, v: &View, s: &SettingsView, item: &serde_json::V
             let frac = (cm - SIZE_CM.0) as f32 / (SIZE_CM.1 - SIZE_CM.0) as f32;
             l.bar(y, frac.clamp(0.0, 1.0), s.size_cm.is_some(), Action::Slider("@size".into()))
         }
+        "nudge" => {
+            // ⏺ ◀ ▲ ▼ ▶ verschieben, ⟲ zurück auf die gewählte Ecke
+            let keys: Vec<String> = item["keys"].as_array().into_iter().flatten().filter_map(|k| k.as_str().map(String::from)).collect();
+            let (Some(xk), Some(yk)) = (keys.first(), keys.get(1)) else { return y };
+            let (step, max) = (item["step"].as_i64().unwrap_or(1), item["max"].as_i64().unwrap_or(40));
+            let buttons = [("◀", -1, 0), ("▲", 0, 1), ("▼", 0, -1), ("▶", 1, 0), ("⟲", 0, 0)];
+            let gap = 6.0;
+            let w = (inner - gap * (buttons.len() as f32 - 1.0)) / buttons.len() as f32;
+            for (i, (text, dx, dy)) in buttons.iter().enumerate() {
+                let action = Action::Nudge(xk.clone(), yk.clone(), *dx, *dy, step, max);
+                l.button(text, mx + i as f32 * (w + gap), y, w, false, action);
+            }
+            y + BTN_H
+        }
         "actions" => {
             let actions = item["actions"].as_array().cloned().unwrap_or_default();
             let n = actions.len().max(1) as f32;
@@ -1818,12 +1874,16 @@ mod tests {
         for a in [Action::Choose(Choice::Source), Action::Choose(Choice::Target), Action::Choose(Choice::Mode), Action::Redo,
                   Action::Toggle("panel_side_closed".into()), Action::Toggle("rec_video".into()),
                   Action::Toggle("panel_hide_photo".into()), Action::Toggle("overlay".into()),
-                  Action::Layer("gesture_mode".into(), "auto".into())] {
+                  Action::Layer("gesture_mode".into(), "auto".into()), Action::Stream, Action::StreamLimit(10)] {
             assert!(hits.iter().any(|h| h.1 == a), "{a:?} fehlt");
         }
         // 🌐 neue Fotos übersetzen immer da, ⚡ Regeln / 🧠 Main-KI nur bei 🤖 Automatisch
         assert!(hits.iter().any(|h| h.1 == Action::UiToggle("tr_auto".into())));
         assert!(!hits.iter().any(|h| matches!(&h.1, Action::UiSet(k, _) if k == "tr_classify")));
+        // 🎥 ♾ nur mit Endlos-Modus
+        assert!(!hits.iter().any(|h| h.1 == Action::StreamLimit(-1)));
+        let (_, hits_endless, _) = render(&mut f, &View { stream_endless: true, ..view() }, &Pics::default()).unwrap();
+        assert!(hits_endless.iter().any(|h| h.1 == Action::StreamLimit(-1)));
         let (c_auto, hits_auto, _) =
             render(&mut f, &View { classify: Some("rules".into()), tr_auto: true, ..view() }, &Pics::default()).unwrap();
         assert!(hits_auto.iter().any(|h| h.1 == Action::UiSet("tr_classify".into(), "ai".into())));

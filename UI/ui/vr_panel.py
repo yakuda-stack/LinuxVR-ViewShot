@@ -41,8 +41,8 @@ from PyQt6.QtNetwork import QHostAddress, QUdpSocket
 from PyQt6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
                              QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
-from core import (clipboard, config, layer_config, layer_install, overlay, paths, share, tags, translation, uploader,
-                  vr_settings)
+from core import (clipboard, config, layer_config, layer_install, overlay, paths, share, stream_cam, tags, translation,
+                  uploader, vr_settings)
 from core.version import VERSION
 from core import llm_translator as llm
 from core.i18n import month_title, tr
@@ -679,6 +679,20 @@ class VRPanel(QWidget):
         scol.addWidget(self.gesture_row)
         self.overlay_btn = self.button("", lambda: self.set_toggle("overlay"))
         scol.addWidget(self.overlay_btn)
+        # 🎥 Desktop-GIF: was die Streamkamera / das Spiel-Fenster zeigt (core/stream_cam.py)
+        scol.addSpacing(4)
+        stream_title = QLabel(tr("stream_title"))
+        stream_title.setObjectName("vrsection")
+        scol.addWidget(stream_title)
+        self.stream_btn = self.button("", stream_cam.recorder().toggle)
+        scol.addWidget(self.stream_btn)
+        self.stream_row, self.stream_btns = self.choice_row(
+            [(v, stream_cam.limit_label(v)) for v in stream_cam.LIMITS], self.set_stream_limit)
+        scol.addWidget(self.stream_row)
+        self.stream_msg = QLabel()
+        self.stream_msg.setObjectName("dim")
+        self.stream_msg.setWordWrap(True)
+        scol.addWidget(self.stream_msg)
         scol.addStretch(1)
         mrow.addWidget(self.side)
         # eingeklappt: schmale Leiste mit ‹ und „Einstellungen“ senkrecht – antippen klappt auf
@@ -913,6 +927,13 @@ class VRPanel(QWidget):
             bar.set_value(cm or round(PAGE_SIZE_DEFAULT[self.size_page] * 100))
             bar.setEnabled(cm is not None)
             col.addWidget(bar)
+        elif kind == "nudge":
+            # ⏺ ◀ ▲ ▼ ▶ verschieben, ⟲ zurück auf die gewählte Ecke
+            row = QHBoxLayout()
+            row.setSpacing(6)
+            for text, dx, dy in (("◀", -1, 0), ("▲", 0, 1), ("▼", 0, -1), ("▶", 1, 0), ("⟲", 0, 0)):
+                row.addWidget(self.button(text, lambda dx=dx, dy=dy: self.nudge(item, dx, dy)), 1)
+            col.addLayout(row)
         elif kind == "actions":
             row = QHBoxLayout()
             for name, label in item["actions"]:
@@ -1648,7 +1669,13 @@ class VRPanel(QWidget):
                 tuple(self.lines_for(photo, live)),
                 self.mode, self.gal_page, str(self.gal_open), self.gal_confirm, self.gal_toast,
                 tuple(sorted(map(str, self.uploading))), fixed_height_px(self.mode),
+                self.stream_state(), p.cfg.get("stream_limit"),
                 tuple(self.gallery_photos()) if self.mode == "gallery" else ())
+
+    @staticmethod
+    def stream_state() -> tuple:
+        rec = stream_cam.recorder()
+        return rec.state, rec.seconds, rec.message
 
     def lines_for(self, photo, live: bool) -> list:
         if photo is None:
@@ -1695,6 +1722,13 @@ class VRPanel(QWidget):
         self.auto_btn.setText(("✔  " if auto_on else "✕  ") + elide(tr("vr_tr_auto_short"), full_w - 40))
         self.mark({True: self.auto_btn}, auto_on)
         self.last_ai.setText(tr("tr_last_ai") + ":  " + p.last_ai_label.text())
+        rec = stream_cam.recorder()
+        self.stream_btn.setText(elide(rec.label(short=True), full_w - 10))
+        self.mark({True: self.stream_btn}, rec.busy)
+        self.stream_btns[stream_cam.ENDLESS].setVisible(stream_cam.endless_on())
+        self.mark(self.stream_btns, stream_cam.limit_of(cfg))
+        self.stream_msg.setText(rec.message)
+        self.stream_msg.setVisible(bool(rec.message) and rec.state in (stream_cam.IDLE, stream_cam.PREPARE))
         self.photo_pix = photo_with_numbers(photo, lines, self.content_w(PAGE_MAIN))  # Kasten: fill_pages
         prefix = "🔁 " + tr("live_title") + " · " if live else ""
         self.status.setText(prefix + p.tr_status.text())
@@ -1858,6 +1892,9 @@ class VRPanel(QWidget):
         """Klick an Stelle u/v (0..1) → echter Maus-Klick ins Fenster."""
         pos = QPointF(u * self.width(), v * self.height())
         target = self.childAt(pos.toPoint())
+        # Fehlersuche „Klick landet woanders“: was wurde wo getroffen (ui.log)
+        logging.info("VR-Klick %.3f %.3f (Seite %s, %d×%d) → %s %r", u, v, self.mode, self.width(), self.height(),
+                     type(target).__name__ if target else "-", getattr(target, "text", lambda: "")())
         if target is None:
             return
         local = target.mapFrom(self, pos.toPoint()).toPointF()
@@ -1901,6 +1938,17 @@ class VRPanel(QWidget):
             self.page.layer_changed.emit()
         self.refresh(force=True)
 
+    def nudge(self, item: dict, dx: int, dy: int):
+        """⏺ Um einen Schritt verschieben (dx = dy = 0: zurück auf die gewählte Ecke)."""
+        xk, yk = item["keys"]
+        lcfg = layer_config.load()
+        step, limit = item["step"], item["max"]
+        cfg = layer_config.DEFAULTS
+        for key, d in ((xk, dx), (yk, dy)):
+            value = 0 if dx == dy == 0 else int(lcfg.get(key, cfg.get(key, 0))) + d * step
+            layer_config.update(key, max(-limit, min(limit, value)))
+        self.page.layer_changed.emit()
+
     def remove_from_list(self, key: str, name: str):
         """🚫 Ausnahme antippen = entfernen."""
         layer_config.update(key, [a for a in layer_config.load().get(key, []) if a != name])
@@ -1908,6 +1956,13 @@ class VRPanel(QWidget):
 
     def toggle_old_note(self):
         self.old_open = not self.old_open
+
+    def set_stream_limit(self, value: int):
+        """🎥 Desktop-GIF: 5 / 10 / 15 s oder ✋ – ui.json, Main-Seite zieht nach."""
+        p = self.page
+        p.cfg["stream_limit"] = value
+        config.save(p.cfg)
+        p.sync_stream()
 
     def toggle_rec(self):
         """🎞 GIF ↔ 🎬 VID aus VR."""

@@ -25,6 +25,7 @@ DEFAULTS = {
     "gallery_main_subfolders": False,  # 🖼 Galerie: Unterordner des Foto-Ordners mit anzeigen
     "gallery_folders": [],  # 🖼 Galerie: weitere Ordner [{"path": …, "subfolders": bool}]
     "desktop_shot": False,  # 🖥 Desktop-Screenshot per Tastenkürzel (core/desktop_shot.py)
+    "stream_limit": 10,     # 🎥 Desktop-GIF: 5 / 10 / 15 s Timer, 0 = ✋ bis ⏹ (core/stream_cam.py)
     "history": False,       # Main: Verlauf der Übersetzungen (Standard aus – spart Arbeit)
     "history_keep": 30,     # 🕘 nur die letzten N behalten, ältere löschen (0 = aus → bis 200)
     **TRANSLATION_DEFAULTS,  # tr_… Einstellungen (Optionen → Übersetzung)

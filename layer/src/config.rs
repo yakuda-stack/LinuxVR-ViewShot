@@ -13,9 +13,12 @@
 //!   "shutter": "right",           Auslöser: "left" / "right" / "both"
 //!   "mode_button": "left",        Typ wechseln (nur manual): "left" / "right" / "both"
 //!   "gesture_mode": "auto",       🖐 Rahmen-Geste: "on" / "off" (nie) / "auto" (🔫 Waffen-Schutz, Standard)
+//!   "stream_rec": false,          🎥 Desktop-GIF läuft gerade (setzt die UI) → Rahmen-Geste pausiert
 //!   "aspect": "free",             📐 Seitenverhältnis des Fotos: "free" / "1:1" / "16:9"
 //!   "gif_hold": true,             🎞 Auslöser gedrückt halten = GIF aufnehmen (max. gif_max_s)
 //!   "gif_max_s": 15,              längste GIF-Aufnahme in Sekunden (1–15)
+//!   "gif_endless": false,         ♾ Endlos: nach gif_max_s nahtlos das nächste GIF (3-2-1 vorher), max. 5 min
+//!   "video_split": true,          ♾ + 🎬 Video: auch in Stücke teilen (aus = ein langes Video, max. 5 min)
 //!   "gif_fps": 10,                Bilder pro Sekunde im GIF (5–15)
 //!   "rec_video": false,           🎬 Aufnahme als Video (MP4) statt GIF – Knopf GIF/VID
 //!   "video_fps": 24,              Bilder pro Sekunde im Video (10–30)
@@ -34,6 +37,10 @@
 //!   "panel_button": true,         🔘 Knopf (Handgelenk) klappt das Panel auf/zu
 //!   "panel_button_color": "#5b8dc9"  Farbe des Knopfs (passend zum Hand-Overlay, z. B. WayVR)
 //!   "panel_open_on_shot": true,   zugeklapptes Panel geht nach einem Foto von selbst auf
+//!   "hud": true,                  ⏺ Aufnahme-Anzeige im Blickfeld (Zeit, ♾ ▶▶ 3-2-1) – GIF/Video + 🎥 Desktop-GIF
+//!   "hud_pos": "top_right",       wo: "top_right" / "bottom_right" / "bottom_left" / "top_center"
+//!   "hud_dx": 0, "hud_dy": 0,     Feinjustieren in cm (auf 1 m Entfernung, ◀ ▲ ▼ ▶ in den Einstellungen)
+//!   "hud_edit": false,            Vorschau an, solange man sie in den Einstellungen verschiebt
 //!   "daemon": "all",              Dienst ohne App starten: "off" / "all" (jedes VR-Spiel) / "selected"
 //!   "daemon_apps": []             bei "selected": nur diese Spiele (Teilwort, ohne Groß/Klein)
 //! }
@@ -42,6 +49,9 @@ use serde::Deserialize;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
+
+/// ♾ Endlos-Modus: alle Stücke zusammen höchstens so viele Sekunden (5 min)
+pub const ENDLESS_MAX_S: f32 = 300.0;
 
 /// Welche Trigger eine Aktion auslösen
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -132,12 +142,18 @@ pub struct LayerConfig {
     pub mode_button: Combo,
     /// 🖐 Rahmen-Geste: "on" / "off" / "auto" (🔫 Waffen-Schutz)
     pub gesture_mode: String,
+    /// 🎥 Desktop-GIF läuft gerade (UI, core/stream_cam.py): Rahmen-Geste pausiert
+    pub stream_rec: bool,
     pub icon_position: IconPosition,
     /// 📐 Seitenverhältnis (frei / 1:1 / 16:9)
     pub aspect: Aspect,
     /// 🎞 Auslöser halten = GIF (aus = Foto sofort beim Drücken, wie bisher)
     pub gif_hold: bool,
     pub gif_max_s: f32,
+    /// ♾ Endlos: nach gif_max nahtlos das nächste GIF (alle zusammen höchstens ENDLESS_MAX_S)
+    pub gif_endless: bool,
+    /// ♾ + 🎬 Video: auch in Stücke teilen (aus = ein langes Video)
+    pub video_split: bool,
     pub gif_fps: f32,
     /// 🎬 Aufnahme als MP4-Video statt GIF
     pub rec_video: bool,
@@ -164,6 +180,13 @@ pub struct LayerConfig {
     pub panel_button_color: String,
     /// Nach einem Foto geht das zugeklappte Panel von selbst auf
     pub panel_open_on_shot: bool,
+    /// ⏺ Aufnahme-Anzeige im Blickfeld (hud.rs)
+    pub hud: bool,
+    pub hud_pos: String,
+    pub hud_dx: f32,
+    pub hud_dy: f32,
+    /// ⏺ Vorschau, solange man sie in den Einstellungen verschiebt
+    pub hud_edit: bool,
     pub daemon: DaemonMode,
     pub daemon_apps: Vec<String>,
 }
@@ -178,10 +201,13 @@ impl Default for LayerConfig {
             shutter: Combo::Right,
             mode_button: Combo::Left,
             gesture_mode: "auto".into(),
+            stream_rec: false,
             icon_position: IconPosition::BottomLeft,
             aspect: Aspect::Free,
             gif_hold: true,
             gif_max_s: 15.0,
+            gif_endless: false,
+            video_split: true,
             gif_fps: 10.0,
             rec_video: false,
             video_fps: 24.0,
@@ -199,6 +225,11 @@ impl Default for LayerConfig {
             panel_button: true,
             panel_button_color: "#5b8dc9".into(),
             panel_open_on_shot: true,
+            hud: true,
+            hud_pos: "top_right".into(),
+            hud_dx: 0.0,
+            hud_dy: 0.0,
+            hud_edit: false,
             daemon: DaemonMode::All,
             daemon_apps: vec![],
         }
@@ -222,8 +253,11 @@ impl LayerConfig {
         crate::gesture::Buttons { shutter: self.shutter, mode, hold: self.gif_hold }
     }
 
-    /// 🖐 Modus für die Geste (Unbekanntes = an)
+    /// 🖐 Modus für die Geste (Unbekanntes = an). 🎥 Desktop-GIF läuft → aus.
     pub fn gesture_mode(&self) -> crate::gesture::Mode {
+        if self.stream_rec {
+            return crate::gesture::Mode::Off;
+        }
         match self.gesture_mode.as_str() {
             "off" => crate::gesture::Mode::Off,
             "auto" => crate::gesture::Mode::Auto,
@@ -238,6 +272,20 @@ impl LayerConfig {
     /// Längste GIF-Aufnahme (1–15 s)
     pub fn gif_max(&self) -> Duration {
         Duration::from_secs_f32(self.gif_max_s.clamp(1.0, 15.0))
+    }
+
+    /// ♾ Endlos: so lange dürfen alle Stücke zusammen höchstens laufen
+    pub fn endless_max(&self) -> Duration {
+        Duration::from_secs_f32(ENDLESS_MAX_S)
+    }
+
+    /// Länge eines Stücks: gif_max – bei ♾ + 🎬 ohne Teilen ein langes Video bis endless_max
+    pub fn segment(&self, video: bool) -> Duration {
+        if self.gif_endless && video && !self.video_split {
+            self.endless_max()
+        } else {
+            self.gif_max()
+        }
     }
 
     /// Abstand zwischen zwei GIF-Bildern (5–15 Bilder pro Sekunde)
@@ -412,6 +460,19 @@ mod tests {
     }
 
     #[test]
+    fn endless_segments() {
+        let d = LayerConfig::default();
+        assert!(!d.gif_endless && d.video_split);
+        assert_eq!(d.segment(true), d.gif_max());
+        let c: LayerConfig = serde_json::from_str(r#"{"gif_endless": true, "gif_max_s": 10}"#).unwrap();
+        assert_eq!(c.segment(false), Duration::from_secs(10), "♾ GIF: Stücke wie gif_max");
+        assert_eq!(c.segment(true), Duration::from_secs(10), "♾ Video geteilt");
+        let c: LayerConfig = serde_json::from_str(r#"{"gif_endless": true, "video_split": false}"#).unwrap();
+        assert_eq!(c.segment(true), c.endless_max(), "♾ Video am Stück bis 5 min");
+        assert_eq!(c.segment(false), c.gif_max(), "GIF bleibt immer geteilt");
+    }
+
+    #[test]
     fn gesture_mode_from_json() {
         use crate::gesture::Mode;
         assert_eq!(LayerConfig::default().gesture_mode(), Mode::Auto, "neue Nutzer: 🔫 Auto");
@@ -419,6 +480,8 @@ mod tests {
         assert_eq!(c.gesture_mode(), Mode::On);
         let c: LayerConfig = serde_json::from_str(r#"{"gesture_mode": "off"}"#).unwrap();
         assert_eq!(c.gesture_mode(), Mode::Off);
+        let c: LayerConfig = serde_json::from_str(r#"{"gesture_mode": "on", "stream_rec": true}"#).unwrap();
+        assert_eq!(c.gesture_mode(), Mode::Off, "🎥 Desktop-GIF pausiert den Rahmen");
     }
 
     #[test]

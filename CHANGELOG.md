@@ -1,6 +1,36 @@
 # Changelog
 
 
+## [v1.1.7] – 2026-12-08
+- **🎥 Desktop GIF (stream camera)** – record what the game window shows, e.g. the VRChat stream camera pointed at you. Hands stay free for gestures (`UI/core/stream_cam.py`)
+  - **VR:** new section *Desktop GIF (stream camera)* in the 🌐 side panel – **🎥 Start** and the length **5 s · 10 s · 15 s · ✋** (✋ = until ⏹, max. 15 s). With a timer, ⏹ stops early
+  - **Desktop app:** same button on the main page under *Translation*, with length and **🪟** (next recording asks for the window again)
+  - **3 s countdown** before it starts, the **frame gesture is paused** meanwhile (`layer.json` key `stream_rec`, set by the app) – **needs a layer rebuild**. The VR panel isn't in the picture
+  - 🎞 GIF / 🎬 VID applies here too, GIFs use the Converter settings (incl. 🗜 below 10 MB) and land in `gif_vid/` as `Stream_…`
+  - The first time KDE asks which window, then it remembers (`~/.config/linuxvr-viewshot/stream_token`)
+  - **🖥 KDE setup** button on the main page (next to *Photo folder*, blue until done): pick the window once, then a 1 s test that isn't saved. Without a remembered window, the button in VR and on the desktop says **👀 Desktop: pick VRChat** – pick the game window, not the whole screen (otherwise edges and taskbar are in it)
+  - Needs `python-jeepney`, `gst-plugin-pipewire` and `ffmpeg` – missing packages are shown at the button (AUR: new optdepend `gst-plugin-pipewire`)
+  - **Works without the desktop app too:** the background service shows the same section in the VR side panel and starts the app's helper (`<app> --stream-rec`, `daemon/src/stream.rs`) – recording, GIF/video and the KDE window choice work like in the app. The app writes how to start it to `~/.local/state/linuxvr-viewshot/app_command.json` on every start, so **open the app once** after updating – **needs a service rebuild**
+- **⏺ Recording display in VR** – a small line fixed in your view while recording: `● 0:04 / 0:10`, with ♾ `● 1:12  ▶▶ 3` before the next piece, `● 3` during the desktop-GIF countdown. For GIF/video from the frame **and** the 🎥 desktop GIF, also without the app (the layer draws it itself, `layer/src/hud.rs`; the desktop GIF writes `~/.config/linuxvr-viewshot/stream_status.json`) – **needs a layer rebuild**
+  - **On by default**, top right (not too far out, so it stays visible with a smaller field of view). Settings in VR under ⚙ → 📸 Shot → **⏺ Recording display** and in *Options → Shot*: on/off · top right / bottom right / bottom left / top centre · **Edit position (preview)** shows it at the real spot in VR, move it with **◀ ▲ ▼ ▶** (2 cm steps, up to 40 cm), **⟲** back to the corner, then switch editing off (`layer.json`: `hud`, `hud_pos`, `hud_dx`, `hud_dy`, `hud_edit`)
+- **♾ Endless mode** for GIF/video recordings (*Options → Shot → GIF recording* and in VR under ⚙ → 📸 Shot → 🎞 GIF, default off, `layer.json` key `gif_endless`)
+  - After *At most* the recording doesn't stop: in the last 3 s the frame **blinks yellow/white** and **vibrates briefly at 3-2-1**, then the next GIF follows **without a gap** (same crop, 📌 Pin / 🎯 stabilizer stay). For you it just keeps going, it's saved in pieces
+  - End: let go of the shutter (📌 Pin: press again) or after **5 min**
+  - **🎬 Videos:** *Split videos too* (default on, `video_split`) – off = one long video up to 5 min
+  - **🎥 Desktop GIF:** the length **♾** shows up – records until ⏹ / 5 min in one go, then cuts exactly into pieces (`Stream_…_00`, `_01` …, a rest under 1 s is dropped). The button shows `⏭ 3-2-1` before each new piece
+  - Layer + background service (`layer/src/lib.rs`, `layer/src/config.rs`, `daemon/src/settings.rs`) – **needs a layer and service rebuild**
+- **✂ Editor** – new page in the desktop app next to the Converter (`UI/ui/pages/editor_page.py`, `UI/core/editor.py`, ffmpeg)
+  - **✂ Trim:** choose a GIF or video, set *Start* and *End* (0.1 s steps) – a preview picture shows both points. Saves `<name>_cut.gif` / `.mp4`, GIFs optionally 🗜 compressed right after
+  - **🔗 Join:** several GIFs/videos in a list, order with ▲ ▼, saved as **🎞 GIF (up to 60 s)** or **🎬 video (up to 5 min)** – for longer things a real video editor is better. Size from the first piece (others scaled with black edges if needed), sound is dropped. *Total: x / max s* turns orange when it's too long
+  - **Gallery:** new **✂ Edit** button for GIFs and videos – opens the file right in the editor
+  - **🔄 Converter:** *🖼 From the gallery …* too – videos for *Video → GIF*, several GIFs for *Compress*
+  - **🖼 From the gallery …** for *Trim* and *Join*: all GIFs/videos of the gallery as thumbnails, one click picks it. For *Join*, click several one after another – the number shows the order – then *✔ Use*
+  - Results go to `gif_vid/convert/` (show up in the gallery), the original always stays
+- **🔍 Click log:** every click from the VR panel is written to `ui.log` (app) / `daemon.log` (service) with position and what it hit – helps with "the click landed somewhere else" reports
+- **After updating:** press *Rebuild & install* once (layer **and** background service changed), open the app once, then restart the VR game
+
+
+
 ## [v1.1.6] – 2026-12-01
 - **✂ No more black edges in stabilized GIFs/videos** – with 🎯 *Smooth* / *Locked* or 📌 Pin, the part of the frame that slipped out of view was black. Now every recording is cut to the biggest area that was visible the **whole time** (same aspect ratio, as centred as possible, even sizes for MP4). If less than about a third would be left, the edges stay. Recordings without stabilizer work like before (`layer/src/gifrec.rs`) – **needs a layer rebuild**
   - **On/off:** *Options → Shot → GIF recording → ✂ Cut off black edges* and in VR under ⚙ → 📸 Shot → 🎞 GIF (default: on, `layer.json` key `gif_crop`)

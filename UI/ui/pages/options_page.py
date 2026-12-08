@@ -239,6 +239,7 @@ class OptionsPage(QWidget):
     def build_shot(self) -> QWidget:
         w, lay = self.tab_widget()
         self.add_gif_card(lay)
+        self.add_hud_card(lay)
         self.add_buttons_card(lay)
         self.add_icon_position_card(lay)
         self.add_aspect_card(lay)
@@ -456,6 +457,26 @@ class OptionsPage(QWidget):
         slider.valueChanged.connect(max_changed)
         self.watch("gif_max_s", slider, lambda v: (slider.setValue(int(v)), value.setText(tr("live_seconds", s=int(v)))))
 
+        # ♾ Endlos-Modus: nach „Höchstens“ nahtlos das nächste GIF · 🎬 Video teilen oder am Stück
+        endless = QCheckBox("♾  " + tr("gif_endless"))
+        endless.setChecked(bool(self.layer.get("gif_endless", layer_config.DEFAULTS["gif_endless"])))
+        box.addWidget(endless)
+        box.addWidget(dim(tr("gif_endless_hint")))
+        split = QCheckBox(tr("gif_video_split"))
+        split.setChecked(bool(self.layer.get("video_split", layer_config.DEFAULTS["video_split"])))
+        split.setEnabled(endless.isChecked())
+        split.toggled.connect(lambda checked: self.layer_set("video_split", checked))
+        self.watch("video_split", split, lambda v: split.setChecked(bool(v)))
+        box.addWidget(split)
+
+        def endless_changed(checked: bool):
+            self.layer_set("gif_endless", checked)
+            split.setEnabled(checked)
+            self.layer_changed.emit()  # 🎥 Desktop-GIF: Dauer ♾ ein-/ausblenden
+
+        endless.toggled.connect(endless_changed)
+        self.watch("gif_endless", endless, lambda v: (endless.setChecked(bool(v)), split.setEnabled(bool(v))))
+
         # 🎯 Stabilisator: Aus / Glätten / Fest (Startposition) – 📌 Pin ist immer fest
         row = QHBoxLayout()
         row.addWidget(QLabel("🎯  " + tr("gif_stab")))
@@ -482,6 +503,44 @@ class OptionsPage(QWidget):
         box.addWidget(crop)
         box.addWidget(dim(tr("gif_note")))
         lay.addWidget(card)
+
+    def add_hud_card(self, lay: QVBoxLayout):
+        """⏺ Aufnahme-Anzeige im Blickfeld (malt der Layer) – wie ⚙ → 📸 Shot → ⏺ in VR."""
+        card, box = make_card("⏺  " + tr("hud_card"))
+        on = QCheckBox(tr("vr_hud_on"))
+        on.setChecked(bool(self.layer.get("hud", layer_config.DEFAULTS["hud"])))
+        on.toggled.connect(lambda checked: self.layer_set("hud", checked))
+        self.watch("hud", on, lambda v: on.setChecked(bool(v)))
+        box.addWidget(on)
+        row = QHBoxLayout()
+        pos = QComboBox()
+        for p in layer_config.HUD_POSITIONS:
+            pos.addItem(tr("hud_pos_" + p), p)
+        pos.setCurrentIndex(max(pos.findData(self.layer.get("hud_pos", layer_config.DEFAULTS["hud_pos"])), 0))
+        pos.currentIndexChanged.connect(lambda _: self.layer_set("hud_pos", pos.currentData()))
+        self.watch("hud_pos", pos, lambda v: pos.setCurrentIndex(max(pos.findData(v), 0)))
+        row.addWidget(pos)
+        # ◀ ▲ ▼ ▶ verschieben (in cm auf 1 m Entfernung), ⟲ zurück auf die Ecke
+        for text, dx, dy in (("◀", -1, 0), ("▲", 0, 1), ("▼", 0, -1), ("▶", 1, 0), ("⟲", 0, 0)):
+            b = button(text, lambda _=False, dx=dx, dy=dy: self.hud_nudge(dx, dy))
+            b.setFixedWidth(44)
+            row.addWidget(b)
+        row.addStretch()
+        box.addLayout(row)
+        edit = QCheckBox(tr("vr_hud_edit"))
+        edit.setChecked(bool(self.layer.get("hud_edit")))
+        edit.toggled.connect(lambda checked: self.layer_set("hud_edit", checked))
+        self.watch("hud_edit", edit, lambda v: edit.setChecked(bool(v)))
+        box.addWidget(edit)
+        box.addWidget(dim(tr("vr_hud_hint")))
+        lay.addWidget(card)
+
+    def hud_nudge(self, dx: int, dy: int):
+        """⏺ Einen Schritt schieben (dx = dy = 0: zurück auf die gewählte Ecke)."""
+        step, limit = layer_config.HUD_STEP_CM, layer_config.HUD_MAX_CM
+        for key, d in (("hud_dx", dx), ("hud_dy", dy)):
+            value = 0 if dx == dy == 0 else int(layer_config.load().get(key, 0)) + d * step
+            self.layer_set(key, max(-limit, min(limit, value)))
 
     def layer_set(self, key: str, value):
         """Einen Wert in layer.json ändern (frisch geladen → überschreibt nichts anderes)."""

@@ -27,11 +27,28 @@ def setup_log():
         pass
 
 
+def run_stream_helper():
+    """🎥 main.py --stream-rec [--setup]: Desktop-GIF ohne Fenster (startet der Hintergrund-Dienst,
+    wenn die App zu ist). Hält KEIN app.lock – der Dienst malt das VR-Panel weiter."""
+    try:
+        paths.UI_LOG.parent.mkdir(parents=True, exist_ok=True)
+        logging.basicConfig(filename=paths.UI_LOG.with_name("stream.log"), filemode="w", level=logging.INFO,
+                            format="%(asctime)s %(threadName)s %(message)s")
+    except OSError:
+        pass
+    from core import config, i18n, stream_cam
+    i18n.set_language(config.load()["language"])
+    sys.exit(stream_cam.run_helper(setup="--setup" in sys.argv))
+
+
 def run_app():
+    if "--stream-rec" in sys.argv:
+        run_stream_helper()
     setup_log()
     # App offen → der Hintergrund-Dienst (viewshot-daemon) wartet, die App macht alles selbst
-    from core import daemon
+    from core import daemon, stream_cam
     daemon.hold_app_lock()
+    stream_cam.write_app_command()  # 🎥 so startet der Dienst den Helfer, wenn die App zu ist
     app = QApplication(sys.argv)
     app.setApplicationName("LinuxVR-ViewShot")
     # Taskleiste: Wayland ordnet das Fenster über diese ID der .desktop-Datei zu

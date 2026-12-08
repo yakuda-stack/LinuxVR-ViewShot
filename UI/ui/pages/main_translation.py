@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel,
                              QPlainTextEdit, QPushButton, QTextBrowser, QVBoxLayout)
 
 from core import llm_translator as llm
-from core import clipboard, config, layer_config, ocr, output, qr, translation
+from core import clipboard, config, layer_config, ocr, output, qr, stream_cam, translation
 from core.i18n import tr
 from ui.panel_window import PanelWindow
 from ui.widgets import fill_methods, select_data
@@ -68,6 +68,36 @@ class TranslationMixin:
         self.translate_btn.clicked.connect(lambda: self.start_translation(force=True))
         head.addWidget(self.translate_btn)
         col.addLayout(head)
+
+        # 🎥 Desktop-GIF: Streamkamera / Spiel-Fenster aufnehmen (core/stream_cam.py) · Dauer · 🪟 neu wählen
+        stream_row = QHBoxLayout()
+        self.stream_btn = QPushButton()
+        self.stream_btn.setObjectName("linkbtn")
+        self.stream_btn.setToolTip(tr("stream_tip"))
+        self.stream_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.stream_btn.setMinimumHeight(36)
+        self.stream_btn.clicked.connect(stream_cam.recorder().toggle)
+        stream_row.addWidget(self.stream_btn)
+        self.stream_limit_combo = QComboBox()
+        self.stream_limit_combo.setToolTip(tr("stream_limit"))
+        self.stream_limit_combo.currentIndexChanged.connect(lambda _: self.stream_limit_changed())
+        stream_row.addWidget(self.stream_limit_combo)
+        self.stream_window_btn = QPushButton("🪟")
+        self.stream_window_btn.setObjectName("linkbtn")
+        self.stream_window_btn.setToolTip(tr("stream_rechoose"))
+        self.stream_window_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.stream_window_btn.setFixedSize(52, 36)
+        self.stream_window_btn.clicked.connect(self.stream_forget_window)
+        stream_row.addWidget(self.stream_window_btn)
+        stream_row.addStretch()
+        col.addLayout(stream_row)
+        self.stream_msg = QLabel()  # eigene Zeile darunter – die Meldungen sind für neben den Knöpfen zu lang
+        self.stream_msg.setObjectName("dim")
+        self.stream_msg.setWordWrap(True)
+        col.addWidget(self.stream_msg)
+        stream_cam.recorder().changed.connect(self.sync_stream)
+        self.layer_changed.connect(self.sync_stream)  # ♾ in VR ein-/ausgeschaltet
+        self.sync_stream()
 
         # Von / Nach / Dienst – die Einstellungen des Dienstes (Keys, Server …)
         # kommen aus Optionen → Übersetzung
@@ -307,6 +337,45 @@ class TranslationMixin:
 
     def sync_rec_btn(self):
         self.rec_btn.setText(layer_config.rec_label(layer_config.rec_video()))
+
+    def sync_stream(self):
+        """🎥 Knopf, Dauer und Meldung wie die Aufnahme gerade steht (auch nach Wahl in VR)."""
+        rec = stream_cam.recorder()
+        self.stream_btn.setText(rec.label())
+        self.stream_btn.setObjectName("sendbtn" if rec.busy else "linkbtn")
+        self.stream_btn.style().polish(self.stream_btn)
+        self.stream_window_btn.setEnabled(not rec.busy)
+        self.stream_limit_combo.blockSignals(True)
+        wanted = stream_cam.limits()  # ♾ nur mit Endlos-Modus
+        if [self.stream_limit_combo.itemData(i) for i in range(self.stream_limit_combo.count())] != list(wanted):
+            self.stream_limit_combo.clear()
+            for value in wanted:
+                self.stream_limit_combo.addItem(stream_cam.limit_label(value), value)
+        select_data(self.stream_limit_combo, stream_cam.limit_of(self.cfg))
+        self.stream_limit_combo.blockSignals(False)
+        show = rec.message and rec.state in (stream_cam.IDLE, stream_cam.PREPARE)
+        self.stream_msg.setText(rec.message if show else tr("stream_hint"))
+        self.sync_stream_setup()
+
+    def sync_stream_setup(self):
+        """🖥 KDE-Setup-Knopf (Main, neben Foto-Ordner): blau hervorgehoben, solange kein Fenster gemerkt ist."""
+        btn = getattr(self, "stream_setup_btn", None)  # die Status-Zeile entsteht erst nach der Übersetzung
+        if btn is None:
+            return
+        done = stream_cam.has_window()
+        btn.setText(("✔  " if done else "🖥  ") + tr("stream_setup"))
+        btn.setObjectName("linkbtn" if done else "sendbtn")
+        btn.style().polish(btn)
+        btn.setEnabled(not stream_cam.recorder().busy)
+
+    def stream_limit_changed(self):
+        self.cfg["stream_limit"] = self.stream_limit_combo.currentData()
+        config.save(self.cfg)
+
+    def stream_forget_window(self):
+        stream_cam.forget_window()
+        self.stream_msg.setText(tr("stream_forgot"))
+        self.sync_stream_setup()
 
     def on_options_changed(self):
         """Optionen → Übersetzung wurde geändert."""

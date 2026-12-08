@@ -456,6 +456,21 @@
    "en": "⭐ Good for translation (fast)",
    "fr": "⭐ Bon pour traduire (rapide)"
   },
+  "stream_title": {
+   "de": "Desktop-GIF (Streamkamera)",
+   "en": "Desktop GIF (stream camera)",
+   "fr": "GIF du bureau (caméra de stream)"
+  },
+  "stream_go": {
+   "de": "Start",
+   "en": "Start",
+   "fr": "Démarrer"
+  },
+  "stream_no_app": {
+   "de": "Die ViewShot-App einmal öffnen – danach geht das Desktop-GIF auch ohne sie.",
+   "en": "Open the ViewShot app once – after that the desktop GIF works without it too.",
+   "fr": "Ouvre l'appli ViewShot une fois – ensuite le GIF du bureau marche aussi sans elle."
+  },
   "month_1": {
    "de": "Januar",
    "en": "January",
@@ -536,6 +551,21 @@
    "en": "At most",
    "fr": "Au maximum"
   },
+  "vr_gif_endless": {
+   "de": "♾ Endlos-Modus",
+   "en": "♾ Endless mode",
+   "fr": "♾ Mode sans fin"
+  },
+  "vr_gif_endless_hint": {
+   "de": "Nach „Höchstens“: 3-2-1, dann nahtlos das nächste GIF · bis 5 min",
+   "en": "After “At most”: 3-2-1, then the next GIF seamlessly · up to 5 min",
+   "fr": "Après « Au plus » : 3-2-1, puis le GIF suivant sans coupure · jusqu'à 5 min"
+  },
+  "vr_video_split": {
+   "de": "♾ 🎬 Video auch in Stücke teilen",
+   "en": "♾ 🎬 Split videos too",
+   "fr": "♾ 🎬 Découper aussi les vidéos"
+  },
   "gif_stab": {
    "de": "Stabilisator",
    "en": "Stabilizer",
@@ -565,6 +595,46 @@
    "de": "✂ Schwarze Ränder wegschneiden",
    "en": "✂ Cut off black edges",
    "fr": "✂ Couper les bords noirs"
+  },
+  "hud_card": {
+   "de": "Aufnahme-Anzeige",
+   "en": "Recording display",
+   "fr": "Indicateur d'enregistrement"
+  },
+  "vr_hud_on": {
+   "de": "⏺ Anzeige im Blickfeld",
+   "en": "⏺ Show in your view",
+   "fr": "⏺ Afficher dans le champ de vision"
+  },
+  "hud_pos_top_right": {
+   "de": "↗ Oben rechts",
+   "en": "↗ Top right",
+   "fr": "↗ En haut à droite"
+  },
+  "hud_pos_bottom_right": {
+   "de": "↘ Unten rechts",
+   "en": "↘ Bottom right",
+   "fr": "↘ En bas à droite"
+  },
+  "hud_pos_bottom_left": {
+   "de": "↙ Unten links",
+   "en": "↙ Bottom left",
+   "fr": "↙ En bas à gauche"
+  },
+  "hud_pos_top_center": {
+   "de": "⬆ Oben Mitte",
+   "en": "⬆ Top centre",
+   "fr": "⬆ En haut au centre"
+  },
+  "vr_hud_edit": {
+   "de": "Position bearbeiten (Vorschau)",
+   "en": "Edit position (preview)",
+   "fr": "Modifier la position (aperçu)"
+  },
+  "vr_hud_hint": {
+   "de": "Zeigt beim GIF/Video und 🎥 Desktop-GIF, wie lange schon aufgenommen wird (♾: ▶▶ 3-2-1 vor dem nächsten Stück). Bearbeiten an → Vorschau in VR, mit ◀ ▲ ▼ ▶ schieben, ⟲ = zurück auf die Ecke, dann ✔ ausschalten.",
+   "en": "Shows how long a GIF/video or 🎥 desktop GIF has been recording (♾: ▶▶ 3-2-1 before the next piece). Edit on → preview in VR, move with ◀ ▲ ▼ ▶, ⟲ = back to the corner, then switch ✔ off.",
+   "fr": "Montre depuis combien de temps un GIF/une vidéo ou le 🎥 GIF du bureau enregistre (♾ : ▶▶ 3-2-1 avant le morceau suivant). Modifier activé → aperçu en VR, déplacer avec ◀ ▲ ▼ ▶, ⟲ = retour au coin, puis désactiver ✔."
   },
   "gesture_mode": {
    "de": "Rahmen-Geste",
@@ -986,11 +1056,18 @@
    "panel_button": true,
    "panel_button_color": "#5b8dc9",
    "panel_open_on_shot": true,
+   "hud_edit": false,
    "gif_hold": true,
    "gif_max_s": 15,
+   "gif_endless": false,
+   "video_split": true,
    "gif_stabilize": "off",
    "pin_lock": true,
    "gif_crop": true,
+   "hud": true,
+   "hud_pos": "top_right",
+   "hud_dx": 0,
+   "hud_dy": 0,
    "gesture_mode": "auto",
    "icon_position": "bottom_left",
    "aspect": "free",
@@ -1028,6 +1105,20 @@
         "fmt": ""
        },
        {
+        "type": "toggle",
+        "key": "gif_endless",
+        "label": "vr_gif_endless"
+       },
+       {
+        "type": "hint",
+        "hint": "vr_gif_endless_hint"
+       },
+       {
+        "type": "toggle",
+        "key": "video_split",
+        "label": "vr_video_split"
+       },
+       {
         "type": "choice",
         "key": "gif_stabilize",
         "label": "gif_stab",
@@ -1056,6 +1147,60 @@
         "type": "toggle",
         "key": "gif_crop",
         "label": "vr_gif_crop"
+       }
+      ]
+     },
+     {
+      "id": "hud",
+      "icon": "⏺",
+      "title": "hud_card",
+      "items": [
+       {
+        "type": "toggle",
+        "key": "hud",
+        "label": "vr_hud_on"
+       },
+       {
+        "type": "choice",
+        "key": "hud_pos",
+        "label": null,
+        "options": [
+         [
+          "top_right",
+          "hud_pos_top_right"
+         ],
+         [
+          "bottom_right",
+          "hud_pos_bottom_right"
+         ],
+         [
+          "bottom_left",
+          "hud_pos_bottom_left"
+         ],
+         [
+          "top_center",
+          "hud_pos_top_center"
+         ]
+        ],
+        "cols": 2
+       },
+       {
+        "type": "toggle",
+        "key": "hud_edit",
+        "label": "vr_hud_edit"
+       },
+       {
+        "type": "nudge",
+        "keys": [
+         "hud_dx",
+         "hud_dy"
+        ],
+        "step": 2,
+        "max": 40
+       },
+       {
+        "type": "hint",
+        "hint": "vr_hud_hint"
        }
       ]
      },

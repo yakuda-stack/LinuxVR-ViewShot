@@ -1636,3 +1636,50 @@ def test_is_ollama_for_last_ai():
     assert L.is_ollama(L.METHOD_LLM_CUSTOM, {"tr_llm_custom_cmd": "ollama run llama3.2 {prompt}"})
     assert not L.is_ollama(L.METHOD_LLM_CUSTOM, {"tr_llm_custom_cmd": "mein-tool {prompt}"})
     assert not L.is_ollama(L.METHOD_CHATGPT, {})
+
+
+# ------------------------------------------------------ 🎥 Desktop-GIF · ✂ Editor
+def test_stream_limits_and_endless(monkeypatch):
+    """♾ nur mit Endlos-Modus · Stücke = „Höchstens“ · Schlüsselbilder fürs Schneiden."""
+    from core import layer_config, stream_cam
+    monkeypatch.setattr(layer_config, "load", lambda: dict(layer_config.DEFAULTS, gif_max_s=10))
+    assert stream_cam.ENDLESS not in stream_cam.limits()
+    assert stream_cam.limit_of({"stream_limit": stream_cam.ENDLESS}) == stream_cam.DEFAULT_LIMIT
+    monkeypatch.setattr(layer_config, "load", lambda: dict(layer_config.DEFAULTS, gif_max_s=10, gif_endless=True))
+    assert stream_cam.limit_of({"stream_limit": stream_cam.ENDLESS}) == stream_cam.ENDLESS
+    assert stream_cam.segment_s() == 10
+    assert "expr:gte(t,n_forced*10)" in stream_cam.ffmpeg_command(Path("x.mp4"), 10)
+    assert "-force_key_frames" not in stream_cam.ffmpeg_command(Path("x.mp4"))
+    assert [stream_cam.limit_label(v) for v in stream_cam.LIMITS] == ["5 s", "10 s", "15 s", "✋", "♾"]
+
+
+def test_editor_commands_and_limits():
+    from core import editor
+    gif = editor.trim_command("ffmpeg", Path("a.gif"), 1.0, 3.5, Path("o.part"))
+    assert gif[gif.index("-t") + 1] == "2.500" and gif[-3:] == ["-f", "gif", "o.part"]
+    vid = editor.trim_command("ffmpeg", Path("a.mp4"), 2.0, 5.0, Path("o.part"))
+    assert vid.index("-ss") < vid.index("-i") < vid.index("-t") and "libx264" in vid
+    merge = editor.merge_command("ffmpeg", [Path("a.gif"), Path("b.mp4")], Path("o"), True, (320, 240), 12)
+    assert "concat=n=2:v=1:a=0" in merge[merge.index("-filter_complex") + 1]
+    assert editor.fit(1281, 721, 1920) == (1280, 720) and editor.fit(3840, 2160, 1920) == (1920, 1080)
+    assert editor.limit_s(True) == 60 and editor.limit_s(False) == 300
+
+
+def test_hud_settings_and_stream_status(tmp_path, monkeypatch):
+    """⏺ Einstellungen im Vertrag (auch ◀ ▲ ▼ ▶) · 🎥 Stand für die Anzeige · Startbefehl für den Dienst."""
+    import json
+    from core import layer_config, stream_cam, vr_settings
+    keys = vr_settings.layer_keys()
+    assert {"hud", "hud_pos", "hud_dx", "hud_dy", "hud_edit"} <= set(keys)
+    assert layer_config.DEFAULTS["hud"] is True and layer_config.DEFAULTS["hud_pos"] == "top_right"
+    monkeypatch.setattr(stream_cam, "STATUS_FILE", tmp_path / "stream_status.json")
+    stream_cam.write_status("rec", 4, 10, 0)
+    data = json.loads((tmp_path / "stream_status.json").read_text())
+    assert data == {"state": "rec", "seconds": 4, "limit": 10, "seg": 0, "max": layer_config.ENDLESS_MAX_S}
+    monkeypatch.setattr(stream_cam, "COMMAND_FILE", tmp_path / "app_command.json")
+    monkeypatch.delenv("APPIMAGE", raising=False)
+    stream_cam.write_app_command()
+    cmd = json.loads((tmp_path / "app_command.json").read_text())["cmd"]
+    assert cmd[-1].endswith("main.py")
+    monkeypatch.setenv("APPIMAGE", "/x/ViewShot.AppImage")
+    assert stream_cam.app_command() == ["/x/ViewShot.AppImage"]

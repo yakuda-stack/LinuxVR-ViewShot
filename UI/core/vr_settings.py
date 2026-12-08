@@ -15,6 +15,7 @@ Einträge (alle Werte aus layer.json):
              key "@button_cm" = 🔘 Knopf-Größe (button_pose.json, nicht layer.json)
     size     –                                 Panel-Größe je Seite (Übersetzung/Galerie/⚙)
     actions  actions [[name, label]]           ✥ Verschieben, ⟲ Position
+    nudge    keys [x, y], step, max            ◀ ▲ ▼ ▶ ⟲ – zwei Zahlen in layer.json schieben (⏺ Anzeige)
     colors   key                               🔘 Farben zum Antippen
     list     key, hint, empty                  Liste, antippen = entfernen
     hint     hint                              grauer Erklärtext
@@ -66,9 +67,21 @@ TABS = [
         _group("gif", "🎞", "gif_card", [
             _toggle("gif_hold", "vr_gif_hold"),
             _slider("gif_max_s", "gif_max", 1, 15, 1, " s"),
+            _toggle("gif_endless", "vr_gif_endless"),
+            {"type": "hint", "hint": "vr_gif_endless_hint"},
+            _toggle("video_split", "vr_video_split"),
             _choice("gif_stabilize", "gif_stab", [(m, "gif_stab_short_" + m) for m in layer_config.STABILIZE]),
             _toggle("pin_lock", "vr_pin_lock"),
             _toggle("gif_crop", "vr_gif_crop"),
+        ]),
+        # ⏺ Aufnahme-Anzeige im Blickfeld (malt der Layer: layer/src/hud.rs)
+        _group("hud", "⏺", "hud_card", [
+            _toggle("hud", "vr_hud_on"),
+            _choice("hud_pos", None, [(p, "hud_pos_" + p) for p in layer_config.HUD_POSITIONS], cols=2),
+            _toggle("hud_edit", "vr_hud_edit"),
+            {"type": "nudge", "keys": ["hud_dx", "hud_dy"], "step": layer_config.HUD_STEP_CM,
+             "max": layer_config.HUD_MAX_CM},
+            {"type": "hint", "hint": "vr_hud_hint"},
         ]),
         _group("buttons", "🎮", "buttons_title", [
             _choice("gesture_mode", "gesture_mode", [(m, "gesture_short_" + m) for m in layer_config.GESTURE_MODES]),
@@ -148,11 +161,11 @@ def layer_keys() -> list[str]:
     for tab in TABS:
         for group in tab["groups"]:
             for item in group["items"]:
-                key = item.get("key", "")
                 if item.get("store") == "ui":
                     continue  # steht in ui.json
-                if key and not key.startswith("@") and key not in keys:
-                    keys.append(key)
+                for key in [item.get("key", ""), *item.get("keys", [])]:  # nudge: zwei Schlüssel
+                    if key and not key.startswith("@") and key not in keys:
+                        keys.append(key)
     return keys
 
 

@@ -18,6 +18,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGridLayout, QHB
 
 from core import config, convert, gifshrink, paths
 from core.i18n import tr
+from ui.photo_picker import pick_media
 from ui.widgets import make_card, open_path, page_title
 
 
@@ -71,6 +72,10 @@ class ConverterPage(QWidget):
         pick.setCursor(Qt.CursorShape.PointingHandCursor)
         pick.clicked.connect(self.pick_video)
         row.addWidget(pick)
+        gallery = QPushButton(tr("edit_from_gallery"))
+        gallery.setCursor(Qt.CursorShape.PointingHandCursor)
+        gallery.clicked.connect(self.pick_video_from_gallery)
+        row.addWidget(gallery)
         self.video_label = QLabel(tr("conv_none"))
         self.video_label.setObjectName("dim")
         row.addWidget(self.video_label, 1)
@@ -140,9 +145,16 @@ class ConverterPage(QWidget):
         patterns = " ".join("*" + e for e in convert.VIDEO_EXTS)
         file, _ = QFileDialog.getOpenFileName(self, tr("conv_pick_video"), str(paths.photo_dir()),
                                               f"{tr('conv_video_files')} ({patterns})")
-        if not file:
-            return
-        self.video = Path(file)
+        if file:
+            self.set_video(Path(file))
+
+    def pick_video_from_gallery(self):
+        files = pick_media(self, self.cfg, exts=convert.VIDEO_EXTS)
+        if files:
+            self.set_video(files[0])
+
+    def set_video(self, path: Path):
+        self.video = path
         self.video_label.setText(self.video.name)
         self.convert_status.clear()
         self.sync_ffmpeg()
@@ -187,6 +199,10 @@ class ConverterPage(QWidget):
         pick.setCursor(Qt.CursorShape.PointingHandCursor)
         pick.clicked.connect(self.pick_gifs)
         row.addWidget(pick)
+        gallery = QPushButton(tr("edit_from_gallery"))
+        gallery.setCursor(Qt.CursorShape.PointingHandCursor)
+        gallery.clicked.connect(lambda: self.set_gifs(pick_media(self, self.cfg, multi=True, exts=(".gif",))))
+        row.addWidget(gallery)
         self.gifs_label = QLabel(tr("conv_no_gifs"))
         self.gifs_label.setObjectName("dim")
         self.gifs_label.setWordWrap(True)
@@ -222,9 +238,12 @@ class ConverterPage(QWidget):
     def pick_gifs(self):
         files, _ = QFileDialog.getOpenFileNames(self, tr("conv_pick_gifs"), str(paths.photo_dir()),
                                                 f"{tr('conv_gif_files')} (*.gif)")
-        if not files:
+        self.set_gifs([Path(f) for f in files])
+
+    def set_gifs(self, gifs: list[Path]):
+        if not gifs:
             return
-        self.gifs = [Path(f) for f in files]
+        self.gifs = gifs
         names = ", ".join(p.name for p in self.gifs[:3]) + (" …" if len(self.gifs) > 3 else "")
         self.gifs_label.setText(tr("conv_gifs_chosen", n=len(self.gifs)) + ":  " + names)
         self.compress_status.clear()

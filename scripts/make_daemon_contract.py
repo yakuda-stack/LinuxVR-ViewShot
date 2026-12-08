@@ -43,6 +43,7 @@ I18N_KEYS = [
     "vr_share_none", "vr_info_folder", "vr_info_date", "vr_info_size", "vr_info_type", "vr_info_link",
     "tr_classify", "vr_tr_auto_short", "tr_model", "tr_tasks_same", "tr_tasks_off",
     "tr_model_best_translate", "tr_model_good_translate",
+    "stream_title", "stream_go", "stream_no_app",
 ] + [f"month_{m}" for m in range(1, 13)]
 
 # Keys, die der Dienst aus ui.json liest (Standardwerte müssen gleich sein)
@@ -60,7 +61,7 @@ UI_KEYS = [
 ]
 LAYER_KEYS = ["live_interval_s", "photo_only", "overlay", "panel", "panel_edit", "panel_port", "panel_opacity",
               "panel_anchor", "detect_mode", "shutter", "mode_button", "panel_button", "panel_button_color",
-              "panel_open_on_shot"]
+              "panel_open_on_shot", "hud_edit"]
 
 # Einstellungen → erwarteter Cache-Schlüssel
 KEY_CASES = [

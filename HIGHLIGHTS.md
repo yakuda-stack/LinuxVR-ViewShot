@@ -3,6 +3,14 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.1.7 – 2026-12-08
+
+- **🎥 Desktop GIF (stream camera):** record what the game window shows – e.g. the VRChat stream camera filming you. Start in the 🌐 side panel in VR or on the main page, 3 s countdown, hands free for gestures. Length 5 / 10 / 15 s or ✋ until stop.
+- **✂ Editor:** new page – trim the start/end of GIFs and videos with a preview, or join several into one GIF (up to 60 s) or video (up to 5 min). *✂ Edit* in the gallery opens a file right there.
+- **⏺ Recording display in VR:** while recording you see `● 0:12` (♾: `▶▶ 3` before the next piece) – position top right / bottom right / left / top centre, fine-tune with arrows and a live preview in VR.
+- **Everything without the app too:** the desktop GIF and the display also work when only the background service runs – just open the app once after updating.
+- **♾ Endless mode:** GIFs no longer stop after 15 s – the frame counts down 3-2-1 (yellow, short vibration) and the next GIF follows without a gap, up to 5 min. Videos can be split too or stay one long video.
+
 ## v1.1.6 – 2026-12-01
 
 - **No black edges in stabilized GIFs/videos:** with 🎯 Smooth / Locked or 📌 Pin, the black part you get when the frame slips out of view is cut off automatically – can be switched off under GIF in the options and in VR.

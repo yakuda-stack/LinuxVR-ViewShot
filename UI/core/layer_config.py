@@ -24,10 +24,13 @@ DEFAULTS = {
     "shutter": "right",           # Auslöser: "left" / "right" / "both"
     "mode_button": "left",        # Typ wechseln (auto: 🪄↔🔁, manual: 🖼📝🔳🔁): "left" / "right" / "both"
     "gesture_mode": "auto",       # 🖐 Rahmen-Geste, siehe GESTURE_MODES ("auto" = 🔫 Waffen-Schutz, Standard)
+    "stream_rec": False,          # 🎥 Desktop-GIF läuft gerade → Rahmen-Geste pausiert (core/stream_cam.py)
     "icon_position": "bottom_left",  # Ecke des Typ-Symbols, siehe ICON_POSITIONS
     "aspect": "free",             # 📐 Seitenverhältnis des Fotos, siehe ASPECTS
     "gif_hold": True,             # 🎞 Auslöser gedrückt halten = GIF aufnehmen (Foto dann beim Loslassen)
     "gif_max_s": 15,              # 🎞 längste GIF-Aufnahme in Sekunden (1–15)
+    "gif_endless": False,         # ♾ Endlos: danach nahtlos das nächste GIF (3-2-1 vorher), höchstens ENDLESS_MAX_S
+    "video_split": True,          # ♾ + 🎬 Video: auch in Stücke teilen (aus = ein langes Video)
     "gif_fps": 10,                # 🎞 Bilder pro Sekunde im GIF (5–15)
     "rec_video": False,           # 🎬 Aufnahme als Video (MP4) statt GIF – Knopf GIF/VID
     "video_fps": 24,              # 🎬 Bilder pro Sekunde im Video (10–30)
@@ -45,6 +48,11 @@ DEFAULTS = {
     "panel_button": True,         # 🔘 Knopf (Handgelenk) klappt das Panel auf/zu – wie bei WayVR
     "panel_button_color": "#5b8dc9",  # Farbe des Knopfs (passend zum Hand-Overlay)
     "panel_open_on_shot": True,   # zugeklapptes Panel geht nach einem Foto von selbst auf
+    "hud": True,                  # ⏺ Aufnahme-Anzeige im Blickfeld (Zeit, ♾ ▶▶ 3-2-1) – layer/src/hud.rs
+    "hud_pos": "top_right",       # wo, siehe HUD_POSITIONS
+    "hud_dx": 0,                  # Feinjustieren in cm (auf 1 m Entfernung) – ◀ ▶
+    "hud_dy": 0,                  #   ▲ ▼
+    "hud_edit": False,            # Vorschau an, solange man sie in den Einstellungen verschiebt
     # ⚙ Hintergrund-Dienst (viewshot-daemon): übersetzt + malt das Panel, wenn die App zu ist.
     # Der Layer weckt ihn: "off" / "all" (jedes VR-Spiel) / "selected" (nur daemon_apps)
     "daemon": "all",
@@ -57,7 +65,11 @@ COMBOS = ("left", "right", "both")
 GESTURE_MODES = ("on", "auto", "off")  # an / 🔫 Waffen-Schutz / aus
 ICON_POSITIONS = ("bottom_left", "bottom_right", "top_left", "top_right")
 ASPECTS = ("free", "1:1", "16:9")
-STABILIZE = ("off", "smooth", "lock")  # aus / Kopf weich folgen / an der Startposition fest
+STABILIZE = ("off", "smooth", "lock")
+HUD_POSITIONS = ("top_right", "bottom_right", "bottom_left", "top_center")
+HUD_STEP_CM = 2      # ⏺ so weit schiebt ein Pfeil
+HUD_MAX_CM = 40      # ⏺ höchstens so weit weg von der gewählten Ecke
+ENDLESS_MAX_S = 300  # ♾ alle Stücke zusammen höchstens 5 min (wie ENDLESS_MAX_S in config.rs)  # aus / Kopf weich folgen / an der Startposition fest
 
 
 def photo_only() -> bool:

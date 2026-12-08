@@ -22,6 +22,7 @@ mod frame;
 mod gesture;
 mod gifrec;
 mod vidrec;
+mod hud;
 mod icons;
 #[macro_use]
 mod log;
@@ -142,6 +143,9 @@ struct SessionData {
     /// 🔘 Knopf-Bild (Ebene 0 = zu, 1 = auf) + Farbe, mit der es gemalt wurde
     button_sc: Option<(xr::Swapchain, [u8; 3])>,
     button_failed: bool,
+    /// ⏺ Aufnahme-Anzeige: Bild für genau diesen Text (+ Breite/Höhe in Pixeln)
+    hud_sc: Option<(xr::Swapchain, hud::Segments, u32, u32)>,
+    hud_failed: bool,
     /// 🔘 Knopf: Klick / Greifen / Größe
     button_input: panel::Interaction,
     /// 🎞 GIF soll starten – der nächste Frame legt den Ausschnitt fest
@@ -167,6 +171,57 @@ struct GifRec {
     /// 🎯 Stabilisator (nur ohne 📌 Pin): gedachter Rahmen in der Welt + weich folgen?
     stab: Option<(WorldFrame, bool)>,
     rec: gifrec::Recorder,
+    /// ♾ Endlos-Modus beim Start an? Dann folgt nach `seg` nahtlos das nächste Stück
+    endless: bool,
+    /// Länge eines Stücks (gif_max – bei ♾ + langem Video endless_max)
+    seg: Duration,
+    /// ♾ Start der ganzen Aufnahme (alle Stücke zusammen höchstens endless_max)
+    since: Instant,
+    /// ♾ Countdown 3-2-1: zuletzt vibrierte Zahl (0 = noch keine)
+    tick: u32,
+    /// Fürs nächste Stück: Swapchain-Format, 🎬 Video?, ✂ Ränder weg?
+    format: i64,
+    video: bool,
+    crop: bool,
+}
+
+/// ♾ So viele Sekunden vor dem nächsten Stück: 3-2-1 (Rahmen gelb, kurzes Vibrieren)
+const ENDLESS_COUNTDOWN: Duration = Duration::from_secs(3);
+
+impl GifRec {
+    /// ♾ Noch 3 / 2 / 1 Sekunden bis zum nächsten Stück? None = kein Wechsel in Sicht
+    /// (kein ♾, noch Zeit, oder danach ist die Höchstlänge erreicht).
+    fn countdown(&self, now: Instant, max: Duration) -> Option<u32> {
+        if !self.endless {
+            return None;
+        }
+        let left = self.seg.checked_sub(now.saturating_duration_since(self.started))?;
+        let next_fits = now.saturating_duration_since(self.since) + left < max;
+        (next_fits && left <= ENDLESS_COUNTDOWN).then(|| left.as_secs_f32().ceil().max(1.0) as u32)
+    }
+
+    /// ⏺ Was die Aufnahme-Anzeige zeigt: ♾ Gesamtzeit + „▶▶ 3-2-1“, sonst Zeit / Länge
+    fn hud_status(&self, now: Instant, max: Duration) -> hud::Status {
+        let secs = |d: Duration| d.as_secs() as u32;
+        if self.endless {
+            let next = self.countdown(now, max);
+            hud::Status::Recording { elapsed: secs(now.saturating_duration_since(self.since)), total: None, next }
+        } else {
+            let total = Some(self.seg.as_secs_f32().round() as u32);
+            hud::Status::Recording { elapsed: secs(now.saturating_duration_since(self.started)), total, next: None }
+        }
+    }
+
+    /// ♾ Nahtlos weiter: altes Stück abschließen (speichert im Hintergrund), neues mit
+    /// demselben Ausschnitt starten – 📌 Pin / 🎯 Stabilisator bleiben, wie sie sind.
+    fn next_segment(&mut self, now: Instant) {
+        let name = if self.video { save::video_name() } else { save::gif_name() };
+        let size = (self.rect.w as u32, self.rect.h as u32);
+        let fresh = gifrec::Recorder::start(name, self.format, size, self.interval, self.video, self.crop);
+        std::mem::replace(&mut self.rec, fresh).finish();
+        self.started = now;
+        self.tick = 0;
+    }
 }
 
 /// 🎞 Aufnahme beenden (falls eine läuft). `true` = es lief eine.
@@ -915,12 +970,38 @@ unsafe fn update_gesture(nx: &Next, session: xr::Session) {
         }
         gesture::Event::None => {}
     }
-    // 🎞 Höchstlänge erreicht → von selbst beenden (Auslöser darf weiter gedrückt sein)
-    if s.gif.as_ref().is_some_and(|g| g.started.elapsed() >= cfg.gif_max()) {
+    // 🎞 Höchstlänge erreicht → von selbst beenden (Auslöser darf weiter gedrückt sein).
+    // ♾ Endlos: stattdessen nahtlos das nächste Stück, vorher 3-2-1 (kurz vibrieren, Rahmen gelb) –
+    // alle Stücke zusammen höchstens endless_max.
+    let now = Instant::now();
+    let mut stop = None; // Some(true) = ♾ Höchstlänge, Some(false) = normale Höchstlänge
+    if let Some(g) = s.gif.as_mut() {
+        if g.endless && now.saturating_duration_since(g.since) >= cfg.endless_max() {
+            stop = Some(true);
+        } else if now.saturating_duration_since(g.started) >= g.seg {
+            if g.endless {
+                g.next_segment(now);
+                vibrate(nx, session, a, 80, 0.8);
+                log!("♾ {}: nächstes Stück startet nahtlos", if g.video { "Video" } else { "GIF" });
+            } else {
+                stop = Some(false);
+            }
+        } else if let Some(n) = g.countdown(now, cfg.endless_max()) {
+            if g.tick != n {
+                g.tick = n;
+                vibrate(nx, session, a, 30, 0.4);
+            }
+        }
+    }
+    if let Some(endless) = stop {
         stop_gif(&mut s.gif, &mut s.gif_start);
         vibrate(nx, session, a, 80, 0.8);
-        s.flash_until = Some(Instant::now() + std::time::Duration::from_millis(150));
-        log!("GIF: Höchstlänge {:?} erreicht", cfg.gif_max());
+        s.flash_until = Some(now + std::time::Duration::from_millis(150));
+        if endless {
+            log!("♾ GIF: Höchstlänge {:?} erreicht", cfg.endless_max());
+        } else {
+            log!("GIF: Höchstlänge {:?} erreicht", cfg.gif_max());
+        }
     }
 }
 
@@ -972,6 +1053,8 @@ unsafe extern "system" fn create_session(
             panel_input: panel::Interaction::panel(),
             button_sc: None,
             button_failed: false,
+            hud_sc: None,
+            hud_failed: false,
             button_input: panel::Interaction::button(),
             gif_start: false,
             gif_pin: false,
@@ -1019,7 +1102,8 @@ unsafe extern "system" fn destroy_session(session: xr::Session) -> xr::Result {
             let overlay = s.overlay_sc.take().map(|(sc, _)| sc);
             let panel = s.panel_sc.take().map(|(sc, _)| sc);
             let button = s.button_sc.take().map(|(sc, _)| sc);
-            [s.frame_sc.take(), s.icon_sc.take(), s.dot_sc.take(), overlay, panel, button]
+            let hud = s.hud_sc.take().map(|(sc, ..)| sc);
+            [s.frame_sc.take(), s.icon_sc.take(), s.dot_sc.take(), overlay, panel, button, hud]
                 .into_iter()
                 .flatten()
                 .chain(s.overlay_trash.drain(..))
@@ -1173,6 +1257,7 @@ unsafe extern "system" fn end_frame(session: xr::Session, info: *const xr::Frame
     let mut quads = guard("overlay", || build_overlay_quads(&nx, session, &*info)).unwrap_or_default();
     let n_overlay = quads.len();
     quads.extend(guard("panel", || build_panel_quads(&nx, session, &*info)).unwrap_or_default());
+    quads.extend(guard("hud", || build_hud_quads(&nx, session, &*info)).unwrap_or_default());
     let n_panel = quads.len() - n_overlay;
     // Kaputte Posen (Hand kurz verloren → Drehung 0/NaN) nie an die Runtime geben –
     // sonst lehnt sie den ganzen Frame ab (ERROR_POSE_INVALID)
@@ -1474,6 +1559,92 @@ unsafe fn ensure_button_swapchain(nx: &Next, session: xr::Session, s: &mut Sessi
     }
 }
 
+/// ⏺ Swapchain mit der Aufnahme-Anzeige – neu, sobald sich der Text ändert (≈ 1× pro Sekunde).
+unsafe fn ensure_hud_swapchain(
+    nx: &Next,
+    session: xr::Session,
+    s: &mut SessionData,
+    segments: hud::Segments,
+) -> Option<(xr::Swapchain, u32, u32)> {
+    if let Some((sc, segs, w, h)) = s.hud_sc.as_ref() {
+        if *segs == segments {
+            return Some((*sc, *w, *h));
+        }
+    }
+    if s.hud_failed || !ensure_vk(s) {
+        return None;
+    }
+    let vk = s.vk.as_ref()?;
+    let (w, h, _) = hud::render(&segments, false);
+    let fill = |vk: &capture::VkCtx, image, format| {
+        let bgr = matches!(format, save::B8G8R8A8_SRGB | save::B8G8R8A8_UNORM);
+        vk.upload_layers(image, &[hud::render(&segments, bgr).2], w, h)
+    };
+    match make_static_swapchain(nx, session, vk, (w, h, 1), &fill) {
+        Ok(sc) => {
+            if let Some((old, ..)) = s.hud_sc.replace((sc, segments, w, h)) {
+                s.overlay_trash.push(old); // Compositor evtl. noch dran → im nächsten Frame weg
+            }
+            Some((sc, w, h))
+        }
+        Err(e) => {
+            log!("Aufnahme-Anzeige nicht möglich: {e}");
+            s.hud_failed = true;
+            None
+        }
+    }
+}
+
+/// ⏺ Aufnahme-Anzeige fest im Blickfeld: 🎞 Rahmen-GIF (Layer) oder 🎥 Desktop-GIF
+/// (stream_status.json), im Bearbeiten-Modus der Einstellungen eine Vorschau.
+unsafe fn build_hud_quads(nx: &Next, session: xr::Session, info: &xr::FrameEndInfo) -> Vec<xr::CompositionLayerQuad> {
+    let cfg = config::get();
+    if !cfg.hud {
+        return Vec::new();
+    }
+    let mut g = state();
+    let Some(s) = g.session_mut(session) else { return Vec::new() };
+    if overlay_paused(s) {
+        return Vec::new();
+    }
+    let now = Instant::now();
+    let status = s
+        .gif
+        .as_ref()
+        .map(|r| r.hud_status(now, cfg.endless_max()))
+        .or_else(hud::stream_status)
+        .or(cfg.hud_edit.then_some(hud::Status::PREVIEW));
+    let Some(status) = status else { return Vec::new() };
+    let Some(proj) = find_projection(info) else { return Vec::new() };
+    let left_eye = (*proj.views).pose;
+    let head = if proj.view_count > 1 {
+        frame::blend_eye(&left_eye, &(*proj.views.add(1)).pose, 0.5, left_eye.orientation)
+    } else {
+        left_eye
+    };
+    let Some((sc, w, h)) = ensure_hud_swapchain(nx, session, s, status.segments()) else { return Vec::new() };
+    let (x, y) = hud::offset(&cfg.hud_pos, cfg.hud_dx, cfg.hud_dy);
+    let pose = panel::mul(&head, &xr::Posef { position: panel::v(x, y, -hud::DEPTH), ..panel::IDENTITY });
+    vec![xr::CompositionLayerQuad {
+        ty: xr::CompositionLayerQuad::TYPE,
+        next: std::ptr::null(),
+        layer_flags: xr::CompositionLayerFlags::BLEND_TEXTURE_SOURCE_ALPHA
+            | xr::CompositionLayerFlags::UNPREMULTIPLIED_ALPHA,
+        space: proj.space,
+        eye_visibility: xr::EyeVisibility::BOTH,
+        sub_image: xr::SwapchainSubImage {
+            swapchain: sc,
+            image_rect: xr::Rect2Di {
+                offset: xr::Offset2Di { x: 0, y: 0 },
+                extent: xr::Extent2Di { width: w as i32, height: h as i32 },
+            },
+            image_array_index: 0,
+        },
+        pose,
+        size: xr::Extent2Df { width: hud::HEIGHT * w as f32 / h as f32, height: hud::HEIGHT },
+    }]
+}
+
 /// Swapchain mit den drei Typ-Symbolen (Bild / Text / QR) – einmalig.
 unsafe fn ensure_icon_swapchain(nx: &Next, session: xr::Session, s: &mut SessionData) -> Option<xr::Swapchain> {
     if let Some(sc) = s.icon_sc {
@@ -1528,9 +1699,17 @@ unsafe fn build_frame_quads(nx: &Next, session: xr::Session, info: &xr::FrameEnd
         left_eye
     };
     s.head = Some((proj.space, head));
-    // 🎞 GIF läuft: fester Ausschnitt, blinkt rot/weiß (wie „REC“)
+    // 🎞 GIF läuft: fester Ausschnitt, blinkt rot/weiß (wie „REC“).
+    // ♾ letzte 3 s vor dem nächsten Stück: gelb/weiß im Sekundentakt (3-2-1)
     if let Some(r) = s.gif.as_ref() {
-        let layer = if (r.started.elapsed().as_millis() / 500) % 2 == 0 { 0 } else { 1 };
+        let now = Instant::now();
+        let phase = now.saturating_duration_since(r.started).as_millis();
+        let layer = match r.countdown(now, config::get().endless_max()) {
+            Some(_) if phase % 1000 < 500 => 3,
+            Some(_) => 1,
+            None if (phase / 500).is_multiple_of(2) => 0,
+            None => 1,
+        };
         let (img, rect, depth, world) = (r.img, r.rect, r.depth, r.world);
         return fixed_frame_quads(nx, session, s, proj, (img, rect, depth), layer, 0.008, world.as_ref());
     }
@@ -2318,8 +2497,26 @@ unsafe fn try_gif(nx: &Next, session: xr::Session, info: &xr::FrameEndInfo) {
             config::Stabilize::Smooth => Some((here, true)),
             config::Stabilize::Lock => Some((here, false)),
         };
-        s.gif = Some(GifRec { img, rect, depth, world, started: now, next: now, interval, stab, rec });
-        log!("{}{}: Aufnahme gestartet, Ausschnitt {rect:?}, höchstens {:?}", if video { "Video" } else { "GIF" }, if world.is_some() { " (Pin)" } else { "" }, cfg.gif_max());
+        let (endless, seg) = (cfg.gif_endless, cfg.segment(video));
+        s.gif = Some(GifRec {
+            img,
+            rect,
+            depth,
+            world,
+            started: now,
+            next: now,
+            interval,
+            stab,
+            rec,
+            endless,
+            seg,
+            since: now,
+            tick: 0,
+            format,
+            video,
+            crop: cfg.gif_crop,
+        });
+        log!("{}{}: Aufnahme gestartet, Ausschnitt {rect:?}, {} {seg:?}", if video { "Video" } else { "GIF" }, if world.is_some() { " (Pin)" } else { "" }, if endless { "♾ Stücke à" } else { "höchstens" });
     }
     let Some((rect0, world, interval)) = s.gif.as_ref().map(|r| (r.rect, r.world, r.interval)) else { return };
     if s.gif.as_ref().is_some_and(|r| r.img != img) {

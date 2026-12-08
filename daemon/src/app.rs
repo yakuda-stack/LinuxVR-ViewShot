@@ -11,7 +11,7 @@ use crate::panel::{self, Action, Choice, GRow, GalleryView, OpenPhoto, Page, Pic
 use crate::render::Fonts;
 use crate::settings::{self, Cfg};
 use crate::tr::{self as trn, llm, METHODS};
-use crate::{actions, log, overlay, paths};
+use crate::{actions, log, overlay, paths, stream};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::net::UdpSocket;
@@ -308,6 +308,8 @@ struct State {
     next_id: u64,
     jobs: Sender<Job>,
     msgs: Sender<Msg>,
+    /// 🎥 Desktop-GIF über den Helfer der App
+    stream: stream::Stream,
 }
 
 impl State {
@@ -904,8 +906,27 @@ impl State {
             hide_photo: self.lcfg.b("panel_hide_photo"),
             gesture_mode: self.lcfg.s("gesture_mode"),
             overlay: self.lcfg.b("overlay"),
+            stream_label: if self.stream.last.label.is_empty() {
+                format!("🎥  {}", self.t("stream_go", &[]))
+            } else {
+                self.stream.last.label.clone()
+            },
+            stream_message: self.stream.last.message.clone(),
+            stream_busy: self.stream.busy(),
+            stream_limit: self.stream_limit(),
+            stream_endless: self.lcfg.b("gif_endless"),
             page: self.page,
             gallery: (self.page == Page::Gallery).then(|| self.gallery_view()),
+        }
+    }
+
+    /// 🎥 gewählte Dauer – ♾ nur mit Endlos-Modus (sonst Standard 10 s, wie in der App)
+    fn stream_limit(&self) -> i64 {
+        let v = self.cfg.f("stream_limit", 10.0) as i64;
+        if !panel::STREAM_LIMITS.contains(&v) || (v < 0 && !self.lcfg.b("gif_endless")) {
+            10
+        } else {
+            v
         }
     }
 
@@ -1161,6 +1182,8 @@ impl State {
             log::line(&format!("Klick {u:.3} {v:.3} trifft nichts ({} Flächen, {:?})", self.hits.len(), self.panel_size));
             return;
         };
+        // Fehlersuche „Klick landet woanders“: was wurde wo getroffen
+        log::line(&format!("Klick {u:.3} {v:.3} ({:?}, Seite {:?}) → {action:?}", self.panel_size, self.page));
         let layer = |changes: &[(&str, Value)]| {
             let _ = settings::update_file(&settings::layer_file(), changes);
         };
@@ -1237,6 +1260,22 @@ impl State {
                 if key != "tr_vision_keep_alive" {
                     self.retranslate();
                 }
+            }
+            Action::Nudge(xk, yk, dx, dy, step, max) => {
+                let value = |key: &str, d: i64| {
+                    let v = if dx == 0 && dy == 0 { 0 } else { self.lcfg.f(key, 0.0).round() as i64 + d * step };
+                    Value::from(v.clamp(-max, max))
+                };
+                let changes = [(xk.as_str(), value(&xk, dx)), (yk.as_str(), value(&yk, dy))];
+                layer(&changes);
+            }
+            Action::Stream => {
+                let no_app = self.t("stream_no_app", &[]);
+                self.stream.toggle(&no_app);
+            }
+            Action::StreamLimit(v) => {
+                self.cfg.set("stream_limit", v);
+                self.save_cfg(&["stream_limit"]);
             }
             Action::UiToggle(key) => {
                 // neue Fotos automatisch übersetzen – gilt ab dem nächsten Foto
@@ -1511,6 +1550,7 @@ pub fn run(stay: bool) {
         next_id: 0,
         jobs: job_tx,
         msgs: msg_tx,
+        stream: stream::Stream::default(),
     };
     let mut panel_sock: Option<(u16, UdpSocket)> = None;
     let mut paused: Option<bool> = None;
@@ -1542,6 +1582,7 @@ pub fn run(stay: bool) {
                 last_hello = Instant::now();
             } else if msg == "stop" {
                 log::line("Beenden auf Wunsch");
+                st.stream.stop();
                 return;
             }
         }
@@ -1585,6 +1626,9 @@ pub fn run(stay: bool) {
             st.redraw(false);
         }
         st.tick_gif(); // 🎞 GIF in der VR-Galerie animiert
+        if st.stream.poll() {
+            st.redraw(false); // 🎥 neuer Stand vom Helfer
+        }
         if let Some((_, sock)) = &panel_sock {
             let mut clicks = Vec::new();
             while let Ok((n, _)) = sock.recv_from(&mut buf) {

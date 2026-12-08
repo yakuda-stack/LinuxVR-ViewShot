@@ -9,6 +9,8 @@
 //!   viewshot-daemon --stay     nicht von selbst beenden (von Hand gestartet)
 //!   viewshot-daemon ocr BILD   nur Text lesen (Test)
 //!   viewshot-daemon gif-shrink EIN AUS [MAX_BYTES]   🗜 GIF unter MAX_BYTES bringen (App → Galerie)
+//!
+//! 🎥 Desktop-GIF ohne App: stream.rs startet dafür den Helfer der App (`… --stream-rec`).
 
 mod actions;
 mod app;
@@ -23,6 +25,7 @@ mod panel;
 mod paths;
 mod render;
 mod settings;
+mod stream;
 mod tr;
 
 fn main() {

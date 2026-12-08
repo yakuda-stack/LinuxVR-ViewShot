@@ -405,6 +405,7 @@ class InfoDialog(QDialog):
 
 class GalleryPage(QWidget):
     folders_changed = pyqtSignal()  # ⚙ Galerie-Ordner geändert → Hauptfenster beobachtet neue Ordner
+    edit_requested = pyqtSignal(str)  # ✂ Bearbeiten: GIF/Video im Editor öffnen
 
     def __init__(self, cfg: dict, tagger=None):
         super().__init__()
@@ -737,11 +738,14 @@ class GalleryPage(QWidget):
         info_btn = self.make_action("ⓘ  " + tr("info"), self.show_info)
         # 🗜 nur bei GIFs: für Discord unter 10 MB bringen
         self.compress_btn = self.make_action(tr("gif_compress"), self.compress_gif)
+        # ✂ nur bei GIFs/Videos: im Editor kürzen
+        self.edit_btn = self.make_action(tr("gallery_edit"), lambda: self.edit_requested.emit(str(self.photo())))
         delete_btn = self.make_action("🗑  " + tr("delete"), self.delete_photo)
         delete_btn.setObjectName("dangerbtn")  # wird beim Drüberfahren rot
         # nur sichtbar, wenn das Foto hochgeladen wurde
         self.check_btn = self.make_action("↻  " + tr("check_upload"), self.check_upload)
-        for b in (copy_btn, self.share_btn, self.upload_btn, self.compress_btn, info_btn, delete_btn, self.check_btn):
+        for b in (copy_btn, self.share_btn, self.upload_btn, self.compress_btn, self.edit_btn, info_btn, delete_btn,
+                  self.check_btn):
             bar.addWidget(b)
         bar.addStretch()
         layout.addLayout(bar)
@@ -1023,8 +1027,9 @@ class GalleryPage(QWidget):
         busy_check = photo in self.checking
         self.check_btn.setEnabled(not busy_check)
         self.check_btn.setText("⏳  " + tr("checking") if busy_check else "↻  " + tr("check_upload"))
-        # 🗜 Komprimieren nur bei GIFs
+        # 🗜 Komprimieren nur bei GIFs · ✂ Bearbeiten bei GIFs und Videos
         self.compress_btn.setVisible(photo.suffix.lower() == ".gif")
+        self.edit_btn.setVisible(photo.suffix.lower() == ".gif" or paths.is_video(photo))
         busy_gif = photo in self.compressing
         self.compress_btn.setEnabled(not busy_gif)
         self.compress_btn.setText("⏳  " + tr("gif_compressing") if busy_gif else tr("gif_compress"))

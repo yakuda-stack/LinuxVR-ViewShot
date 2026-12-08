@@ -12,15 +12,17 @@ Neue Seite? 1) Datei in ui/pages/ anlegen  2) unten in PAGES eintragen
 """
 
 import os
+from pathlib import Path
 
 from PyQt6.QtCore import QFileSystemWatcher, Qt, QTimer
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton,
                              QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
-from core import app_update, config, desktop_shot, i18n, layer_config, paths, tags
+from core import app_update, config, desktop_shot, i18n, layer_config, paths, stream_cam, tags
 from core.i18n import tr
 from ui.pages.converter_page import ConverterPage
+from ui.pages.editor_page import EditorPage
 from ui.pages.gallery_page import GalleryPage
 from ui.pages.main_page import MainPage
 from core.version import VERSION
@@ -55,6 +57,8 @@ class MainWindow(QMainWindow):
         # 🖥 Desktop-Screenshot: überlebt den Neuaufbau beim Sprachwechsel
         self.desktop_shot = desktop_shot.DesktopShot(self)
         self.desktop_shot.taken.connect(self.on_desktop_shot)
+        # 🎥 Desktop-GIF: fertige Datei → Galerie (überlebt ebenfalls den Sprachwechsel)
+        stream_cam.recorder().saved.connect(self.on_desktop_shot)
 
         # ⬆ Gibt es eine neue Version? Einmal beim Start nachsehen
         self.updates = app_update.UpdateChecker(self)
@@ -108,18 +112,23 @@ class MainWindow(QMainWindow):
         self.gallery_page.folders_changed.connect(self.watch_gallery_folders)
         self.watch_gallery_folders()
         self.converter_page = ConverterPage(self.cfg)
+        self.editor_page = EditorPage(self.cfg)
+        self.editor_page.edited.connect(lambda _path: self.gallery_page.refresh())
+        self.gallery_page.edit_requested.connect(self.open_in_editor)
         self.options_page = OptionsPage(self.cfg, self.desktop_shot, options_tab)
         self.options_page.language_changed.connect(self.on_language_changed)
         self.options_page.translation_changed.connect(self.main_page.on_options_changed)
         self.main_page.settings_changed.connect(self.options_page.sync_translation)
         self.main_page.layer_changed.connect(self.options_page.sync_layer)
         self.options_page.layer_changed.connect(self.main_page.sync_detect)
+        self.options_page.layer_changed.connect(self.main_page.sync_stream)  # ♾ Dauer ein-/ausblenden
 
         # (Text-Schlüssel, Seite) – Reihenfolge = Reihenfolge der Knöpfe
         PAGES = [
             ("nav_main", self.main_page),
             ("nav_gallery", self.gallery_page),
             ("nav_convert", self.converter_page),
+            ("nav_editor", self.editor_page),
             ("nav_options", self.options_page),
         ]
 
@@ -165,6 +174,11 @@ class MainWindow(QMainWindow):
         # nur der aktive Knopf ist "gedrückt"
         for i, btn in enumerate(self.nav_buttons):
             btn.setChecked(i == index)
+
+    def open_in_editor(self, path: str):
+        """🖼 Galerie → ✂ Bearbeiten: Datei im Editor laden und hinspringen."""
+        self.editor_page.open_file(Path(path))
+        self.switch_page(self.page_order.index(self.editor_page))
 
     # ------------------------------------------------------------------
     def watch_gallery_folders(self):
@@ -224,6 +238,7 @@ class MainWindow(QMainWindow):
                 if found & wanted and "image" not in found:
                     move_to_trash(photo)
         self.desktop_shot.stop()
+        stream_cam.recorder().stop()
         super().closeEvent(event)
 
     def on_language_changed(self, lang: str):
