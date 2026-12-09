@@ -517,42 +517,45 @@ TEXTS = {
                         "en": "Records what the stream camera / game window shows. 3 s countdown, "
                               "hands free for gestures."},
     "stream_limit":    {"de": "Dauer", "en": "Length"},
+    "stream_timer":    {"de": "Timer", "en": "Timer"},
+    "stream_opt_manual": {"de": "✋  Manuell (bis ⏹, höchstens 15 s)", "en": "✋  Manual (until ⏹, max. 15 s)"},
+    "stream_opt_endless": {"de": "♾  Endlos (bis ⏹, in Stücken)", "en": "♾  Endless (until ⏹, in pieces)"},
     "stream_tip":      {"de": "🎥 Nimmt auf, was die Streamkamera bzw. das Spiel-Fenster zeigt – nach 3 s Countdown, "
                               "Rahmen-Geste ist so lange pausiert. ⏹ beendet früher.\n"
                               "Dauer: 5 / 10 / 15 s oder ✋ bis ⏹ (höchstens 15 s), mit Endlos-Modus auch ♾ (bis 5 min, in Stücken). "
                               "🎞 GIF / 🎬 VID gilt auch hier, "
                               "GIFs nutzen die Converter-Einstellungen.\n"
-                              "Beim ersten Mal fragt KDE, welches Fenster – danach merkt es sich die Wahl.",
+                              "Beim ersten Mal fragt dein Desktop, welches Fenster – danach merkt es sich die Wahl.",
                         "en": "🎥 Records what the stream camera / game window shows – after a 3 s countdown, the frame "
                               "gesture is paused meanwhile. ⏹ stops early.\n"
                               "Length: 5 / 10 / 15 s or ✋ until ⏹ (max. 15 s), with endless mode also ♾ (up to 5 min, in pieces). "
                               "🎞 GIF / 🎬 VID applies here too, "
                               "GIFs use the Converter settings.\n"
-                              "The first time KDE asks which window – after that it remembers."},
-    "stream_pick_hint": {"de": "👀 Schau auf deinen Desktop: Im KDE-Fenster VRChat (das Spiel-Fenster) wählen – nicht "
+                              "The first time your desktop asks which window – after that it remembers."},
+    "stream_pick_hint": {"de": "👀 Schau auf deinen Desktop: Im Auswahl-Fenster VRChat (das Spiel-Fenster) wählen – nicht "
                                "den ganzen Bildschirm, sonst sind Ränder und Taskleiste mit drin.",
-                         "en": "👀 Look at your desktop: in the KDE window pick VRChat (the game window) – not the "
+                         "en": "👀 Look at your desktop: in the selection window pick VRChat (the game window) – not the "
                                "whole screen, or the edges and taskbar end up in it too."},
     "stream_no_app":   {"de": "Die ViewShot-App einmal öffnen – danach geht das Desktop-GIF auch ohne sie.",
                         "en": "Open the ViewShot app once – after that the desktop GIF works without it too."},
     "stream_look_desktop": {"de": "Desktop: VRChat wählen", "en": "Desktop: pick VRChat"},
-    "stream_setup":    {"de": "KDE-Setup", "en": "KDE setup"},
-    "stream_setup_tip": {"de": "🎥 Desktop-GIF einrichten: KDE fragt einmal, welches Fenster aufgenommen wird – VRChat "
+    "stream_setup":    {"de": "Fenster-Setup", "en": "Window setup"},
+    "stream_setup_tip": {"de": "🎥 Desktop-GIF einrichten: dein Desktop fragt einmal, welches Fenster aufgenommen wird – VRChat "
                                "wählen, nicht den ganzen Bildschirm. Danach kurzer Test (1 s, wird nicht gespeichert).",
-                         "en": "🎥 Set up the desktop GIF: KDE asks once which window to record – pick VRChat, not the "
+                         "en": "🎥 Set up the desktop GIF: your desktop asks once which window to record – pick VRChat, not the "
                                "whole screen. Then a short test (1 s, not saved)."},
     "stream_setup_check": {"de": "Prüfe …", "en": "Checking …"},
-    "stream_setup_done": {"de": "✔ KDE-Setup fertig – das Fenster ist gemerkt", "en": "✔ KDE setup done – the window is remembered"},
-    "stream_setup_needed": {"de": "Kein Fenster gewählt – 🖥 KDE-Setup auf der Main-Seite oder nochmal starten und VRChat wählen.",
-                            "en": "No window picked – 🖥 KDE setup on the main page, or start again and pick VRChat."},
+    "stream_setup_done": {"de": "✔ Fenster-Setup fertig – das Fenster ist gemerkt", "en": "✔ Window setup done – the window is remembered"},
+    "stream_setup_needed": {"de": "Kein Fenster gewählt – 🖥 Fenster-Setup auf der Main-Seite oder nochmal starten und VRChat wählen.",
+                            "en": "No window picked – 🖥 window setup on the main page, or start again and pick VRChat."},
     "stream_rechoose": {"de": "Nächste Aufnahme fragt wieder, welches Fenster",
                         "en": "Next recording asks again which window"},
     "stream_forgot":   {"de": "✔ Nächste Aufnahme fragt nach dem Fenster", "en": "✔ Next recording asks for the window"},
     "stream_saved":    {"de": "✔ Gespeichert: {name}", "en": "✔ Saved: {name}"},
     "stream_saved_parts": {"de": "✔ {n} Stücke gespeichert ({name} …)", "en": "✔ {n} pieces saved ({name} …)"},
     "stream_missing":  {"de": "Fehlt noch: {packages}", "en": "Still missing: {packages}"},
-    "stream_no_portal": {"de": "Das Bildschirm-Portal von KDE antwortet nicht (xdg-desktop-portal-kde).",
-                         "en": "KDE's screen portal doesn't answer (xdg-desktop-portal-kde)."},
+    "stream_no_portal": {"de": "Das Bildschirm-Portal antwortet nicht (xdg-desktop-portal-… für deinen Desktop, PipeWire?).",
+                         "en": "The screen portal doesn't answer (xdg-desktop-portal-… for your desktop, PipeWire?)."},
     "stream_failed":   {"de": "Aufnahme fehlgeschlagen: {error}", "en": "Recording failed: {error}"},
     "gif_note":        {"de": "Ist das an, wird ein Foto erst beim Loslassen gemacht (sonst sofort beim "
                               "Drücken). GIFs landen in der Galerie, werden aber nicht übersetzt.",

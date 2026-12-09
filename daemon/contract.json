@@ -471,6 +471,21 @@
    "en": "Open the ViewShot app once – after that the desktop GIF works without it too.",
    "fr": "Ouvre l'appli ViewShot une fois – ensuite le GIF du bureau marche aussi sans elle."
   },
+  "stream_timer": {
+   "de": "Timer",
+   "en": "Timer",
+   "fr": "Minuteur"
+  },
+  "stream_opt_manual": {
+   "de": "✋  Manuell (bis ⏹, höchstens 15 s)",
+   "en": "✋  Manual (until ⏹, max. 15 s)",
+   "fr": "✋  Manuel (jusqu'à ⏹, 15 s max.)"
+  },
+  "stream_opt_endless": {
+   "de": "♾  Endlos (bis ⏹, in Stücken)",
+   "en": "♾  Endless (until ⏹, in pieces)",
+   "fr": "♾  Sans fin (jusqu'à ⏹, en morceaux)"
+  },
   "month_1": {
    "de": "Januar",
    "en": "January",
@@ -1039,7 +1054,10 @@
    "out_osc_host": "127.0.0.1",
    "out_osc_port": 9025,
    "out_file": false,
-   "out_file_path": ""
+   "out_file_path": "",
+   "side_decide": false,
+   "side_gesture": true,
+   "side_stream": false
   },
   "layer": {
    "live_interval_s": 3,

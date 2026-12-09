@@ -3,6 +3,13 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.1.8 – 2026-12-09
+
+- **🎥 One Timer button:** in the VR panel the length is now **⏱ Timer: 10 s ▸** – tap it and pick 5 / 10 / 15 s, ✋ manual or ♾ endless from a list, instead of five small buttons.
+- **🪟 Same size on every page + scrolling settings:** Translation, Gallery and Settings are now equally big. ⚙ Settings scroll with ▲ ▼ and a bar, one heading open at a time.
+- **Tidier VR side panel:** the translation settings and *Last AI* stay on top, *Decision*, *Frame gesture* and *Desktop GIF* fold with a ▸ / ▾ box – and remember their state. Buttons are a bit lower; *Translate new photos* now lives only in the settings.
+- **Service restarts after an update:** the background service now restarts itself when a new version is installed – no more old panel because the old service was still running.
+
 ## v1.1.7 – 2026-12-08
 
 - **🎥 Desktop GIF (stream camera):** record what the game window shows – e.g. the VRChat stream camera filming you. Start in the 🌐 side panel in VR or on the main page, 3 s countdown, hands free for gestures. Length 5 / 10 / 15 s or ✋ until stop.

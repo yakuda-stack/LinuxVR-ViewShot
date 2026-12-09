@@ -31,6 +31,12 @@ const MX: f32 = 18.0;
 const MY: f32 = 16.0;
 const GAP: f32 = 10.0;
 const BTN_H: f32 = 48.0;
+/// Knöpfe im Seitenpanel etwas niedriger (Breite bleibt)
+const SIDE_BTN_H: f32 = 40.0;
+/// ▸ / ▾ Kopfzeile eines Bereichs im Seitenpanel
+const FOLD_ROW_H: f32 = 36.0;
+const FOLD_ARROW_W: f32 = 44.0;
+const FOLD_ARROW_H: f32 = 30.0;
 const TIP_W: f32 = 64.0;
 /// 🟠 Layer veraltet (wie WARN_COLOR in widgets.py)
 const WARN: u32 = 0xe8a33d;
@@ -40,6 +46,10 @@ const ITEM_H: f32 = 54.0;
 const BAR_H: f32 = 48.0;
 const BAR_PAD: f32 = 20.0;
 pub const SIZE_CM: (i32, i32) = (15, 80);
+/// 🪟 Alle Seiten (Übersetzung / Galerie / ⚙ Einstellungen) haben dieselbe Größe: Breite in panel_pose.json,
+/// Höhe = PANEL_H Pixel, solange keine Höhe von Hand gezogen wurde. false = Größe je Seite wie früher.
+pub const UNIFIED_SIZE: bool = true;
+pub const PANEL_H: f32 = 894.0;
 /// 🔘 Knopf-Durchmesser in VR (wie BUTTON_CM in vr_panel.py)
 pub const BUTTON_CM: (i32, i32) = (2, 20);
 /// 🔘 Knopf-Farben zum Antippen (wie BUTTON_COLORS in vr_panel.py)
@@ -55,10 +65,11 @@ const MONTH_H: f32 = 34.0;
 /// Galerie ohne von Hand gezogene Höhe: so hoch wird das Panel
 pub const GALLERY_H: f32 = 760.0;
 /// ⚙ Einstellungen: Gruppen-Kopf (▸ / ▾)
-const GROUP_H: f32 = 52.0;
+const GROUP_H: f32 = 46.0;
 const SINGLE_MAX_H: f32 = 360.0;
 /// Breite in VR (m) je Seite, wenn noch keine gemerkt ist (Galerie größer)
-pub const PAGE_SIZE_DEFAULT: [(&str, f64); 3] = [("translate", 0.44), ("gallery", 0.62), ("settings", 0.56)];
+// pub const PAGE_SIZE_DEFAULT: [(&str, f64); 3] = [("translate", 0.44), ("gallery", 0.62), ("settings", 0.56)];
+pub const PAGE_SIZE_DEFAULT: [(&str, f64); 3] = [("translate", 0.41), ("gallery", 0.62), ("settings", 0.56)];
 const NUMBERS: &str = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
 
 const TEXT: u32 = 0xe8ecf4;
@@ -89,6 +100,8 @@ pub enum Choice {
     Task(&'static str),
     /// 🧩 Modell für diese Auswahl („tr_method“ = Main, sonst eine aus TASK_PICKS)
     Model(&'static str),
+    /// 🎥 Desktop-GIF: Timer (5 / 10 / 15 s, ✋, ♾)
+    Timer,
 }
 
 /// 🧩 Dienst je Aufgabe (Schlüssel in ui.json) – wie vr_settings.TASK_PICKS
@@ -108,6 +121,10 @@ pub fn pick_choice(key: &str) -> Option<Choice> {
 pub enum Action {
     /// ⚙ oben: zur Einstellungs-Seite
     Settings,
+    /// ⚙ Einstellungen scrollen: (0 = Kategorien links / 1 = Untermenü rechts, Richtung −1 ▲ / +1 ▼)
+    Scroll(usize, i32),
+    /// ⚙ Klick auf die Leiste: dorthin springen (0..1 von oben)
+    ScrollTo(usize),
     /// 🟠 i: Hinweis „Layer veraltet“ auf-/zuklappen
     OldNote,
     Reset,
@@ -171,6 +188,7 @@ pub enum Action {
     /// ⏺ zwei layer.json-Zahlen schieben: (x-Schlüssel, y-Schlüssel, dx, dy, Schritt, Grenze) – dx = dy = 0: beide auf 0
     Nudge(String, String, i64, i64, i64, i64),
     /// 🎥 Dauer: 5 / 10 / 15 s, 0 = ✋, -1 = ♾ (ui.json „stream_limit“)
+    #[allow(dead_code)]
     StreamLimit(i64),
 }
 
@@ -305,6 +323,8 @@ pub struct SettingsView {
     pub open: Option<String>,
     /// eingeklappte Überschriften links ("shot" / "vr")
     pub folded: Vec<String>,
+    /// gescrollt (Pixel): [Kategorien links, Untermenü rechts]
+    pub scroll: [f32; 2],
     /// layer.json (mit Standardwerten)
     pub layer: serde_json::Map<String, serde_json::Value>,
     /// 🪟 Größe: gewählte Seite + ihre Breite (cm, None = Panel war noch nie in VR)
@@ -373,6 +393,10 @@ pub struct View {
     pub stream_busy: bool,
     pub stream_limit: i64,
     pub stream_endless: bool,
+    /// ▾ Seitenpanel: Bereiche aufgeklappt (Entscheidung / Rahmen-Geste / Desktop-GIF)
+    pub open_decide: bool,
+    pub open_gesture: bool,
+    pub open_stream: bool,
     /// 🤖 Entscheidung ⚡ Regeln / 🧠 Main-KI (None = nicht 🤖 Automatisch → nicht zeigen)
     pub classify: Option<String>,
     /// neue Fotos automatisch übersetzen
@@ -412,25 +436,29 @@ struct Layout<'a> {
     /// linker Rand und Breite der Spalte, in die gerade gezeichnet wird
     mx: f32,
     w: f32,
+    /// Höhe der Knöpfe (Seitenpanel etwas niedriger)
+    bh: f32,
+    /// ⚙ längster Scroll-Weg je Spalte (Kategorien / Untermenü), wird beim Zeichnen gemessen
+    scroll_max: [f32; 2],
 }
 
 impl Layout<'_> {
     /// Ausgegrauter Knopf (z. B. ‹ beim ersten Foto) – sichtbar, aber ohne Klick-Fläche
     fn dead_button(&mut self, text: &str, x: f32, y: f32, w: f32) {
         if let Some(c) = self.c.as_deref_mut() {
-            c.rounded(x + 0.5, y + 0.5, w - 1.0, BTN_H - 1.0, 6.0, Some(rgba(0x0d121b, 255)), Some((rgba(0x1a2436, 255), 1.0)));
+            c.rounded(x + 0.5, y + 0.5, w - 1.0, self.bh - 1.0, 6.0, Some(rgba(0x0d121b, 255)), Some((rgba(0x1a2436, 255), 1.0)));
             let st = Style::new(20.0, true, 0x3a4560);
             let (tw, th) = measure(self.f, text, None, st);
-            c.text(self.f, text, x + ((w - tw) / 2.0).max(8.0), y + (BTN_H - th) / 2.0, Some(w - 16.0), st);
+            c.text(self.f, text, x + ((w - tw) / 2.0).max(8.0), y + (self.bh - th) / 2.0, Some(w - 16.0), st);
         }
     }
 
     fn button(&mut self, text: &str, x: f32, y: f32, w: f32, primary: bool, action: Action) {
         if let Some(c) = self.c.as_deref_mut() {
             let (bg, border, fg) = if primary { (PICKED_BG, HEAD, 0xffffff) } else { (BTN_BG, BTN_BORDER, BTN_TEXT) };
-            c.rounded(x + 0.5, y + 0.5, w - 1.0, BTN_H - 1.0, 6.0, Some(rgba(bg, 255)), Some((rgba(border, 255), 1.0)));
+            c.rounded(x + 0.5, y + 0.5, w - 1.0, self.bh - 1.0, 6.0, Some(rgba(bg, 255)), Some((rgba(border, 255), 1.0)));
             // blaue Linie unten (wie die Welt-Menüs in VRChat)
-            c.rounded(x + 1.0, y + BTN_H - 3.0, w - 2.0, 2.0, 1.0, Some(rgba(if primary { HEAD } else { BLUE }, 255)), None);
+            c.rounded(x + 1.0, y + self.bh - 3.0, w - 2.0, 2.0, 1.0, Some(rgba(if primary { HEAD } else { BLUE }, 255)), None);
             // zu lang für den Knopf → etwas kleiner statt umbrechen
             let mut st = Style::new(20.0, true, fg);
             while st.size > 14.0 && measure(self.f, text, None, st).0 > w - 16.0 {
@@ -448,9 +476,9 @@ impl Layout<'_> {
                 shown = format!("{}{tail}", chars.into_iter().collect::<String>().trim_end());
             }
             let (tw, th) = measure(self.f, &shown, None, st);
-            c.text(self.f, &shown, x + ((w - tw) / 2.0).max(8.0), y + (BTN_H - th) / 2.0, None, st);
+            c.text(self.f, &shown, x + ((w - tw) / 2.0).max(8.0), y + (self.bh - th) / 2.0, None, st);
         }
-        self.hits.push(([x, y, w, BTN_H], action));
+        self.hits.push(([x, y, w, self.bh], action));
     }
 
     fn btn_width(&mut self, text: &str) -> f32 {
@@ -494,7 +522,7 @@ impl Layout<'_> {
         for (i, (value, text)) in items.iter().enumerate() {
             self.button(text, self.mx + i as f32 * (w + gap), y, w, value == chosen, make(value));
         }
-        y + BTN_H
+        y + self.bh
     }
 
     /// Wie choices, aber Breite für `cols` Knöpfe (letzte Zeile eines Rasters bleibt gleich breit)
@@ -505,7 +533,7 @@ impl Layout<'_> {
         for (i, (value, text)) in items.iter().enumerate() {
             self.button(text, self.mx + i as f32 * (w + gap), y, w, value == chosen, make(value));
         }
-        y + BTN_H
+        y + self.bh
     }
 
     /// Schieber (Klick irgendwo auf die Leiste = dieser Wert)
@@ -568,19 +596,20 @@ pub fn render(f: &mut Fonts, v: &View, pics: &Pics) -> Option<(Canvas, Hits, usi
     let nav = shows_nav(v);
     let pw = page_width(v.page);
     let height = {
-        let mut l = Layout { f, c: None, hits: Vec::new(), pages: 1, mx: MX, w: pw - 2.0 * MX };
+        let mut l = Layout { f, c: None, hits: Vec::new(), pages: 1, mx: MX, w: pw - 2.0 * MX, bh: BTN_H, scroll_max: [0.0; 2] };
         content(&mut l, v, pics) + if nav { GAP + NAV_H } else { 0.0 }
     };
     let gallery_grid = nav && v.page == Page::Gallery;
     let auto_h = if gallery_grid { GALLERY_H } else { (height + MY).max(200.0) };
     // ⚙ Einstellungen: immer so hoch wie der Inhalt (Gruppen klappen auf und zu)
-    let fixed = if v.settings.is_some() { None } else { v.fixed_height };
+    // let fixed = if v.settings.is_some() { None } else { v.fixed_height };
+    let fixed = if v.settings.is_some() && !UNIFIED_SIZE { None } else { v.fixed_height };
     let h = fixed.unwrap_or(auto_h).round();
     let mut canvas = Canvas::new(pw as u32, h as u32)?;
     canvas.rounded(1.0, 1.0, pw - 2.0, h - 2.0, 16.0, Some(rgba(BG, 255)), Some((rgba(FRAME, 255), 2.0)));
     canvas.rounded(16.0, 1.0, pw - 32.0, 4.0, 2.0, Some(rgba(BLUE, 255)), None);
     let (hits, pages) = {
-        let mut l = Layout { f, c: Some(&mut canvas), hits: Vec::new(), pages: 1, mx: MX, w: pw - 2.0 * MX };
+        let mut l = Layout { f, c: Some(&mut canvas), hits: Vec::new(), pages: 1, mx: MX, w: pw - 2.0 * MX, bh: BTN_H, scroll_max: [0.0; 2] };
         content(&mut l, v, pics);
         if nav {
             nav_row(&mut l, v, h - MY - NAV_H);
@@ -820,6 +849,14 @@ fn translate_area_h() -> f32 {
 
 /// Seitenpanel rechts (offen): ⚙ Einstellungen [›] · Dienst [↻] · Von · → Nach · Aufgabe · Letzte KI
 fn side_panel(l: &mut Layout, v: &View) -> f32 {
+    let old = l.bh;
+    l.bh = SIDE_BTN_H;
+    let y = side_panel_inner(l, v);
+    l.bh = old;
+    y
+}
+
+fn side_panel_inner(l: &mut Layout, v: &View) -> f32 {
     let lang = v.lang.as_str();
     let x = l.mx + CARD_PAD;
     let w = l.w - 2.0 * CARD_PAD;
@@ -827,71 +864,106 @@ fn side_panel(l: &mut Layout, v: &View) -> f32 {
     let title = Style::new(22.0, true, HEAD);
     let head = format!("⚙  {}", tr(lang, "panel_settings", &[]));
     let th = measure(l.f, &head, None, title).1;
-    l.label(&head, x, y + (BTN_H - th) / 2.0, w - BTN_H - 8.0, title);
+    l.label(&head, x, y + (l.bh - th) / 2.0, w - BTN_H - 8.0, title);
     l.button("›", x + w - BTN_H, y, BTN_H, false, Action::Toggle("panel_side_closed".into()));
-    y += BTN_H + GAP;
+    y += l.bh + GAP;
     let rw = BTN_H;
     l.button(&format!("{}  ▸", v.method_label), x, y, w - rw - 8.0, false, Action::Choose(Choice::Method));
     l.button("↻", x + w - rw, y, rw, false, Action::Redo);
-    y += BTN_H + GAP;
+    y += l.bh + GAP;
     l.button(&format!("{}  ▸", v.source_label), x, y, w, false, Action::Choose(Choice::Source));
-    y += BTN_H + 6.0;
+    y += l.bh + 6.0;
     l.button(&format!("→  {}  ▸", v.target_label), x, y, w, false, Action::Choose(Choice::Target));
-    y += BTN_H + GAP;
+    y += l.bh + GAP;
     if let Some(mode) = &v.mode_label {
         l.button(&format!("{mode}  ▸"), x, y, w, false, Action::Choose(Choice::Mode));
-        y += BTN_H + GAP;
+        y += l.bh + GAP;
     }
-    let section = Style::new(16.0, false, SECTION);
+    // let section = Style::new(16.0, false, SECTION);
     let (mx, mw) = (l.mx, l.w);
-    // 🤖 Automatisch: wer entscheidet? ⚡ Regeln / 🧠 Main-KI (wie Optionen → Übersetzung)
-    if let Some(classify) = &v.classify {
-        y += l.label(&tr(lang, "tr_classify", &[]), x, y, w, section) + 4.0;
-        let options = spec_options(lang, "tr_classify");
-        l.mx = x;
-        l.w = w;
-        y = l.choices(y, &options, classify, |m| Action::UiSet("tr_classify".into(), m.to_string())) + GAP;
-        l.mx = mx;
-        l.w = mw;
-    }
-    // neue Fotos automatisch übersetzen an/aus
-    let text = format!("{}  {}", if v.tr_auto { "✔" } else { "✕" }, tr(lang, "vr_tr_auto_short", &[]));
-    l.button(&text, x, y, w, v.tr_auto, Action::UiToggle("tr_auto".into()));
-    y += BTN_H + GAP;
+    // neue Fotos automatisch übersetzen: steht jetzt in ⚙ → 🌐 Übersetzung
+    // let text = format!("{}  {}", if v.tr_auto { "✔" } else { "✕" }, tr(lang, "vr_tr_auto_short", &[]));
+    // l.button(&text, x, y, w, v.tr_auto, Action::UiToggle("tr_auto".into()));
+    // y += l.bh + GAP;
     let dim = Style::new(16.0, false, DIM);
     let last = format!("{}:  {}", tr(lang, "tr_last_ai", &[]), v.last_ai);
     y += l.label(&last, x, y, w, dim) + GAP + 4.0;
 
+    // ▸ / ▾ Bereiche zum Auf- und Zuklappen (ui.json: side_decide / side_gesture / side_stream)
+    // 🤖 Automatisch: wer entscheidet? ⚡ Regeln / 🧠 Main-KI (wie Optionen → Übersetzung)
+    if let Some(classify) = &v.classify {
+        y = fold_header(l, x, y, w, &tr(lang, "tr_classify", &[]), "side_decide", v.open_decide);
+        if v.open_decide {
+            let options = spec_options(lang, "tr_classify");
+            l.mx = x;
+            l.w = w;
+            y = l.choices(y, &options, classify, |m| Action::UiSet("tr_classify".into(), m.to_string())) + GAP;
+            l.mx = mx;
+            l.w = mw;
+        }
+    }
+
     // 🖐 Rahmen-Geste (🔫 Auto = Waffen-Schutz) und 🥽 Overlay – schnell umschalten
-    y += l.label(&tr(lang, "gesture_mode", &[]), x, y, w, section) + 4.0;
-    let options = spec_options(lang, "gesture_mode");
-    l.mx = x;
-    l.w = w;
-    y = l.choices(y, &options, &v.gesture_mode, |m| Action::Layer("gesture_mode".into(), m.to_string())) + GAP;
-    l.mx = mx;
-    l.w = mw;
-    let text = format!("{}  {}", if v.overlay { "✔" } else { "✕" }, tr(lang, "vr_overlay_short", &[]));
-    l.button(&text, x, y, w, v.overlay, Action::Toggle("overlay".into()));
-    y += BTN_H + GAP;
+    // y += l.label(&tr(lang, "gesture_mode", &[]), x, y, w, section) + 4.0;
+    y = fold_header(l, x, y, w, &tr(lang, "gesture_mode", &[]), "side_gesture", v.open_gesture);
+    if v.open_gesture {
+        let options = spec_options(lang, "gesture_mode");
+        l.mx = x;
+        l.w = w;
+        y = l.choices(y, &options, &v.gesture_mode, |m| Action::Layer("gesture_mode".into(), m.to_string())) + GAP;
+        l.mx = mx;
+        l.w = mw;
+        let text = format!("{}  {}", if v.overlay { "✔" } else { "✕" }, tr(lang, "vr_overlay_short", &[]));
+        l.button(&text, x, y, w, v.overlay, Action::Toggle("overlay".into()));
+        y += l.bh + GAP;
+    }
 
     // 🎥 Desktop-GIF (Streamkamera): Start / ⏹ · Dauer · Meldung (Aufnahme macht der Helfer der App, stream.rs)
-    y += l.label(&tr(lang, "stream_title", &[]), x, y, w, section) + 4.0;
+    // y += l.label(&tr(lang, "stream_title", &[]), x, y, w, section) + 4.0;
+    y = fold_header(l, x, y, w, &tr(lang, "stream_title", &[]), "side_stream", v.open_stream);
+    if !v.open_stream {
+        return y;
+    }
     l.button(&v.stream_label, x, y, w, v.stream_busy, Action::Stream);
-    y += BTN_H + GAP;
-    let limits: Vec<(String, String)> = STREAM_LIMITS
-        .iter()
-        .filter(|&&s| s >= 0 || v.stream_endless)
-        .map(|&s| (s.to_string(), stream_limit_label(s)))
-        .collect();
-    l.mx = x;
-    l.w = w;
-    y = l.choices(y, &limits, &v.stream_limit.to_string(), |m| Action::StreamLimit(m.parse().unwrap_or(10)));
-    l.mx = mx;
-    l.w = mw;
+    y += l.bh + GAP;
+    // let limits: Vec<(String, String)> = STREAM_LIMITS
+    //     .iter()
+    //     .filter(|&&s| s >= 0 || v.stream_endless)
+    //     .map(|&s| (s.to_string(), stream_limit_label(s)))
+    //     .collect();
+    // l.mx = x;
+    // l.w = w;
+    // y = l.choices(y, &limits, &v.stream_limit.to_string(), |m| Action::StreamLimit(m.parse().unwrap_or(10)));
+    // l.mx = mx;
+    // l.w = mw;
+    let timer = format!("⏱  {}:  {}  ▸", tr(lang, "stream_timer", &[]), stream_limit_label(v.stream_limit));
+    l.button(&timer, x, y, w, false, Action::Choose(Choice::Timer));
+    y += l.bh + GAP;
     if !v.stream_message.is_empty() {
         y += GAP + l.label(&v.stream_message, x, y + GAP, w, dim);
     }
     y
+}
+
+/// Kopfzeile eines Bereichs im Seitenpanel: Titel wie ein Abschnitt, rechts ▸ / ▾ in einem Kasten – die ganze Zeile ist antippbar
+fn fold_header(l: &mut Layout, x: f32, y: f32, w: f32, title: &str, key: &str, open: bool) -> f32 {
+    let section = Style::new(16.0, false, SECTION);
+    let (bw, bh) = (FOLD_ARROW_W, FOLD_ARROW_H);
+    let row = FOLD_ROW_H;
+    let th = measure(l.f, title, None, section).1;
+    l.label(title, x + 2.0, y + (row - th) / 2.0, w - bw - 12.0, section);
+    if let Some(c) = l.c.as_deref_mut() {
+        let bx = x + w - bw;
+        let by = y + (row - bh) / 2.0;
+        c.rounded(bx + 0.5, by + 0.5, bw - 1.0, bh - 1.0, 6.0, Some(rgba(BTN_BG, 255)), Some((rgba(BTN_BORDER, 255), 1.0)));
+        c.rounded(bx + 1.0, by + bh - 3.0, bw - 2.0, 2.0, 1.0, Some(rgba(BLUE, 255)), None);
+        let st = Style::new(18.0, true, BTN_TEXT);
+        let arrow = if open { "▾" } else { "▸" };
+        let (tw, ath) = measure(l.f, arrow, None, st);
+        c.text(l.f, arrow, bx + (bw - tw) / 2.0, by + (bh - ath) / 2.0 - 1.0, None, st);
+    }
+    l.hits.push(([x, y, w, row], Action::UiToggle(key.into())));
+    y + row + if open { 2.0 } else { GAP }
 }
 
 /// 🎥 Dauer zur Wahl (wie core/stream_cam.LIMITS): Timer, 0 = ✋, -1 = ♾ (nur mit Endlos-Modus)
@@ -1354,6 +1426,17 @@ pub fn current_page() -> Page {
 /// (der Layer liest sie sofort). Gibt es panel_pose.json noch nicht, wird nur die Seite gemerkt.
 pub fn switch_page_size(old: Page, new: Page) {
     use serde_json::{json, Value};
+    if UNIFIED_SIZE {
+        let file = sizes_file();
+        let mut sizes = std::fs::read_to_string(&file)
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            .filter(Value::is_object)
+            .unwrap_or_else(|| json!({}));
+        sizes["page"] = json!(new.key());
+        let _ = crate::settings::write_json(&file, &sizes, 2);
+        return;
+    }
     let file = sizes_file();
     let mut sizes = std::fs::read_to_string(&file)
         .ok()
@@ -1441,7 +1524,8 @@ pub fn spec_item(key: &str) -> Option<&'static serde_json::Value> {
 
 /// ⚙ Einstellungs-Seite: links die Kategorien (📸 Shot / 🥽 VR mit ihren Gruppen),
 /// rechts das Untermenü der gewählten Kategorie – wie die Welt-Menüs in VRChat
-fn settings_content(l: &mut Layout, v: &View, s: &SettingsView) -> f32 {
+#[allow(dead_code)]
+fn settings_content_flat(l: &mut Layout, v: &View, s: &SettingsView) -> f32 {
     let lang = v.lang.as_str();
     let (x0, inner) = (l.mx, l.w);
     let mut y = MY;
@@ -1535,6 +1619,165 @@ fn settings_content(l: &mut Layout, v: &View, s: &SettingsView) -> f32 {
     bottom
 }
 
+/// ⚙ Einstellungs-Seite in fester Panel-Höhe: links die Kategorien, rechts das Untermenü – jede Spalte
+/// scrollt für sich (▲ ▼ und eine Leiste, ein Klick auf die Leiste springt dorthin)
+fn settings_content(l: &mut Layout, v: &View, s: &SettingsView) -> f32 {
+    let lang = v.lang.as_str();
+    let (x0, inner) = (l.mx, l.w);
+    let mut y = MY;
+    let title = Style::new(26.0, true, HEAD);
+    let head = format!("⚙  {}", tr(lang, "panel_settings", &[]));
+    let th = measure(l.f, &head, None, title).1;
+    l.label(&head, x0, y + (BTN_H - th) / 2.0, inner, title);
+    y += BTN_H + GAP;
+    let top = y;
+    let bottom = v.fixed_height.unwrap_or(PANEL_H) - MY - NAV_H - GAP;
+    let view_h = (bottom - top).max(120.0);
+    let spec = crate::i18n::vr_settings();
+    let tabs = spec["tabs"].as_array().cloned().unwrap_or_default();
+    let groups: Vec<&serde_json::Value> = tabs.iter().flat_map(|t| t["groups"].as_array().into_iter().flatten()).collect();
+    let chosen = s
+        .open
+        .as_deref()
+        .and_then(|id| groups.iter().find(|g| g["id"].as_str() == Some(id)))
+        .or(groups.first())
+        .copied();
+
+    // links: Kategorien (gewählte blau mit ›)
+    let section = Style::new(18.0, true, SECTION);
+    let mut cats = |l: &mut Layout| -> f32 {
+        let cw = l.w;
+        let mut y = 0.0;
+        for tab in &tabs {
+            let tid = tab["id"].as_str().unwrap_or("");
+            let folded = s.folded.iter().any(|f| f == tid);
+            let head = format!("{}  {}", if folded { "▸" } else { "▾" }, tr(lang, tab["label"].as_str().unwrap_or(""), &[]));
+            let hh = 40.0;
+            let th = measure(l.f, &head, None, section).1;
+            l.label(&head, 6.0, y + (hh - th) / 2.0, cw, section);
+            l.hits.push(([0.0, y, cw, hh], Action::FoldTab(tid.to_string())));
+            y += hh + 4.0;
+            if folded {
+                continue;
+            }
+            for group in tab["groups"].as_array().into_iter().flatten() {
+                let gid = group["id"].as_str().unwrap_or("");
+                let on = chosen.is_some_and(|c| c["id"].as_str() == Some(gid));
+                let icon = group["icon"].as_str().unwrap_or("");
+                let name = tr(lang, group["title"].as_str().unwrap_or(""), &[]);
+                let text = if icon.is_empty() { name } else { format!("{icon}  {name}") };
+                if let Some(c) = l.c.as_deref_mut() {
+                    c.rounded(0.5, y + 0.5, cw - 1.0, GROUP_H - 1.0, 6.0, Some(rgba(if on { CAT_BG } else { BTN_BG }, 255)), Some((rgba(BTN_BORDER, 255), 1.0)));
+                    c.rounded(1.0, y + GROUP_H - 3.0, cw - 2.0, 2.0, 1.0, Some(rgba(if on { HEAD } else { BLUE }, 255)), None);
+                    let fg = if on { 0x8fb6ff } else { BTN_TEXT };
+                    let mut st = Style::new(20.0, true, fg);
+                    while st.size > 12.0 && measure(l.f, &text, None, st).0 > cw - 48.0 {
+                        st = Style::new(st.size - 1.0, true, fg);
+                    }
+                    let th = measure(l.f, &text, None, st).1;
+                    c.text(l.f, &text, 14.0, y + (GROUP_H - th) / 2.0, None, st);
+                    if on {
+                        let ast = Style::new(26.0, true, HEAD);
+                        let (aw, ah) = measure(l.f, "›", None, ast);
+                        c.text(l.f, "›", cw - 14.0 - aw, y + (GROUP_H - ah) / 2.0, None, ast);
+                    }
+                }
+                l.hits.push(([0.0, y, cw, GROUP_H], Action::Group(gid.to_string())));
+                y += GROUP_H + 6.0;
+            }
+            y += 6.0;
+        }
+        y - 12.0
+    };
+    scroll_column(l, 0, x0, top, CAT_W, view_h, s.scroll[0], &mut cats);
+
+    // rechts: Untermenü der gewählten Kategorie (als Karte)
+    let Some(group) = chosen else { return bottom };
+    let rx = x0 + CAT_W + COL_GAP;
+    let rw = inner - CAT_W - COL_GAP;
+    l.card(rx, top, rw, view_h);
+    let mut sub = |l: &mut Layout| -> f32 {
+        let mut y = 0.0;
+        let icon = group["icon"].as_str().unwrap_or("");
+        let name = tr(lang, group["title"].as_str().unwrap_or(""), &[]);
+        let text = if icon.is_empty() { name } else { format!("{icon}  {name}") };
+        y += l.label(&text, 0.0, y, l.w, Style::new(22.0, true, HEAD)) + GAP;
+        for item in group["items"].as_array().into_iter().flatten() {
+            if item["when"].as_str() == Some("auto") && !s.route_auto {
+                continue;
+            }
+            y = setting_item(l, v, s, item, y) + 10.0;
+        }
+        y - 10.0
+    };
+    scroll_column(l, 1, rx + CARD_PAD, top + CARD_PAD, rw - 2.0 * CARD_PAD, view_h - 2.0 * CARD_PAD, s.scroll[1], &mut sub);
+    bottom
+}
+
+/// Breite der Scroll-Leiste (▲ / Leiste / ▼) rechts in einer Spalte
+const SCROLL_W: f32 = 30.0;
+pub const SCROLL_STEP: f32 = 220.0;
+
+/// Eine scrollbare Spalte: `draw` zeichnet den ganzen Inhalt bei x = 0 / y = 0 in ein eigenes Bild, davon wird
+/// der sichtbare Streifen (ab `scroll`) an x / y gelegt. Klick-Flächen wandern mit und werden abgeschnitten.
+/// Rechts die Leiste: ▲ ▼ blättern, ein Klick auf die Leiste springt dorthin.
+#[allow(clippy::too_many_arguments)]
+fn scroll_column(l: &mut Layout, which: usize, x: f32, y: f32, w: f32, view_h: f32, scroll: f32, draw: &mut dyn FnMut(&mut Layout) -> f32) {
+    let cw = w - SCROLL_W - 6.0;
+    let bh = l.bh;
+    let total = {
+        let mut probe = Layout { f: &mut *l.f, c: None, hits: Vec::new(), pages: 1, mx: 0.0, w: cw, bh, scroll_max: [0.0; 2] };
+        draw(&mut probe).max(1.0)
+    };
+    let max = (total - view_h).max(0.0);
+    l.scroll_max[which] = max;
+    let off = scroll.clamp(0.0, max);
+    if l.c.is_some() {
+        if let Some(mut tmp) = Canvas::new(cw.ceil() as u32, total.ceil() as u32) {
+            let hits = {
+                let mut sub = Layout { f: &mut *l.f, c: Some(&mut tmp), hits: Vec::new(), pages: 1, mx: 0.0, w: cw, bh, scroll_max: [0.0; 2] };
+                draw(&mut sub);
+                sub.hits
+            };
+            if let Some(c) = l.c.as_deref_mut() {
+                c.blit(&tmp, off.round() as i32, view_h.round() as i32, x.round() as i32, y.round() as i32);
+            }
+            for (r, a) in hits {
+                let (top, bottom) = ((r[1] - off).max(0.0), (r[1] + r[3] - off).min(view_h));
+                if bottom > top {
+                    l.hits.push(([x + r[0], y + top, r[2], bottom - top], a));
+                }
+            }
+        }
+    }
+    // Leiste
+    let bx = x + w - SCROLL_W;
+    let old = l.bh;
+    l.bh = 36.0;
+    if max > 0.0 {
+        l.button("▲", bx, y, SCROLL_W, false, Action::Scroll(which, -1));
+        l.button("▼", bx, y + view_h - l.bh, SCROLL_W, false, Action::Scroll(which, 1));
+    } else {
+        l.dead_button("▲", bx, y, SCROLL_W);
+        l.dead_button("▼", bx, y + view_h - l.bh, SCROLL_W);
+    }
+    let (ty, th) = (y + l.bh + 6.0, view_h - 2.0 * (l.bh + 6.0));
+    l.bh = old;
+    if th > 20.0 {
+        if let Some(c) = l.c.as_deref_mut() {
+            c.rounded(bx + SCROLL_W / 2.0 - 3.0, ty, 6.0, th, 3.0, Some(rgba(0x1d2a40, 255)), None);
+            if max > 0.0 {
+                let thumb = (th * view_h / total).clamp(36.0, th);
+                let pos = ty + (th - thumb) * off / max;
+                c.rounded(bx + SCROLL_W / 2.0 - 5.0, pos, 10.0, thumb, 5.0, Some(rgba(BLUE, 255)), None);
+            }
+        }
+        if max > 0.0 {
+            l.hits.push(([bx, ty, SCROLL_W, th], Action::ScrollTo(which)));
+        }
+    }
+}
+
 /// Ein Eintrag der Einstellungs-Liste – gibt die Unterkante zurück
 fn setting_item(l: &mut Layout, v: &View, s: &SettingsView, item: &serde_json::Value, mut y: f32) -> f32 {
     let lang = v.lang.as_str();
@@ -1612,6 +1855,16 @@ fn setting_item(l: &mut Layout, v: &View, s: &SettingsView, item: &serde_json::V
             y += l.label(&text, mx, y, inner, section) + 4.0;
             let frac = (current.unwrap_or(lo) - lo) as f32 / (hi - lo).max(1) as f32;
             l.bar(y, frac.clamp(0.0, 1.0), current.is_some(), Action::Slider(key.to_string()))
+        }
+        "size" if UNIFIED_SIZE => {
+            let text = match s.size_cm {
+                Some(cm) => format!("{}:  {cm} cm", t("panel_size")),
+                None => format!("{}  {}", t("panel_size"), t("panel_size_later")),
+            };
+            y += l.label(&text, mx, y, inner, section) + 4.0;
+            let cm = s.size_cm.unwrap_or(41);
+            let frac = (cm - SIZE_CM.0) as f32 / (SIZE_CM.1 - SIZE_CM.0) as f32;
+            l.bar(y, frac.clamp(0.0, 1.0), s.size_cm.is_some(), Action::Slider("@size".into()))
         }
         "size" => {
             let pages: Vec<(String, String)> = crate::i18n::vr_settings()["size_pages"]
@@ -1735,7 +1988,18 @@ pub fn hit(hits: &Hits, size: (u32, u32), u: f32, v: f32) -> Option<(Action, f32
     let (x, y) = (u * size.0 as f32, v * size.1 as f32);
     hits.iter()
         .find(|(r, _)| x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3])
-        .map(|(r, a)| (a.clone(), ((x - r[0] - BAR_PAD) / (r[2] - 2.0 * BAR_PAD)).clamp(0.0, 1.0)))
+        .map(|(r, a)| match a {
+            Action::ScrollTo(_) => (a.clone(), ((y - r[1]) / r[3]).clamp(0.0, 1.0)),
+            _ => (a.clone(), ((x - r[0] - BAR_PAD) / (r[2] - 2.0 * BAR_PAD)).clamp(0.0, 1.0)),
+        })
+}
+
+/// ⚙ Wie weit sich jede Spalte scrollen lässt (zum Begrenzen von ▲ ▼ und Sprung-Klicks)
+pub fn scroll_limits(f: &mut Fonts, v: &View) -> [f32; 2] {
+    let Some(s) = &v.settings else { return [0.0; 2] };
+    let mut l = Layout { f, c: None, hits: Vec::new(), pages: 1, mx: MX, w: page_width(v.page) - 2.0 * MX, bh: BTN_H, scroll_max: [0.0; 2] };
+    settings_content(&mut l, v, s);
+    l.scroll_max
 }
 
 /// Größe ändern: Breite in panel_pose.json (+ von Hand gezogene Höhe im selben Verhältnis).
@@ -1774,7 +2038,7 @@ pub fn set_button_cm(cm: i32) -> bool {
 /// panel_sizes.json (oder Standard) – wie vr_panel.page_width_cm
 pub fn page_width_cm(page: Page) -> Option<i32> {
     let now = width_cm()?;
-    if page == current_page() {
+    if UNIFIED_SIZE || page == current_page() {
         return Some(now);
     }
     let sizes: serde_json::Value = std::fs::read_to_string(sizes_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
@@ -1785,7 +2049,7 @@ pub fn page_width_cm(page: Page) -> Option<i32> {
 /// Größe einer Seite ändern – die offene sofort in VR, die anderen beim nächsten Wechsel
 pub fn set_page_width_cm(page: Page, cm: i32) -> bool {
     use serde_json::{json, Value};
-    if page == current_page() {
+    if UNIFIED_SIZE || page == current_page() {
         return set_width_cm(cm);
     }
     if width_cm().is_none() {
@@ -1811,16 +2075,21 @@ pub fn width_cm() -> Option<i32> {
     Some((v["width"].as_f64()? * 100.0).round() as i32)
 }
 
-/// Von Hand gezogene Höhe (panel_pose.json) → Pixel-Höhe (bei dieser Seiten-Breite)
+/// Von Hand gezogene Höhe (panel_pose.json) → Pixel-Höhe (bei dieser Seiten-Breite);
+/// ohne gezogene Höhe: PANEL_H für alle Seiten (UNIFIED_SIZE), sonst None = so hoch wie der Inhalt
 pub fn fixed_height(page: Page) -> Option<f32> {
-    let text = std::fs::read_to_string(crate::paths::panel_pose_file()).ok()?;
-    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
-    let width = v["width"].as_f64()?;
-    let height = v["height"].as_f64()?;
-    if width <= 0.0 || height <= 0.0 {
-        return None;
-    }
-    Some((page_width(page) as f64 * height / width).round().max(160.0) as f32)
+    let _ = page;
+    let dragged = (|| {
+        let text = std::fs::read_to_string(crate::paths::panel_pose_file()).ok()?;
+        let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+        let width = v["width"].as_f64()?;
+        let height = v["height"].as_f64()?;
+        if width <= 0.0 || height <= 0.0 {
+            return None;
+        }
+        Some((page_width(page) as f64 * height / width).round().max(160.0) as f32)
+    })();
+    dragged.or(UNIFIED_SIZE.then_some(PANEL_H))
 }
 
 #[cfg(test)]
@@ -1853,6 +2122,9 @@ mod tests {
             result: (0..30).map(|i| format!("Zeile {i} mit etwas längerem Text, der umbrochen werden muss")).collect::<Vec<_>>().join("\n"),
             status: "Claude Code (sonnet) · ❓ Frage beantworten".into(),
             last_ai: "Claude Code (sonnet)".into(),
+            open_decide: true,
+            open_gesture: true,
+            open_stream: true,
             photo: std::env::var_os("PANEL_PHOTO").map(PathBuf::from),
             ..View::default()
         }
@@ -1874,16 +2146,30 @@ mod tests {
         for a in [Action::Choose(Choice::Source), Action::Choose(Choice::Target), Action::Choose(Choice::Mode), Action::Redo,
                   Action::Toggle("panel_side_closed".into()), Action::Toggle("rec_video".into()),
                   Action::Toggle("panel_hide_photo".into()), Action::Toggle("overlay".into()),
-                  Action::Layer("gesture_mode".into(), "auto".into()), Action::Stream, Action::StreamLimit(10)] {
+                  Action::Layer("gesture_mode".into(), "auto".into()), Action::Stream, Action::Choose(Choice::Timer)] {
             assert!(hits.iter().any(|h| h.1 == a), "{a:?} fehlt");
         }
         // 🌐 neue Fotos übersetzen immer da, ⚡ Regeln / 🧠 Main-KI nur bei 🤖 Automatisch
-        assert!(hits.iter().any(|h| h.1 == Action::UiToggle("tr_auto".into())));
+        // assert!(hits.iter().any(|h| h.1 == Action::UiToggle("tr_auto".into())));
+        assert!(!hits.iter().any(|h| h.1 == Action::UiToggle("tr_auto".into())), "steht in den Einstellungen");
         assert!(!hits.iter().any(|h| matches!(&h.1, Action::UiSet(k, _) if k == "tr_classify")));
         // 🎥 ♾ nur mit Endlos-Modus
-        assert!(!hits.iter().any(|h| h.1 == Action::StreamLimit(-1)));
-        let (_, hits_endless, _) = render(&mut f, &View { stream_endless: true, ..view() }, &Pics::default()).unwrap();
-        assert!(hits_endless.iter().any(|h| h.1 == Action::StreamLimit(-1)));
+        // assert!(!hits.iter().any(|h| h.1 == Action::StreamLimit(-1)));
+        // let (_, hits_endless, _) = render(&mut f, &View { stream_endless: true, ..view() }, &Pics::default()).unwrap();
+        // assert!(hits_endless.iter().any(|h| h.1 == Action::StreamLimit(-1)));
+        let shut = View { classify: Some("rules".into()), open_decide: false, open_gesture: false, open_stream: false, ..view() };
+        let (_, hits_shut, _) = render(&mut f, &shut, &Pics::default()).unwrap();
+        for k in ["side_decide", "side_gesture", "side_stream"] {
+            assert!(hits_shut.iter().any(|h| h.1 == Action::UiToggle(k.into())), "{k}: Kopfzeile bleibt");
+        }
+        assert!(!hits_shut.iter().any(|h| h.1 == Action::Stream || h.1 == Action::Choose(Choice::Timer) || h.1 == Action::Toggle("overlay".into())));
+        assert!(!hits_shut.iter().any(|h| matches!(&h.1, Action::UiSet(k, _) if k == "tr_classify")));
+        // assert!(hits_shut.iter().any(|h| h.1 == Action::UiToggle("tr_auto".into())), "neue Fotos übersetzen bleibt draußen");
+        let items: Items = [("5", false), ("10", true), ("0", false)].iter().map(|(v, c)| (v.to_string(), format!("{v} s"), *c)).collect();
+        let pop = View { choosing: Some((Choice::Timer, "Timer".into(), items)), ..view() };
+        let (_, hits_pop, _) = render(&mut f, &pop, &Pics::default()).unwrap();
+        assert!(hits_pop.iter().any(|h| h.1 == Action::Pick(Choice::Timer, "5".into())));
+        assert!(hits_pop.iter().any(|h| h.1 == Action::Back));
         let (c_auto, hits_auto, _) =
             render(&mut f, &View { classify: Some("rules".into()), tr_auto: true, ..view() }, &Pics::default()).unwrap();
         assert!(hits_auto.iter().any(|h| h.1 == Action::UiSet("tr_classify".into(), "ai".into())));
@@ -1938,31 +2224,34 @@ mod tests {
             settings: Some(SettingsView {
                 tab: tab.into(),
                 open: open.map(String::from),
-                folded: Vec::new(),
+                folded: ["shot", "vr", "tr"].iter().filter(|t| **t != tab).map(|t| t.to_string()).collect(),
                 layer: layer.clone(),
                 size_page: Page::Translate,
                 size_cm: Some(32),
                 button_cm: Some(5),
                 ..SettingsView::default()
             }),
-            fixed_height: Some(300.0),
+            fixed_height: Some(PANEL_H),
             ..view()
         };
         let (c, hits, _) = render(&mut f, &settings("shot", None), &Pics::default()).unwrap();
-        assert!(c.pix.height() > 300, "⚙ Seite ignoriert die von Hand gezogene Höhe");
+        assert!(c.pix.height() as f32 <= PANEL_H + 2.0, "⚙ Seite hält die feste Höhe");
         // links alle Kategorien beider Tabs, rechts die erste (🎞 GIF) aufgeklappt
-        for a in [Action::Group("gif".into()), Action::Group("excluded".into()), Action::Group("panel".into()),
-                  Action::Group("overlay".into()), Action::Goto(Page::Translate)] {
+        for a in [Action::Group("gif".into()), Action::Group("excluded".into()), Action::FoldTab("vr".into()),
+                  Action::Goto(Page::Translate)] {
             assert!(hits.iter().any(|h| h.1 == a), "{a:?} fehlt");
+        }
+        let (_, hits_vr, _) = render(&mut f, &settings("vr", None), &Pics::default()).unwrap();
+        for a in [Action::Group("panel".into()), Action::Group("overlay".into())] {
+            assert!(hits_vr.iter().any(|h| h.1 == a), "{a:?} fehlt");
         }
         let (r, _) = hits.iter().find(|h| h.1 == Action::Slider("gif_max_s".into())).unwrap();
         assert!(r[0] > MX + CAT_W, "Untermenü rechts neben den Kategorien");
         assert!(hits.iter().any(|h| h.1 == Action::FoldTab("shot".into())) && hits.iter().any(|h| h.1 == Action::FoldTab("vr".into())));
-        // 📸 Shot eingeklappt → seine Kategorien weg, 🥽 VR bleibt
         let mut folded = settings("shot", None);
         folded.settings.as_mut().unwrap().folded = vec!["shot".into()];
         let (c_fold, hits_f, _) = render(&mut f, &folded, &Pics::default()).unwrap();
-        assert!(!hits_f.iter().any(|h| h.1 == Action::Group("eye".into())) && hits_f.iter().any(|h| h.1 == Action::Group("panel".into())));
+        assert!(!hits_f.iter().any(|h| h.1 == Action::Group("eye".into())), "eingeklappt: keine Kategorien");
         if let Some(out) = std::env::var_os("PANEL_OUT_FOLD") {
             c_fold.save(std::path::Path::new(&out), &[]).unwrap();
         }
@@ -2211,21 +2500,11 @@ mod tests {
         std::fs::write(&pose, r#"{"anchor":"left","width":0.44,"height":0.2}"#).unwrap();
         switch_page_size(Page::Translate, Page::Gallery);
         let p: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&pose).unwrap()).unwrap();
-        assert_eq!(p["width"], 0.62);
-        assert!(p.get("height").is_none(), "Galerie: Höhe automatisch");
+        assert_eq!((p["width"].as_f64(), p["height"].as_f64()), (Some(0.44), Some(0.2)), "einheitlich: Größe bleibt");
         assert_eq!(current_page(), Page::Gallery);
-        switch_page_size(Page::Gallery, Page::Translate);
-        let p: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&pose).unwrap()).unwrap();
-        assert_eq!((p["width"].as_f64(), p["height"].as_f64()), (Some(0.44), Some(0.2)), "alte Größe zurück");
-        assert_eq!(p["anchor"], "left", "Rest der Pose bleibt");
-        // ⚙ 🪟 Größe für eine andere Seite: gemerkt, wirkt beim Wechsel
-        assert_eq!(page_width_cm(Page::Gallery), Some(62));
-        assert_eq!(page_width_cm(Page::Settings), Some(56), "Standard");
-        assert!(set_page_width_cm(Page::Settings, 55));
-        assert_eq!((page_width_cm(Page::Settings), width_cm()), (Some(55), Some(44)), "offene Seite bleibt");
-        switch_page_size(Page::Translate, Page::Settings);
-        assert_eq!(width_cm(), Some(55));
-        assert!(set_page_width_cm(Page::Settings, 60) && width_cm() == Some(60), "offene Seite sofort");
+        assert_eq!(page_width_cm(Page::Gallery), page_width_cm(Page::Settings), "alle Seiten gleich breit");
+        assert!(set_page_width_cm(Page::Settings, 55) && width_cm() == Some(55), "wirkt für alle Seiten");
+        assert_eq!(page_width_cm(Page::Gallery), Some(55));
         std::env::remove_var("XDG_CONFIG_HOME");
         let _ = std::fs::remove_dir_all(&dir);
     }

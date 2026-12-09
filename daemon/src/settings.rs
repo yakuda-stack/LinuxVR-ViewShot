@@ -56,7 +56,10 @@ pub const UI_DEFAULTS: &str = r#"{
   "out_osc_host": "127.0.0.1",
   "out_osc_port": 9025,
   "out_file": false,
-  "out_file_path": ""
+  "out_file_path": "",
+  "side_decide": false,
+  "side_gesture": true,
+  "side_stream": false
 }"#;
 
 /// layer.json – nur, was der Dienst braucht (Rest: layer/src/config.rs)

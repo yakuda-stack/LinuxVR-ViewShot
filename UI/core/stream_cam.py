@@ -25,7 +25,7 @@ Ohne offene App: Der Hintergrund-Dienst startet  main.py --stream-rec  (run_help
 gleiche Aufnahme, Stand als JSON-Zeilen auf stdout, „stop“ auf stdin = ⏹. Wie er die App
 startet, steht in app_command.json (schreibt die App bei jedem Start, write_app_command).
 
-🖥 KDE-Setup (Knopf auf der Main-Seite): fragt einmal nach dem Fenster und nimmt zum Prüfen
+🖥 Fenster-Setup (Knopf auf der Main-Seite): fragt einmal nach dem Fenster und nimmt zum Prüfen
 SETUP_S auf (wird gleich verworfen). Ohne gemerktes Fenster zeigen Knopf/Panel beim Start
 „Schau auf deinen Desktop – VRChat wählen“ (nicht den ganzen Bildschirm: sonst Ränder/Taskleiste).
 """
@@ -56,7 +56,7 @@ DEFAULT_LIMIT = 10
 MANUAL_MAX_S = 15          # ✋ manuell: spätestens dann ist Schluss
 COUNTDOWN_S = 3
 MIN_PART_S = 1.0           # ♾ kürzeres letztes Stück wird weggelassen
-SETUP_S = 1                # 🖥 KDE-Setup: so kurz zum Prüfen aufnehmen (wird verworfen)
+SETUP_S = 1                # 🖥 Fenster-Setup: so kurz zum Prüfen aufnehmen (wird verworfen)
 FPS = 30                   # Aufnahme (das GIF bekommt danach die Converter-fps)
 MAX_W = 1920               # breiter wird das Video nicht
 PORTAL_TIMEOUT_S = 120     # so lange darf man sich im KDE-Dialog Zeit lassen
@@ -144,7 +144,7 @@ def forget_window() -> None:
 
 
 def has_window() -> bool:
-    """🖥 KDE-Setup schon gemacht (Fenster gemerkt)?"""
+    """🖥 Fenster-Setup schon gemacht (Fenster gemerkt)?"""
     return bool(load_token())
 
 
@@ -353,7 +353,7 @@ class StreamRecorder(QObject):
         self.seg = 0          # ♾ Länge eines Stücks (0 = kein ♾)
         self.recorded = 0.0   # wie lange wirklich aufgenommen wurde (Sekunden)
         self.message = ""     # letzte Meldung (✔ gespeichert / Fehler)
-        self.setup = False    # 🖥 KDE-Setup läuft (nur Fenster wählen + kurz prüfen)
+        self.setup = False    # 🖥 Fenster-Setup läuft (nur Fenster wählen + kurz prüfen)
         self._stop = threading.Event()
         self._thread = None
         layer_config.update("stream_rec", False)  # nach Absturz: Rahmen-Geste wieder an
@@ -374,7 +374,7 @@ class StreamRecorder(QObject):
         self._stop.set()
 
     def start(self, setup: bool = False) -> None:
-        """Aufnahme starten – setup=True: 🖥 KDE-Setup (Fenster neu wählen, kurz prüfen, nichts speichern)."""
+        """Aufnahme starten – setup=True: 🖥 Fenster-Setup (Fenster neu wählen, kurz prüfen, nichts speichern)."""
         if self.busy:
             return
         missing = missing_packages()

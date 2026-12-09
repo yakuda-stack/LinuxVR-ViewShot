@@ -358,7 +358,7 @@ class TranslationMixin:
         self.sync_stream_setup()
 
     def sync_stream_setup(self):
-        """🖥 KDE-Setup-Knopf (Main, neben Foto-Ordner): blau hervorgehoben, solange kein Fenster gemerkt ist."""
+        """🖥 Fenster-Setup-Knopf (Main, neben Foto-Ordner): blau hervorgehoben, solange kein Fenster gemerkt ist."""
         btn = getattr(self, "stream_setup_btn", None)  # die Status-Zeile entsteht erst nach der Übersetzung
         if btn is None:
             return

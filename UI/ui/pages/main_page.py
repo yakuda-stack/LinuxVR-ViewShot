@@ -126,7 +126,7 @@ class MainPage(TranslationMixin, HistoryMixin, InstallMixin, LiveMixin, QWidget)
         row.addStretch()
         folder_btn = self.make_status_btn("📁  " + tr("open_folder"), self.open_folder)
         row.addWidget(folder_btn)
-        # 🖥 KDE-Setup fürs 🎥 Desktop-GIF: einmal das Fenster (VRChat) wählen – hervorgehoben, bis es gemacht ist
+        # 🖥 Fenster-Setup fürs 🎥 Desktop-GIF: einmal das Fenster (VRChat) wählen – hervorgehoben, bis es gemacht ist
         self.stream_setup_btn = self.make_status_btn("", lambda: stream_cam.recorder().start(setup=True))
         self.stream_setup_btn.setToolTip(tr("stream_setup_tip"))
         row.addWidget(self.stream_setup_btn)

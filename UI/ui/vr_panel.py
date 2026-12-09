@@ -51,6 +51,10 @@ from ui.widgets import WARN_COLOR, draw_play_badge
 
 WIDE = 1000              # Pixel-Breite des Panel-Bilds, alle Seiten (Höhe ergibt sich aus dem Inhalt)
 SIDE_W = 300             # 🌐 Seitenpanel rechts (offen)
+SIDE_BTN_H = 40          # Knöpfe im Seitenpanel etwas niedriger (Breite bleibt)
+FOLD_ROW_H = 36          # ▸ / ▾ Kopfzeile eines Bereichs im Seitenpanel
+FOLD_ARROW_W = 44
+FOLD_ARROW_H = 30
 STRIP_W = 64             # 🌐 Seitenpanel eingeklappt: nur „Einstellungen“ senkrecht
 COL_GAP = 14             # Abstand zwischen zwei Spalten
 CAT_W = 360              # ⚙ Kategorien-Liste links
@@ -71,7 +75,11 @@ GALLERY_H = 760          # Galerie ohne von Hand gezogene Höhe: so hoch wird da
 SINGLE_MAX_H = 360       # Einzelansicht: so hoch darf das Foto höchstens werden
 GIF_MIN_FRAME_S = 0.125  # 🎞 GIF in VR: höchstens so oft ein neues Panel-Bild (der Layer schaut alle 80 ms)
 PAGES = ("translate", "gallery", "settings")
-PAGE_SIZE_DEFAULT = {"translate": 0.44, "gallery": 0.62, "settings": 0.56}  # Breite in VR (m) je Seite
+UNIFIED_SIZE = True      # alle Seiten gleich groß (Breite wie 🌐 Übersetzung); False = je Seite eigene Größe
+PANEL_H = 894            # feste Panel-Höhe in Pixel bei UNIFIED_SIZE (wie die Höhe der Übersetzungs-Seite)
+SCROLL_W = 30            # ⚙ Scroll-Leiste (▲ Leiste ▼) rechts in einer Spalte
+SCROLL_STEP = 220        # ▲ ▼ blättern so viele Pixel
+PAGE_SIZE_DEFAULT = {"translate": 0.41, "gallery": 0.62, "settings": 0.56}  # Breite in VR (m) je Seite
 PAGE_WIDTH = {"translate": WIDE, "gallery": WIDE, "settings": WIDE}  # Pixel-Breite je Seite
 PAGE_ICONS = {"translate": "🌐", "gallery": "🖼", "settings": "⚙"}
 # Stapel-Seiten im Panel
@@ -126,14 +134,17 @@ def main_w(closed: bool) -> int:
 
 def fixed_height_px(page: str = "translate") -> int | None:
     """Höhe von Hand gezogen (Ecke oben links in VR)? → Pixel-Höhe passend dazu (bei der Breite der Seite)."""
+    dragged = None
     try:
         data = json.loads(pose_file().read_text(encoding="utf-8"))
         width, height = float(data["width"]), data.get("height")
+        if height and width > 0:
+            dragged = max(160, round(PAGE_WIDTH.get(page, WIDE) * float(height) / width))
     except (OSError, ValueError, KeyError, TypeError):
-        return None
-    if not height or width <= 0:
-        return None
-    return max(160, round(PAGE_WIDTH.get(page, WIDE) * float(height) / width))
+        pass
+    if dragged is None and UNIFIED_SIZE:
+        return PANEL_H
+    return dragged
 
 
 def opacity() -> float:
@@ -199,6 +210,8 @@ def switch_page_size(old: str, new: str) -> None:
         width = float(pose["width"])
     except (OSError, ValueError, KeyError, TypeError):
         pose = None
+    if UNIFIED_SIZE:
+        pose = None  # alle Seiten gleich groß: nichts umschalten, nur die Seite merken
     if pose is not None and old != new:
         sizes[old] = {"width": width, "height": pose.get("height")}
         target = sizes.get(new)
@@ -223,7 +236,7 @@ def page_width_cm(page: str) -> int | None:
     """Breite einer Seite in VR (cm): die offene aus panel_pose.json, die anderen aus
     panel_sizes.json (oder Standard). None = Panel war noch nie in VR zu sehen."""
     now = width_cm()
-    if page == current_page() or now is None:
+    if page == current_page() or now is None or UNIFIED_SIZE:
         return now
     entry = load_sizes().get(page)
     width = entry.get("width") if isinstance(entry, dict) else None
@@ -232,7 +245,7 @@ def page_width_cm(page: str) -> int | None:
 
 def set_page_width_cm(page: str, cm: int) -> bool:
     """Größe einer Seite ändern – die offene sofort in VR, die anderen beim nächsten Wechsel."""
-    if page == current_page():
+    if page == current_page() or UNIFIED_SIZE:
         return set_width_cm(cm)
     if width_cm() is None:
         return False
@@ -247,6 +260,93 @@ def set_page_width_cm(page: str, cm: int) -> bool:
     except OSError:
         return False
     return True
+
+
+class ScrollTrack(QWidget):
+    """⚙ Leiste zwischen ▲ und ▼: zeigt die Stelle; ein Klick darauf springt dorthin (ziehen geht in VR nicht –
+    der Layer schickt nur einzelne Klicks)."""
+
+    def __init__(self, col):
+        super().__init__()
+        self.col = col
+        self.setMinimumHeight(20)
+
+    def paintEvent(self, _ev):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        mid = self.width() / 2
+        p.setBrush(QColor("#1d2a40"))
+        p.drawRoundedRect(QRectF(mid - 3, 0, 6, self.height()), 3, 3)
+        if self.col.max > 0:
+            total = self.col.max + self.col.view.height()
+            thumb = max(36.0, min(float(self.height()), self.height() * self.col.view.height() / total))
+            pos = (self.height() - thumb) * self.col.offset / self.col.max
+            p.setBrush(QColor("#3d7fd9"))
+            p.drawRoundedRect(QRectF(mid - 5, pos, 10, thumb), 5, 5)
+        p.end()
+
+    def mousePressEvent(self, ev):
+        if self.col.max > 0 and self.height() > 0:
+            frac = max(0.0, min(1.0, ev.position().y() / self.height()))
+            self.col.set_offset(frac * self.col.max)
+
+
+class ScrollCol(QWidget):
+    """⚙ Eine Spalte, die für sich scrollt: Inhalt links (wird oben/unten abgeschnitten), rechts ▲ Leiste ▼.
+    Inhalt kommt in `body`; update_scroll() misst ihn nach dem Layout und schiebt ihn an die richtige Stelle."""
+
+    def __init__(self, on_change):
+        super().__init__()
+        self.offset = 0.0
+        self.max = 0.0
+        self.on_change = on_change
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        self.view = QWidget()
+        self.view.setMinimumHeight(200)
+        self.view.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.inner = QWidget(self.view)
+        self.body = QVBoxLayout(self.inner)
+        self.body.setContentsMargins(0, 0, 0, 0)
+        self.body.setSpacing(6)
+        row.addWidget(self.view, 1)
+        bar = QWidget()
+        bar.setFixedWidth(SCROLL_W)
+        col = QVBoxLayout(bar)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(6)
+        self.up = QPushButton("▲")
+        self.down = QPushButton("▼")
+        for btn, step in ((self.up, -SCROLL_STEP), (self.down, SCROLL_STEP)):
+            btn.setObjectName("scrollbtn")
+            btn.setFixedSize(SCROLL_W, 36)
+            btn.clicked.connect(lambda _=False, st=step: self.set_offset(self.offset + st))
+        self.track = ScrollTrack(self)
+        col.addWidget(self.up)
+        col.addWidget(self.track, 1)
+        col.addWidget(self.down)
+        row.addWidget(bar)
+
+    def set_offset(self, value: float):
+        self.offset = max(0.0, min(self.max, value))
+        self.on_change()
+
+    def update_scroll(self):
+        w = max(1, self.view.width())
+        self.inner.setFixedWidth(w)
+        self.body.activate()
+        h = self.body.heightForWidth(w) if self.body.hasHeightForWidth() else self.body.totalSizeHint().height()
+        h = max(1, h)
+        self.inner.resize(w, h)
+        self.body.activate()
+        self.max = float(max(0, h - self.view.height()))
+        self.offset = max(0.0, min(self.max, self.offset))
+        self.inner.move(0, -round(self.offset))
+        self.up.setEnabled(self.max > 0)
+        self.down.setEnabled(self.max > 0)
+        self.track.update()
 
 
 def clear_layout(lay) -> None:
@@ -469,11 +569,18 @@ class VRPanel(QWidget):
             #vrpanel QPushButton#cathead { font-size: 18px; font-weight: bold; color: #aeb4bf; background: transparent;
                                            border: none; text-align: left; padding: 0 6px; min-height: 40px;
                                            max-height: 40px; }
+            #vrpanel QPushButton#foldhead { background: transparent; border: none; padding: 0; }
+            #vrpanel QLabel#foldtitle { font-size: 17px; color: #aeb4bf; background: transparent; }
+            #vrpanel QLabel#foldarrow { font-size: 17px; color: #e8ecf4; background: #121a28; border: 1px solid #24324a;
+                                        border-bottom: 2px solid #3d7fd9; border-radius: 6px; }
             #vrpanel QLabel#dim { font-size: 16px; color: #9aa6ba; }
             #vrpanel QFrame#vrcard { background: #0f141d; border: 1px solid #1d2a40; border-top: 3px solid #3d7fd9;
                                      border-radius: 10px; }
+            #vrpanel QPushButton#scrollbtn { font-size: 16px; padding: 0; background: #121a28; color: #c9d3e3;
+                                             border: 1px solid #24324a; border-bottom: 2px solid #3d7fd9; border-radius: 6px; }
+            #vrpanel QPushButton#scrollbtn:disabled { color: #3a4558; border-bottom-color: #24324a; }
             #vrpanel QPushButton#cat, #vrpanel QPushButton#catOn {
-                text-align: left; padding: 0 14px; min-height: 52px; max-height: 52px; border-radius: 6px;
+                text-align: left; padding: 0 14px; min-height: 46px; max-height: 46px; border-radius: 6px;
                 font-weight: bold; background: #121a28; color: #e8ecf4; border: 1px solid #24324a;
                 border-bottom: 2px solid #3d7fd9; }
             #vrpanel QPushButton#catOn { background: #16233a; color: #8fb6ff; border-bottom-color: #5b9bff; }
@@ -504,7 +611,7 @@ class VRPanel(QWidget):
         self.mode = current_page()  # Hauptseite: "translate" / "gallery" / "settings" (wie zuletzt)
         self.set_tab = vr_settings.TABS[0]["id"]  # ⚙ Einstellungen: Tab "shot" / "vr"
         self.set_open = None     # ⚙ gewählte Kategorie (rechts offen) oder None = die erste
-        self.set_folded = set()  # ⚙ eingeklappte Überschriften links ("shot" / "vr")
+        self.set_folded = {t["id"] for t in vr_settings.TABS[1:]}  # ⚙ eingeklappte Überschriften links (Akkordeon: zuerst nur die erste offen)
         self.size_page = "translate"  # 🪟 Größe: für welche Seite
         self.old_open = False    # 🟠 Hinweis „Layer veraltet“ aufgeklappt?
         self.gal_page = 0        # Galerie: Seite im Raster
@@ -653,25 +760,34 @@ class VRPanel(QWidget):
         scol.addWidget(self.dst_btn)
         self.mode_btn = self.button("", lambda: self.choose("tr_llm_mode"))
         scol.addWidget(self.mode_btn)
+        # neue Fotos automatisch übersetzen an/aus
+        self.auto_btn = self.button("", lambda: self.set_ui("tr_auto", not self.page.cfg.get("tr_auto")))
+        # scol.addWidget(self.auto_btn)  # steht jetzt in ⚙ → 🌐 Übersetzung
+        self.last_ai = QLabel()  # „Letzte KI: …“ wie auf der Main-Seite
+        self.last_ai.setObjectName("dim")
+        self.last_ai.setWordWrap(True)
+        scol.addWidget(self.last_ai)
+        # ▸ / ▾ Bereiche zum Auf- und Zuklappen (layer.json: side_decide / side_gesture / side_stream)
+        self.fold_btns = {}
         # 🤖 Automatisch: wer entscheidet? ⚡ Regeln / 🧠 Main-KI (wie Optionen → Übersetzung)
+        scol.addSpacing(4)
+        self.fold_btns["side_decide"] = self.fold_button("side_decide")
+        scol.addWidget(self.fold_btns["side_decide"])
         self.classify_label = QLabel(tr("tr_classify"))
         self.classify_label.setObjectName("vrsection")
+        self.classify_label.setVisible(False)
         scol.addWidget(self.classify_label)
         self.classify_row, self.classify_btns = self.choice_row(
             [(v, tr(t)) for v, t in vr_settings.find("tr_classify")["options"]],
             lambda v: self.set_ui("tr_classify", v))
         scol.addWidget(self.classify_row)
-        # neue Fotos automatisch übersetzen an/aus
-        self.auto_btn = self.button("", lambda: self.set_ui("tr_auto", not self.page.cfg.get("tr_auto")))
-        scol.addWidget(self.auto_btn)
-        self.last_ai = QLabel()  # „Letzte KI: …“ wie auf der Main-Seite
-        self.last_ai.setObjectName("dim")
-        self.last_ai.setWordWrap(True)
-        scol.addWidget(self.last_ai)
         # 🖐 Rahmen-Geste (🔫 Auto = Waffen-Schutz) und 🥽 Overlay – schnell umschalten
         scol.addSpacing(4)
+        self.fold_btns["side_gesture"] = self.fold_button("side_gesture")
+        scol.addWidget(self.fold_btns["side_gesture"])
         gesture = QLabel(tr("gesture_mode"))
         gesture.setObjectName("vrsection")
+        gesture.setVisible(False)
         scol.addWidget(gesture)
         self.gesture_row, self.gesture_btns = self.choice_row(
             [(v, tr(t)) for v, t in vr_settings.find("gesture_mode")["options"]],
@@ -681,19 +797,28 @@ class VRPanel(QWidget):
         scol.addWidget(self.overlay_btn)
         # 🎥 Desktop-GIF: was die Streamkamera / das Spiel-Fenster zeigt (core/stream_cam.py)
         scol.addSpacing(4)
+        self.fold_btns["side_stream"] = self.fold_button("side_stream")
+        scol.addWidget(self.fold_btns["side_stream"])
         stream_title = QLabel(tr("stream_title"))
         stream_title.setObjectName("vrsection")
+        stream_title.setVisible(False)
         scol.addWidget(stream_title)
         self.stream_btn = self.button("", stream_cam.recorder().toggle)
         scol.addWidget(self.stream_btn)
-        self.stream_row, self.stream_btns = self.choice_row(
-            [(v, stream_cam.limit_label(v)) for v in stream_cam.LIMITS], self.set_stream_limit)
-        scol.addWidget(self.stream_row)
+        # self.stream_row, self.stream_btns = self.choice_row(
+        #     [(v, stream_cam.limit_label(v)) for v in stream_cam.LIMITS], self.set_stream_limit)
+        # scol.addWidget(self.stream_row)
+        self.stream_limit_btn = self.button("", lambda: self.choose("stream_limit"))
+        scol.addWidget(self.stream_limit_btn)
         self.stream_msg = QLabel()
         self.stream_msg.setObjectName("dim")
         self.stream_msg.setWordWrap(True)
         scol.addWidget(self.stream_msg)
         scol.addStretch(1)
+        self.side.setStyleSheet(f"QPushButton {{ min-height: {SIDE_BTN_H}px; max-height: {SIDE_BTN_H}px; "
+                                f"padding: 2px 14px; }}"
+                                f"QPushButton#foldhead {{ min-height: {FOLD_ROW_H}px; max-height: {FOLD_ROW_H}px; "
+                                f"padding: 0; }}")
         mrow.addWidget(self.side)
         # eingeklappt: schmale Leiste mit ‹ und „Einstellungen“ senkrecht – antippen klappt auf
         self.strip = self.button("", self.toggle_side)
@@ -763,26 +888,26 @@ class VRPanel(QWidget):
         col.addWidget(title)
         row = QHBoxLayout()
         row.setSpacing(COL_GAP)
-        cats = QWidget()
-        cats.setFixedWidth(CAT_W)
-        self.set_cats = QVBoxLayout(cats)
-        self.set_cats.setContentsMargins(0, 0, 0, 0)
-        self.set_cats.setSpacing(6)
-        row.addWidget(cats, 0, Qt.AlignmentFlag.AlignTop)
+        self.set_scroll_l = ScrollCol(lambda: self.refresh(force=True))
+        self.set_scroll_l.setFixedWidth(CAT_W)
+        self.set_cats = self.set_scroll_l.body
+        row.addWidget(self.set_scroll_l)
         card = QFrame()
         card.setObjectName("vrcard")
         ccol = QVBoxLayout(card)
         ccol.setContentsMargins(14, 14, 14, 14)
         ccol.setSpacing(10)
+        self.set_scroll_r = ScrollCol(lambda: self.refresh(force=True))
+        self.set_scroll_r.body.setSpacing(10)
         self.set_sub_title = QLabel()
         self.set_sub_title.setObjectName("vrsubtitle")
-        ccol.addWidget(self.set_sub_title)
+        self.set_scroll_r.body.addWidget(self.set_sub_title)
         self.set_body = QVBoxLayout()
         self.set_body.setSpacing(10)
-        ccol.addLayout(self.set_body)
-        ccol.addStretch(1)
+        self.set_scroll_r.body.addLayout(self.set_body)
+        ccol.addWidget(self.set_scroll_r)
         row.addWidget(card, 1)
-        col.addLayout(row)
+        col.addLayout(row, 1)
         return page
 
     def chosen_group(self) -> dict:
@@ -814,7 +939,7 @@ class VRPanel(QWidget):
                 font.setBold(True)
                 size = 20  # zu lang → etwas kleiner statt abschneiden
                 font.setPixelSize(size)
-                while size > 12 and QFontMetrics(font).horizontalAdvance(text) > CAT_W - 48:
+                while size > 12 and QFontMetrics(font).horizontalAdvance(text) > CAT_W - SCROLL_W - 6 - 48:
                     size -= 1
                     font.setPixelSize(size)
                 btn.setStyleSheet(f"font-size: {size}px;")
@@ -916,6 +1041,13 @@ class VRPanel(QWidget):
             bar.set_value(current if current is not None else item["min"])
             bar.setEnabled(current is not None)
             col.addWidget(bar)
+        elif kind == "size" and UNIFIED_SIZE:
+            cm = page_width_cm(self.page_mode_now())
+            section(tr("panel_size") + (f":  {cm} cm" if cm else f"  {tr('panel_size_later')}"))
+            bar = ClickBar(*SIZE_CM, self.size_changed)
+            bar.set_value(cm or round(PAGE_SIZE_DEFAULT["translate"] * 100))
+            bar.setEnabled(cm is not None)
+            col.addWidget(bar)
         elif kind == "size":
             cm = page_width_cm(self.size_page)
             name = tr(dict(vr_settings.SIZE_PAGES)[self.size_page])
@@ -982,11 +1114,19 @@ class VRPanel(QWidget):
 
     def fold_tab(self, tab: str):
         """⚙ Überschrift links: Kategorien von 📸 Shot / 🥽 VR ein-/ausklappen."""
-        self.set_folded ^= {tab}
+        if tab in self.set_folded:
+            self.set_folded = {t["id"] for t in vr_settings.TABS if t["id"] != tab}  # Akkordeon: nur einer offen
+        else:
+            self.set_folded.add(tab)
+        self.set_scroll_l.offset = 0.0
 
     def toggle_group(self, gid: str):
         """⚙ Kategorie links antippen → ihr Untermenü rechts."""
         self.set_open = gid
+        self.set_scroll_r.offset = 0.0
+
+    def page_mode_now(self) -> str:
+        return self.mode
 
     def set_size_page(self, page: str):
         self.size_page = page
@@ -1657,6 +1797,7 @@ class VRPanel(QWidget):
             pose = (0, button_cm())
         old = (layer_install.outdated(), self.old_open)
         settings = (self.set_tab, self.set_open, tuple(sorted(self.set_folded)), self.size_page,
+                    round(self.set_scroll_l.offset), round(self.set_scroll_r.offset),
                     page_width_cm(self.size_page) if self.mode == "settings" else None)
         return (str(photo), mtime, pose, old, json.dumps(lcfg, sort_keys=True), settings, p.tr_result,
                 p.tr_status.text(), p.cfg.get("tr_method"),
@@ -1670,6 +1811,7 @@ class VRPanel(QWidget):
                 self.mode, self.gal_page, str(self.gal_open), self.gal_confirm, self.gal_toast,
                 tuple(sorted(map(str, self.uploading))), fixed_height_px(self.mode),
                 self.stream_state(), p.cfg.get("stream_limit"),
+                tuple(p.cfg.get(k) for k in ("side_decide", "side_gesture", "side_stream")),
                 tuple(self.gallery_photos()) if self.mode == "gallery" else ())
 
     @staticmethod
@@ -1715,8 +1857,19 @@ class VRPanel(QWidget):
         self.dst_btn.setText("→  " + elide(language_name(cfg["tr_target"], False), full_w - 60) + "  ▸")
         self.mode_btn.setText(elide(p.mode_combo.currentText(), full_w - 30) + "  ▸")
         auto_route = translation.route_mode(cfg) == translation.ROUTE_AUTO
-        self.classify_label.setVisible(auto_route)
-        self.classify_row.setVisible(auto_route)
+        # self.classify_label.setVisible(auto_route)
+        # self.classify_row.setVisible(auto_route)
+        open_ = {k: bool(cfg.get(k, config.DEFAULTS[k])) for k in self.fold_btns}
+        titles = {"side_decide": tr("tr_classify"), "side_gesture": tr("gesture_mode"), "side_stream": tr("stream_title")}
+        for key, btn in self.fold_btns.items():
+            btn.title.setText(elide(titles[key], SIDE_W - 2 * 14 - 2 * 16 - 60))
+            btn.arrow.setText("▾" if open_[key] else "▸")
+        self.fold_btns["side_decide"].setVisible(auto_route)
+        self.classify_row.setVisible(auto_route and open_["side_decide"])
+        self.gesture_row.setVisible(open_["side_gesture"])
+        self.overlay_btn.setVisible(open_["side_gesture"])
+        self.stream_btn.setVisible(open_["side_stream"])
+        self.stream_limit_btn.setVisible(open_["side_stream"])
         self.mark(self.classify_btns, translation.classify_mode(cfg))
         auto_on = bool(cfg.get("tr_auto"))
         self.auto_btn.setText(("✔  " if auto_on else "✕  ") + elide(tr("vr_tr_auto_short"), full_w - 40))
@@ -1725,10 +1878,12 @@ class VRPanel(QWidget):
         rec = stream_cam.recorder()
         self.stream_btn.setText(elide(rec.label(short=True), full_w - 10))
         self.mark({True: self.stream_btn}, rec.busy)
-        self.stream_btns[stream_cam.ENDLESS].setVisible(stream_cam.endless_on())
-        self.mark(self.stream_btns, stream_cam.limit_of(cfg))
+        # self.stream_btns[stream_cam.ENDLESS].setVisible(stream_cam.endless_on())
+        # self.mark(self.stream_btns, stream_cam.limit_of(cfg))
+        self.stream_limit_btn.setText(elide("⏱  " + tr("stream_timer") + ":  "
+                                            + stream_cam.limit_label(stream_cam.limit_of(cfg)) + "  ▸", full_w - 10))
         self.stream_msg.setText(rec.message)
-        self.stream_msg.setVisible(bool(rec.message) and rec.state in (stream_cam.IDLE, stream_cam.PREPARE))
+        self.stream_msg.setVisible(open_["side_stream"] and bool(rec.message) and rec.state in (stream_cam.IDLE, stream_cam.PREPARE))
         self.photo_pix = photo_with_numbers(photo, lines, self.content_w(PAGE_MAIN))  # Kasten: fill_pages
         prefix = "🔁 " + tr("live_title") + " · " if live else ""
         self.status.setText(prefix + p.tr_status.text())
@@ -1825,7 +1980,8 @@ class VRPanel(QWidget):
         """Inhalt füllen, Höhe anpassen, als Bild holen (mit Deckkraft)."""
         self.fill()
         # ⚙ Einstellungen: immer so hoch wie der Inhalt (Gruppen klappen auf und zu)
-        fixed = None if self.stack.currentIndex() == PAGE_SETTINGS else fixed_height_px(self.mode)
+        # fixed = None if self.stack.currentIndex() == PAGE_SETTINGS else fixed_height_px(self.mode)
+        fixed = None if (self.stack.currentIndex() == PAGE_SETTINGS and not UNIFIED_SIZE) else fixed_height_px(self.mode)
         if fixed is None:
             self.fit_height()  # automatisch: so hoch wie der Inhalt
         else:
@@ -1835,6 +1991,9 @@ class VRPanel(QWidget):
         for lay in (self.main_left.layout(), self.stack.currentWidget().layout(), self.layout()):
             lay.invalidate()
             lay.activate()
+        if self.stack.currentIndex() == PAGE_SETTINGS:
+            for col in (self.set_scroll_l, self.set_scroll_r):
+                col.update_scroll()
         img = self.grab().toImage()
         alpha = opacity()
         if alpha < 1.0:  # Deckkraft: ganzes Bild durchsichtiger
@@ -1909,6 +2068,31 @@ class VRPanel(QWidget):
     def size_changed(self, cm: int):
         set_page_width_cm(self.size_page, cm)
         self.refresh(force=True)
+
+    def fold_button(self, key: str) -> QPushButton:
+        """▸ / ▾ Kopfzeile eines Bereichs im Seitenpanel – antippen klappt ihn auf oder zu."""
+        btn = self.button("", lambda: self.set_fold(key))
+        btn.setObjectName("foldhead")
+        row = QHBoxLayout(btn)
+        row.setContentsMargins(2, 0, 2, 0)
+        btn.title = QLabel()
+        btn.title.setObjectName("foldtitle")
+        btn.arrow = QLabel()
+        btn.arrow.setObjectName("foldarrow")
+        btn.arrow.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        btn.arrow.setFixedSize(FOLD_ARROW_W, FOLD_ARROW_H)
+        for label in (btn.title, btn.arrow):
+            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        row.addWidget(btn.title, 1)
+        row.addWidget(btn.arrow)
+        btn.setFixedHeight(FOLD_ROW_H)
+        return btn
+
+    def set_fold(self, key: str):
+        """Bereich auf- oder zuklappen (ui.json, gilt auch im Hintergrund-Dienst)."""
+        p = self.page
+        p.cfg[key] = not bool(p.cfg.get(key, config.DEFAULTS[key]))
+        config.save(p.cfg)
 
     def set_toggle(self, key: str):
         """An/aus-Schalter in layer.json."""
@@ -2028,7 +2212,8 @@ class VRPanel(QWidget):
         self.choosing = key
         titles = {"tr_method": tr("tr_service"), "tr_source": tr("tr_source"), "tr_target": tr("tr_target"),
                   "tr_llm_mode": tr("tr_task"), "tr_translate_method": tr("tr_mode_translate"),
-                  "tr_explain_method": tr("tr_mode_explain"), "tr_answer_method": tr("tr_mode_answer")}
+                  "tr_explain_method": tr("tr_mode_explain"), "tr_answer_method": tr("tr_mode_answer"),
+                  "stream_limit": tr("stream_timer")}
         self.pick_title.setText(titles.get(key) or tr("tr_model") + " · " + tr("tr_m_" + vr_settings.model_method(
             self.page.cfg, key[7:])))
         self.pick_list.clear()
@@ -2036,6 +2221,10 @@ class VRPanel(QWidget):
             from ui.widgets import is_header
             rows = [(None if is_header(combo, i) else i, combo.itemText(i), i == combo.currentIndex())
                     for i in range(combo.count())]
+        elif key == "stream_limit":
+            current = stream_cam.limit_of(self.page.cfg)
+            names = {0: tr("stream_opt_manual"), stream_cam.ENDLESS: tr("stream_opt_endless")}
+            rows = [(v, names.get(v, stream_cam.limit_label(v)), v == current) for v in stream_cam.limits()]
         else:
             rows = vr_settings.pick_items(self.page.cfg, key)
         self.pick_values = []
@@ -2063,6 +2252,8 @@ class VRPanel(QWidget):
         self.close_chooser()
         if combo is not None:
             combo.setCurrentIndex(value)  # löst alles Weitere aus
+        elif key == "stream_limit":
+            self.set_stream_limit(value)
         else:
             self.set_ui(key, value)
 

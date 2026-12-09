@@ -198,7 +198,9 @@ pub enum Anchor {
 pub const MIN_WIDTH: f32 = 0.12;
 pub const MIN_HEIGHT: f32 = 0.08;
 pub const MAX_WIDTH: f32 = 1.5;
-pub const DEFAULT_WIDTH: f32 = 0.32;
+// pub const DEFAULT_WIDTH: f32 = 0.32;
+/// Breite beim ersten Zeigen (wie alle Seiten bei einheitlicher Größe, UI/ui/vr_panel.py PAGE_SIZE_DEFAULT["translate"])
+pub const DEFAULT_WIDTH: f32 = 0.41;
 /// 🔘 Knopf: Durchmesser (m)
 pub const BUTTON_MIN: f32 = 0.02;
 pub const BUTTON_MAX: f32 = 0.20;

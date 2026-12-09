@@ -825,10 +825,13 @@ def test_panel_click_from_vr_presses_button(tmp_path, monkeypatch):
     tap(pw.nav_tabs["settings"])                       # Tab ⚙ unten → Einstellungs-Seite
     assert pw.mode == "settings" and pw.stack.currentIndex() == vr_panel.PAGE_SETTINGS
     assert pw.nav.isVisible() and pw.width() == vr_panel.WIDE
+    tap(find(tr("vr_tab_vr")))                         # Überschrift 🥽 VR → klappt auf, 📸 Shot klappt zu (Akkordeon)
+    assert pw.set_folded == {"shot", "tr"}
     tap(find(tr("vr_panel_group")))                    # Kategorie 🪟 Panel → Untermenü rechts
     assert pw.set_open == "panel"
     tap(find(tr("panel_move")))
     assert layer_config.load()["panel_edit"] is True
+    tap(find(tr("vr_tab_shot")))                       # zurück zu 📸 Shot
     tap(find(tr("buttons_title").replace("&", "&&")))  # Kategorie Erkennung & Tasten (&& = echtes &)
     shutter_left = [b for b in pw.findChildren(QPushButton)
                     if b.isVisible() and b.text() == tr("combo_short_left")][0]  # erste Zeile = Auslöser
@@ -933,16 +936,27 @@ def test_panel_translation_settings_in_vr(tmp_path, monkeypatch):
         return next(b for b in pw.findChildren(QPushButton) if b.isVisible() and text in b.text())
 
     # Seitenpanel: Entscheidung + neue Fotos übersetzen
-    assert pw.classify_row.isVisible()
+    assert pw.fold_btns["side_decide"].isVisible() and not pw.classify_row.isVisible()
+    tap(pw.fold_btns["side_decide"])
+    assert pw.classify_row.isVisible() and pw.fold_btns["side_decide"].arrow.text() == "▾"
+    assert pw.gesture_row.isVisible() and not pw.stream_btn.isVisible()
+    tap(pw.fold_btns["side_gesture"])
+    tap(pw.fold_btns["side_stream"])
+    assert not pw.gesture_row.isVisible() and pw.stream_btn.isVisible() and pw.stream_limit_btn.isVisible()
+    tap(pw.fold_btns["side_gesture"])
+    tap(pw.fold_btns["side_stream"])
+    assert pw.gesture_row.isVisible() and not pw.stream_btn.isVisible()
     tap(pw.classify_btns["ai"])
     assert w.cfg["tr_classify"] == "ai" and config.load()["tr_classify"] == "ai"
-    tap(pw.auto_btn)
+    assert not pw.auto_btn.isVisible()
+    pw.set_ui("tr_auto", False)
     assert w.cfg["tr_auto"] is False
     opts = w.options_page
     assert opts.classify_combo.currentData() == "ai" and not opts.tr_auto_check.isChecked()
 
     # ⚙ → 🌐 Übersetzung → 🧩 Dienste → Übersetzen: Lingva
     tap(pw.nav_tabs["settings"])
+    tap(find(tr("vr_tab_tr")))                         # Überschrift 🌐 Übersetzung aufklappen (Akkordeon)
     tap(find(tr("vr_tr_services")))
     assert pw.set_open == "tr_services"
     tap(find(tr("tr_tasks_same")))                     # 🌐 Übersetzen: „Wie Main ▸“
@@ -973,6 +987,11 @@ def test_panel_translation_settings_in_vr(tmp_path, monkeypatch):
     tap(find(tr("tr_route_manual")))
     assert w.cfg["tr_route"] == "manual"
     assert not any(b.isVisible() and b.text() == tr("tr_classify_short_ai") for b in pw.findChildren(QPushButton))
+    pw.choose("stream_limit")
+    assert pw.choosing == "stream_limit" and pw.stack.currentIndex() == vr_panel.PAGE_PICK
+    assert 5 in pw.pick_values and 0 in pw.pick_values
+    pw.picked(pw.pick_list.item(pw.pick_values.index(5)))
+    assert w.cfg["stream_limit"] == 5 and pw.choosing is None
     os.environ.pop("VIEWSHOT_OUTPUT_DIR", None)
 
 
@@ -1034,7 +1053,7 @@ def test_panel_gallery_nav_months_and_photo_view(tmp_path, monkeypatch):
     assert pw.nav.isVisible()
     tap(pw.nav_tabs["gallery"])                                      # Tab 🖼 → Galerie, größer
     assert pw.mode == "gallery" and pw.stack.currentIndex() == V.PAGE_GALLERY
-    assert json.loads((tmp_path / "panel_pose.json").read_text())["width"] == V.PAGE_SIZE_DEFAULT["gallery"]
+    assert json.loads((tmp_path / "panel_pose.json").read_text())["width"] == 0.32  # einheitlich: Größe bleibt
     assert len(paths.gallery_photos(win.cfg)) == 21                  # Foto-Ordner + VRChat/2026-06
     first = [v for k, v in pw.gal_pages_cache[0] if k == "month"]
     assert first[0] == "2026 " + ("Oktober" if V.tr("month_10") == "Oktober" else "October")
@@ -1146,7 +1165,7 @@ def test_panel_side_folds(tmp_path, monkeypatch):
     assert pw.result_box.height() > V.RESULT_MAX_H + V.PHOTO_MAX_H     # Übersetzung bekommt die ganze Fläche
     pw.go_page("settings")
     pw.refresh(force=True)
-    pw.fold_tab("shot")
+    pw.fold_tab("vr")  # Akkordeon: VR auf → Shot zu
     pw.refresh(force=True)
     texts = [b.text() for b in pw.findChildren(V.QPushButton) if b.isVisible()]
     assert not any(V.tr("eye") in t for t in texts) and any(V.tr("vr_panel_group") in t for t in texts)
@@ -1187,9 +1206,9 @@ def test_panel_fixed_height_from_vr(tmp_path, monkeypatch):
     import json
     from ui import vr_panel
     monkeypatch.setattr(vr_panel, "pose_file", lambda: tmp_path / "panel_pose.json")
-    assert vr_panel.fixed_height_px() is None                       # keine Datei → automatisch
+    assert vr_panel.fixed_height_px() == vr_panel.PANEL_H           # keine Datei → feste Standard-Höhe
     (tmp_path / "panel_pose.json").write_text(json.dumps({"width": 0.4}))
-    assert vr_panel.fixed_height_px() is None                       # Höhe nicht gezogen
+    assert vr_panel.fixed_height_px() == vr_panel.PANEL_H           # Höhe nicht gezogen
     (tmp_path / "panel_pose.json").write_text(json.dumps({"width": 0.4, "height": 0.3}))
     assert vr_panel.fixed_height_px("gallery") == 750               # 1000 × 0.3 / 0.4
     assert vr_panel.fixed_height_px("translate") == 750             # 🌐 breiter: 1000 × 0.3 / 0.4
@@ -1683,3 +1702,45 @@ def test_hud_settings_and_stream_status(tmp_path, monkeypatch):
     assert cmd[-1].endswith("main.py")
     monkeypatch.setenv("APPIMAGE", "/x/ViewShot.AppImage")
     assert stream_cam.app_command() == ["/x/ViewShot.AppImage"]
+
+
+def test_panel_settings_scroll_columns(tmp_path, monkeypatch):
+    """⚙ Spalten scrollen für sich: ▲ ▼ blättern, Klick auf die Leiste springt, Panel behält die feste Höhe."""
+    monkeypatch.setenv("VIEWSHOT_OUTPUT_DIR", str(tmp_path))
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from core import layer_config
+    monkeypatch.setattr(layer_config, "CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(layer_config, "LAYER_FILE", tmp_path / "layer.json")
+    from ui import vr_panel as V
+    monkeypatch.setattr(V, "sizes_file", lambda: tmp_path / "panel_sizes.json")
+    monkeypatch.setattr(V, "pose_file", lambda: tmp_path / "panel_pose.json")
+    from ui.mainwindow import MainWindow
+    pw = MainWindow().main_page.vr_panel
+    pw.go_page("settings")
+    pw.refresh(force=True)
+    assert pw.height() == V.PANEL_H
+    left = pw.set_scroll_l
+    pw.fold_tab("vr")
+    pw.fold_tab("tr")
+    pw.refresh(force=True)
+    pw.set_open = "tr_services"
+    pw.set_scroll_r.offset = 0.0
+    pw.fold_tab("shot")
+    pw.refresh(force=True)
+    right = pw.set_scroll_r
+    pw.set_open = "gif"
+    from PyQt6.QtWidgets import QLabel
+    filler = QLabel("x")
+    filler.setFixedHeight(1500)
+    right.body.addWidget(filler)  # länger als die Fläche → muss scrollen
+    filler.show()
+    pw.refresh(force=True)
+    assert right.max > 0 and right.up.isEnabled() and pw.height() == V.PANEL_H
+    right.down.click()
+    assert right.offset == min(right.max, V.SCROLL_STEP)
+    right.track.mousePressEvent(type("E", (), {"position": lambda self: type("P", (), {"y": lambda s: 1e9})()})())
+    assert right.offset == right.max
+    pw.toggle_group("hud")
+    assert right.offset == 0.0
+    assert left.max >= 0

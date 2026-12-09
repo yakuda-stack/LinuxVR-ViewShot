@@ -175,6 +175,14 @@ fn file_mtime(p: &Path) -> Option<SystemTime> {
     std::fs::metadata(p).ok()?.modified().ok()
 }
 
+/// ⚙ Tabs links ("shot", "vr", "tr" …) in der Reihenfolge der Einstellungs-Liste
+fn settings_tabs() -> Vec<String> {
+    crate::i18n::vr_settings()["tabs"]
+        .as_array()
+        .map(|t| t.iter().filter_map(|x| x["id"].as_str().map(String::from)).collect())
+        .unwrap_or_default()
+}
+
 /// Hält die App app.lock? (flock – verschwindet automatisch, wenn die App endet)
 pub fn app_running() -> bool {
     use std::os::fd::AsRawFd;
@@ -268,6 +276,8 @@ struct State {
     set_open: Option<String>,
     /// ⚙ eingeklappte Überschriften links ("shot" / "vr")
     set_folded: Vec<String>,
+    /// ⚙ gescrollt (Pixel): Kategorien links / Untermenü rechts
+    set_scroll: [f32; 2],
     size_page: Page,
     /// Hauptseite im Panel: Übersetzung / Galerie / ⚙ Einstellungen (◀ ▶ am Rand)
     page: Page,
@@ -800,6 +810,22 @@ impl State {
                 (self.t(title, &[]), items)
             }
             Choice::Mode => (self.t("tr_task", &[]), self.mode_items()),
+            Choice::Timer => {
+                let cur = self.stream_limit();
+                let items = panel::STREAM_LIMITS
+                    .iter()
+                    .filter(|&&s| s >= 0 || self.lcfg.b("gif_endless"))
+                    .map(|&s| {
+                        let text = match s {
+                            0 => self.t("stream_opt_manual", &[]),
+                            -1 => self.t("stream_opt_endless", &[]),
+                            n => panel::stream_limit_label(n),
+                        };
+                        (s.to_string(), text, s == cur)
+                    })
+                    .collect();
+                (self.t("stream_timer", &[]), items)
+            }
             Choice::Task(key) => {
                 // 🧩 Übersetzen: alle eingerichteten Dienste · Kontext / Frage: nur KIs (wie vr_settings.pick_items)
                 let cur = self.cfg.s(key);
@@ -883,6 +909,7 @@ impl State {
                 tab: self.set_tab.clone(),
                 open: self.set_open.clone(),
                 folded: self.set_folded.clone(),
+                scroll: self.set_scroll,
                 layer: self.lcfg.0.clone(),
                 size_page: self.size_page,
                 size_cm: panel::page_width_cm(self.size_page),
@@ -915,6 +942,9 @@ impl State {
             stream_busy: self.stream.busy(),
             stream_limit: self.stream_limit(),
             stream_endless: self.lcfg.b("gif_endless"),
+            open_decide: self.cfg.b("side_decide"),
+            open_gesture: self.cfg.b("side_gesture"),
+            open_stream: self.cfg.b("side_stream"),
             page: self.page,
             gallery: (self.page == Page::Gallery).then(|| self.gallery_view()),
         }
@@ -1193,13 +1223,29 @@ impl State {
                     self.switch_page(Page::Settings);
                 }
             }
-            Action::Group(g) => self.set_open = Some(g),
+            Action::Group(g) => {
+                self.set_open = Some(g);
+                self.set_scroll[1] = 0.0;
+            }
             Action::FoldTab(t) => {
-                if let Some(i) = self.set_folded.iter().position(|f| *f == t) {
-                    self.set_folded.remove(i);
+                // wie ein Akkordeon: ein Tab aufklappen klappt die anderen zu
+                if self.set_folded.contains(&t) {
+                    self.set_folded = settings_tabs().into_iter().filter(|x| *x != t).collect();
                 } else {
                     self.set_folded.push(t);
                 }
+                self.set_scroll = [0.0; 2];
+            }
+            Action::Scroll(which, dir) => {
+                let v = self.view();
+                let limit = panel::scroll_limits(&mut self.fonts, &v)[which.min(1)];
+                let now = &mut self.set_scroll[which.min(1)];
+                *now = (now.min(limit) + dir as f32 * panel::SCROLL_STEP).clamp(0.0, limit);
+            }
+            Action::ScrollTo(which) => {
+                let v = self.view();
+                let limit = panel::scroll_limits(&mut self.fonts, &v)[which.min(1)];
+                self.set_scroll[which.min(1)] = (frac * limit).clamp(0.0, limit);
             }
             Action::SizePage(p) => self.size_page = Page::from_key(&p),
             Action::ListRemove(key, name) => {
@@ -1411,6 +1457,13 @@ impl State {
             }
             Action::Back => self.choosing = None,
             Action::Pick(_, value) if value == panel::HEADER => return,
+            Action::Pick(Choice::Timer, value) => {
+                self.choosing = None;
+                if let Ok(v) = value.parse::<i64>() {
+                    self.cfg.set("stream_limit", v);
+                    self.save_cfg(&["stream_limit"]);
+                }
+            }
             Action::Pick(c, value) => {
                 self.choosing = None;
                 self.pick(c, &value);
@@ -1466,6 +1519,7 @@ impl State {
                     self.save_cfg(&[key]);
                 }
             }
+            Choice::Timer => {}
             Choice::Model(pick) => {
                 // Main → Modell der KI · Aufgabe → ihr eigenes Modell (Main bleibt, wie es ist)
                 let key = match Self::pick_mode(pick) {
@@ -1522,7 +1576,8 @@ pub fn run(stay: bool) {
         photo_cache: None,
         set_tab: "shot".into(),
         set_open: None,
-        set_folded: Vec::new(),
+        set_folded: settings_tabs().into_iter().skip(1).collect(),
+        set_scroll: [0.0; 2],
         size_page: Page::Translate,
         page: panel::current_page(),
         gal_page: 0,

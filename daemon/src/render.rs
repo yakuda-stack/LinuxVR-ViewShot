@@ -170,6 +170,36 @@ impl Canvas {
         }
     }
 
+    /// Streifen aus einem anderen Canvas (Zeilen sy..sy+h) an dx/dy darüberlegen (vormultiplizierte Pixel)
+    pub fn blit(&mut self, src: &Canvas, sy: i32, h: i32, dx: i32, dy: i32) {
+        let (sw, sh) = (src.pix.width() as i32, src.pix.height() as i32);
+        let (dw, dh) = (self.pix.width() as i32, self.pix.height() as i32);
+        let s = src.pix.data();
+        let d = self.pix.data_mut();
+        for y in 0..h {
+            let (row, to) = (sy + y, dy + y);
+            if row < 0 || row >= sh || to < 0 || to >= dh {
+                continue;
+            }
+            for x in 0..sw {
+                let tx = dx + x;
+                if tx < 0 || tx >= dw {
+                    continue;
+                }
+                let si = ((row * sw + x) * 4) as usize;
+                let a = s[si + 3] as u32;
+                if a == 0 {
+                    continue;
+                }
+                let di = ((to * dw + tx) * 4) as usize;
+                let inv = 255 - a;
+                for c in 0..4 {
+                    d[di + c] = (s[si + c] as u32 + d[di + c] as u32 * inv / 255).min(255) as u8;
+                }
+            }
+        }
+    }
+
     /// Ganzes Bild durchsichtiger machen (Deckkraft 0..1)
     pub fn fade(&mut self, alpha: f32) {
         if alpha >= 1.0 {

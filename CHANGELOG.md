@@ -1,6 +1,15 @@
 # Changelog
 
 
+## [v1.1.8] – 2026-12-09
+- **🎥 Desktop GIF in VR: one *Timer* button** instead of five – **⏱ Timer: 10 s ▸** opens a list (5 s · 10 s · 15 s · ✋ Manual · ♾ Endless, ♾ only with endless mode), same in the app's VR panel and in the background service (`UI/ui/vr_panel.py`, `daemon/src/panel.rs`, `daemon/src/app.rs`). The old button row is still in the code, commented out
+- **🌐 VR side panel sorted:** service, languages, task and **last AI** are always visible at the top (*translate new photos* is in ⚙ → 🌐 Translation only). **Decision**, **Frame gesture** and **Desktop GIF** are sections you fold with the **▸ / ▾** box on the right – the buttons are a bit lower, same width – Decision and Desktop GIF start closed, Frame gesture open; it's remembered (`ui.json`: `side_decide`, `side_gesture`, `side_stream`, same in the app's panel and the background service)
+- **🪟 One size for all VR pages:** 🌐 Translation, 🖼 Gallery and ⚙ Settings now share the same width (41 cm by default – new installs start there too, `layer/src/panel.rs` `DEFAULT_WIDTH`, needs a layer rebuild) and a fixed height – no more jumping when you switch pages (the Gallery is physically a bit smaller than before). The size slider in ⚙ → 🪟 Panel sets all pages at once; corner dragging works as before. `UNIFIED_SIZE` in `UI/ui/vr_panel.py` / `daemon/src/panel.rs` switches back to per-page sizes
+- **⚙ Settings scroll:** categories (left) and sub menu (right) scroll on their own with **▲ ▼** and a bar – tapping the bar jumps there (VR only sends clicks, no dragging). Only one heading (📸 Shot / 🥽 VR / 🌐 Translation) is open at a time, rows are a bit smaller (`UI/ui/vr_panel.py`, `daemon/src/panel.rs`, `daemon/src/render.rs`)
+- **🖥 Window setup instead of KDE setup:** the 🎥 Desktop GIF uses the standard ScreenCast portal + PipeWire, so the button and texts no longer say KDE (your desktop asks which window). Tested on KDE Plasma only; README lists what other desktops need
+- **📖 README in two files:** English (`README.md`) and German (`README.de.md`), switch with the 🇬🇧 / 🇩🇪 links at the top – shorter and easier to read. The AUR package installs both
+- **Background service restarts itself after an update:** `scripts/install-layer.sh` and the app (`UI/core/daemon.py`, when it copies a new `viewshot-daemon`) now run `systemctl --user try-restart linuxvr-viewshot-daemon.service`. Before, the old service kept running with the old panel (e.g. the 🎥 section missing without the app) until you restarted it by hand. A running VR game keeps its layer until you restart it – the service is picked up right away
+
 ## [v1.1.7] – 2026-12-08
 - **🎥 Desktop GIF (stream camera)** – record what the game window shows, e.g. the VRChat stream camera pointed at you. Hands stay free for gestures (`UI/core/stream_cam.py`)
   - **VR:** new section *Desktop GIF (stream camera)* in the 🌐 side panel – **🎥 Start** and the length **5 s · 10 s · 15 s · ✋** (✋ = until ⏹, max. 15 s). With a timer, ⏹ stops early

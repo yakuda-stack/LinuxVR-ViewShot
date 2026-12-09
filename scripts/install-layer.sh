@@ -36,6 +36,7 @@ install -m 755 target/release/liblinuxvr_viewshot_layer.so "$LIB"
 # richtet die App beim nächsten Start ein (UI/core/daemon.py)
 install -m 755 target/release/viewshot-daemon "$LIB_DIR/viewshot-daemon.new"
 mv -f "$LIB_DIR/viewshot-daemon.new" "$LIB_DIR/viewshot-daemon"
+systemctl --user try-restart linuxvr-viewshot-daemon.service 2>/dev/null || true
 sed "s|@LIBRARY_PATH@|$LIB|" manifest/linuxvr_viewshot.json.in > "$MANIFEST"
 # Version merken – eine AppImage erkennt daran, ob dieser Layer zu ihr passt
 sed -n 's/^VERSION *= *"v\{0,1\}\([^"]*\)".*/\1/p' UI/core/version.py > "$LIB_DIR/VERSION"

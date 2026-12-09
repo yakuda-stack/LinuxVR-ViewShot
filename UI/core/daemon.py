@@ -145,7 +145,8 @@ def setup() -> None:
     src = source_binary()
     if src is None:
         return  # z. B. noch nie gebaut
-    _copy_if_changed(src, BINARY, 0o755)
+    # _copy_if_changed(src, BINARY, 0o755)
+    new_binary = _copy_if_changed(src, BINARY, 0o755)
     lib, models = _ocr_sources()
     if lib is not None:
         _copy_if_changed(lib, LIB_DIR / lib.name, 0o755)
@@ -166,6 +167,8 @@ def setup() -> None:
     if changed:
         systemctl("daemon-reload")
     systemctl("enable", "--now", f"{UNIT}.socket")
+    if new_binary:
+        systemctl("try-restart", f"{UNIT}.service")
 
 
 def uninstall() -> None:
