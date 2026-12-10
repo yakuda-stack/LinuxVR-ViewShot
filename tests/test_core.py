@@ -1682,6 +1682,173 @@ def test_editor_commands_and_limits():
     assert "concat=n=2:v=1:a=0" in merge[merge.index("-filter_complex") + 1]
     assert editor.fit(1281, 721, 1920) == (1280, 720) and editor.fit(3840, 2160, 1920) == (1920, 1080)
     assert editor.limit_s(True) == 60 and editor.limit_s(False) == 300
+    meme = editor.meme_command("ffmpeg", Path("a.gif"), Path("o.png"), Path("o"), (320, 240), 40, 320)
+    chain = meme[meme.index("-filter_complex") + 1]
+    assert "pad=320:320:0:40" in chain and "overlay=0:0" in chain and meme[-3:] == ["-f", "gif", "o"]
+    vid = editor.meme_command("ffmpeg", Path("a.mp4"), Path("o.png"), Path("o"), (320, 240), 0, 280)
+    assert "0:a?" in vid and "libx264" in vid
+    assert editor.meme_size(1920, 1080, True) == (640, 360) and editor.meme_size(1920, 1080, False) == (1920, 1080)
+    still = editor.meme_command("ffmpeg", Path("a.png"), Path("o.png"), Path("o"), (320, 240), 0, 240)
+    assert still[-4:] == ["image2", "-c:v", "png", "o"] and "-frames:v" in still and "0:a?" not in still
+    assert "-update" in still                                # neuere ffmpeg: ein Einzelbild ohne %d-Muster
+    assert editor.rotation({"tags": {"rotate": "90"}}) == 90 and editor.rotation({"side_data_list": [{"rotation": -90}]}) == 270
+    assert editor.rotation({"tags": {"rotate": "x"}}) == 0 and editor.rotation({}) == 0
+    cut = editor.meme_command("ffmpeg", Path("a.gif"), Path("o.png"), Path("o"), (320, 140), 0, 140, (0, 40, 320, 140))
+    assert "[0:v]crop=320:140:0:40,scale=320:140" in cut[cut.index("-filter_complex") + 1]
+    assert editor.is_still(Path("x.JPG")) and not editor.is_still(Path("x.gif")) and ".webp" in editor.MEME_EXTS
+
+
+def test_meme_fonts_download_and_style(tmp_path, monkeypatch):
+    """⬇ Weitere Schriften: landen im Benutzer-Ordner (ohne sudo) · Stil-Dropdown zeigt die Stile der Schrift."""
+    from core import fonts
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    assert fonts.font_dir() == tmp_path / "data" / "fonts" / "linuxvr-viewshot"
+    monkeypatch.setattr(fonts, "font_dir", lambda: tmp_path / "fonts")
+    got = []
+    monkeypatch.setattr(fonts, "download", lambda url, out: (got.append(url), out.write_bytes(b"x" * 2000)))
+    files = fonts.install()
+    assert len(files) == len(fonts.FONTS) and all(u.startswith(fonts.BASE) for u in got)
+    assert fonts.missing() == [] and fonts.install() == files and len(got) == len(fonts.FONTS)  # nur einmal laden
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from core import config
+    from ui.pages.editor_page import EditorPage
+    monkeypatch.setattr(config, "save", lambda cfg: None)
+    card = EditorPage(dict(config.DEFAULTS)).meme
+    family = card.font_combo.currentFont().family()
+    from PyQt6.QtGui import QFontDatabase
+    assert [card.style_combo.itemData(i) for i in range(card.style_combo.count())] == QFontDatabase.styles(family)
+    if "Bold" in QFontDatabase.styles(family):
+        assert card.style_combo.currentData() == "Bold" and card.base_font(40).bold()
+
+
+def test_editor_meme_card_saves_gif(tmp_path, monkeypatch):
+    """🖼 Meme: Rand oben + Text + Bild → GIF wird um den Rand höher, Texte/Bilder lassen sich verschieben/löschen."""
+    import shutil
+    import subprocess
+    import pytest
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        pytest.skip("ffmpeg fehlt")
+    monkeypatch.setenv("VIEWSHOT_OUTPUT_DIR", str(tmp_path))
+    from PyQt6.QtCore import QPointF, QRectF
+    from PyQt6.QtGui import QColor, QImage
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from core import config, editor, paths
+    from ui.pages import editor_meme
+    from ui.pages.editor_page import EditorPage
+    from core.i18n import tr
+    monkeypatch.setattr(config, "save", lambda cfg: None)
+    src = tmp_path / "clip.gif"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=10:duration=1",
+                    str(src)], check=True)
+    sticker = tmp_path / "star.png"
+    img = QImage(40, 40, QImage.Format.Format_ARGB32)
+    img.fill(QColor("gold"))
+    img.save(str(sticker))
+    page = EditorPage(dict(config.DEFAULTS))
+    card = page.meme
+    card.bar_combo.setCurrentIndex(card.bar_combo.findData("top"))
+    card.open_file(src)
+    assert card.size == (320, 180) and card.top_h > 0 and card.top_edit.isVisible() is not None
+    card.top_edit.setText("ok bro meow meow")
+    card.bar_combo.setCurrentIndex(card.bar_combo.findData("none"))
+    card.text_edit.setText("Headpats")                 # erscheint sofort, ohne Knopf
+    assert len(card.free) == 1 and isinstance(card.free[0], editor_meme.MemeText)
+    card.text_edit.setText("Headpats :3")              # ändert denselben Text
+    assert len(card.free) == 1 and card.free[0].text == "Headpats :3"
+    card.place(0, 2)                                    # ↗ oben rechts
+    box = card.free[0].sceneBoundingRect()
+    assert abs(box.right() - 320 * (1 - editor_meme.PLACE_MARGIN)) < 1 and abs(box.top() - 320 * editor_meme.PLACE_MARGIN) < 1
+    card.new_text()
+    card.text_edit.setText("zwei")
+    assert len(card.free) == 2 and card.current is card.free[1]
+    card.scene.clearSelection()
+    card.free[0].setSelected(True)                      # angeklickt → Feld zeigt ihn
+    assert card.text_edit.text() == "Headpats :3" and card.current is card.free[0]
+    card.free[0].setSelected(False)
+    card.free[1].setSelected(True)
+    card.remove_selected()
+    card.bar_combo.setCurrentIndex(card.bar_combo.findData("top"))
+    assert len(card.free) == 1
+    before = card.free[0].font.pixelSize()
+    card.resize_item(card.free[0], 2.0)
+    assert card.free[0].font.pixelSize() == before * 2
+    assert card.add_image_file(sticker) and len(card.free) == 2
+    card.remove_selected()
+    assert len(card.free) == 1
+    assert card.add_image_file(sticker)
+    top = card.top_h
+    card.bar_combo.setCurrentIndex(card.bar_combo.findData("both"))
+    assert card.top_h == top and card.bottom_h > 0
+    overlay = card.render_overlay()
+    over = QImage(str(overlay))
+    assert (over.width(), over.height()) == (320, card.top_h + 180 + card.bottom_h)
+    assert over.pixelColor(2, 2).alpha() == 255 and over.pixelColor(160, card.top_h + 5).alpha() == 0
+    res = editor.meme(src, overlay, card.size, card.top_h, over.height())
+    out = Path(res["path"])
+    assert out.name == "clip_meme.gif" and out.parent == paths.convert_dir()
+    info = editor.probe(out)
+    assert (info["w"], info["h"]) == (320, over.height())
+    card.bar_combo.setCurrentIndex(card.bar_combo.findData("none"))
+    for item in list(card.free):
+        item.setSelected(True)
+    card.remove_selected()
+    card.enter_crop()                                      # ✂ Modus: ganzes Original, Rahmen mit 8 Pins
+    frame = card.crop_frame
+    assert frame is not None and card.crop_ok.isVisibleTo(card.card) and not card.start_btn.isEnabled()
+    assert (frame.w, frame.h) == (320, 180) and len(frame.pins()) == 8
+    assert frame.hit(QPointF(160, 0)) == "t" and frame.hit(QPointF(320, 180)) == "br" and frame.hit(QPointF(100, 90)) == "move"
+    frame.move_pin("t", frame.rect, 0, 40)                 # obere Kante runter – Nametag oben weg
+    card.finish_crop(False)                                # ✕ Abbrechen → nichts passiert
+    assert not card.is_cropped() and card.size == (320, 180)
+    card.enter_crop()
+    card.crop_frame.move_pin("t", card.crop_frame.rect, 0, 40)
+    card.crop_frame.move_pin("l", card.crop_frame.rect, -50, 0)  # bleibt im Bild
+    assert card.crop_frame.rect.left() == 0
+    card.finish_crop(True)                                 # ✔ Zuschneiden
+    assert card.crop_box() == (0, 40, 320, 140) and card.size == (320, 140) and card.crop_frame is None
+    assert card.crop_reset.isVisibleTo(card.card)
+    from PyQt6.QtCore import QPointF  # noqa: F401
+    from PyQt6.QtGui import QPixmap
+    shown = card.cropped(QPixmap(640, 360))                # Vorschau zeigt gleich den Rest
+    assert (shown.width(), shown.height()) == (320, 140)
+    res = editor.meme(src, card.render_overlay(), card.size, card.top_h, 140, crop=card.crop_box(), suffix="_crop")
+    assert Path(res["path"]).name == "clip_crop.gif" and editor.probe(Path(res["path"]))["h"] == 140
+    card.enter_crop()
+    card.reset_crop()                                      # ↺ im Modus: Rahmen wieder aufs ganze Bild
+    assert card.crop_frame.rect == QRectF(0, 0, 320, 180)
+    card.finish_crop(True)
+    assert card.size == (320, 180) and not card.is_cropped()
+    assert not card.font_combo.isEditable()               # Schrift: anklicken = Liste, nicht eintippen
+    card.toggle_play()                                     # ▶ GIF läuft in der Vorschau
+    assert card.movie is not None and card.play_btn.text() == tr("edit_meme_stop")
+    card.toggle_play()
+    assert card.movie is None
+    photo = tmp_path / "shot.png"
+    QImage(200, 100, QImage.Format.Format_RGB32).save(str(photo))
+    card.open_file(photo)                                  # 🖼 Meme auch auf ein Foto
+    assert card.size == (200, 100) and not card.play_btn.isEnabled()
+    res = editor.meme(photo, card.render_overlay(), card.size, card.top_h, card.top_h + 100 + card.bottom_h)
+    assert Path(res["path"]).name == "shot_meme.png"
+    assert QImage(res["path"]).height() == card.top_h + 100 + card.bottom_h
+
+
+def test_photo_picker_filters(tmp_path):
+    """Galerie-Auswahl: Alle · 🖼 Bilder (alles außer GIFs) · 🎞 GIFs."""
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from ui.photo_picker import PhotoPicker
+    files = [tmp_path / n for n in ("a.gif", "b.mp4", "c.png")]
+    dialog = PhotoPicker(None, files, title="pick_media_title", hint="pick_media_hint")
+    shown = lambda: [dialog.grid.item(i).text() for i in range(dialog.grid.count()) if not dialog.grid.item(i).isHidden()]  # noqa: E731
+    dialog.set_filter("gifs")
+    assert shown() == ["a"] and dialog.filter_btns["gifs"].isChecked()
+    dialog.set_filter("pics")
+    assert shown() == ["b", "c"]
+    dialog.set_filter("all")
+    assert len(shown()) == 3
+    assert PhotoPicker(None, files[:1]).filter_btns == {}  # nur GIFs → keine Knöpfe
 
 
 def test_hud_settings_and_stream_status(tmp_path, monkeypatch):
@@ -1716,7 +1883,9 @@ def test_panel_settings_scroll_columns(tmp_path, monkeypatch):
     monkeypatch.setattr(V, "sizes_file", lambda: tmp_path / "panel_sizes.json")
     monkeypatch.setattr(V, "pose_file", lambda: tmp_path / "panel_pose.json")
     from ui.mainwindow import MainWindow
-    pw = MainWindow().main_page.vr_panel
+    # pw = MainWindow().main_page.vr_panel
+    w = MainWindow()  # Fenster festhalten – sonst räumt Python es mitten im Test weg (Panel-Teile gelöscht)
+    pw = w.main_page.vr_panel
     pw.go_page("settings")
     pw.refresh(force=True)
     assert pw.height() == V.PANEL_H
@@ -1744,3 +1913,108 @@ def test_panel_settings_scroll_columns(tmp_path, monkeypatch):
     pw.toggle_group("hud")
     assert right.offset == 0.0
     assert left.max >= 0
+
+
+def test_editor_trim_timeline_and_play(tmp_path, monkeypatch):
+    """✂ Kürzen: 🎞 Filmstreifen, Griffe ziehen = Zahlen, daneben klicken = Stelle zeigen, ▶ nur den Teil in Schleife."""
+    import shutil
+    import subprocess
+    import pytest
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        pytest.skip("ffmpeg fehlt")
+    monkeypatch.setenv("VIEWSHOT_OUTPUT_DIR", str(tmp_path))
+    from PyQt6.QtGui import QImage
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from core import config, editor
+    from core.i18n import tr
+    from ui.pages.editor_page import EditorPage
+    from ui.pages.editor_timeline import load_frames
+    monkeypatch.setattr(config, "save", lambda cfg: None)
+    cmd = editor.filmstrip_command("ffmpeg", Path("a.gif"), Path("s.png"), 6.0)
+    assert "fps=2.00000,scale=-2:60,tile=12x1" in cmd and cmd[-3:] == ["-frames:v", "1", "s.png"]
+    assert editor.trim_preview_fps(2) == 12 and editor.trim_preview_fps(300) == 2
+    src = tmp_path / "clip.gif"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=10:duration=3",
+                    str(src)], check=True)
+    strip = tmp_path / "strip.png"
+    assert editor.filmstrip(src, strip, 3.0) and QImage(str(strip)).height() == editor.STRIP_H
+    frames = load_frames(str(src))
+    assert 25 <= len(frames) <= 31 and frames[0][1] == 0 and abs(frames[10][1] - 1.0) < 0.05
+    assert len(load_frames(str(src), max_frames=10)) <= 10                      # zu viele → jedes n-te
+    page = EditorPage(dict(config.DEFAULTS))
+    page.open_file(src)
+    tl = page.timeline
+    assert tl.length == 3.0 and (tl.start, tl.end) == (0.0, 3.0)
+    page.timeline_moved("start", 1.04)                                          # Griff gezogen → Zahl (0,01 s genau)
+    page.timeline_moved("end", 2.456)
+    assert page.start_spin.value() == 1.04 and page.end_spin.value() == 2.46 and (tl.start, tl.end) == (1.04, 2.46)
+    assert page.start_spin.singleStep() == 0.1                                  # 10 fps → Pfeil = ein Bild
+    from ui.pages.editor_page import frame_step
+    assert frame_step(30) == 0.03 and frame_step(10) == 0.1 and frame_step(0) == 0.1 and frame_step(200) == 0.01
+    page.timeline_moved("end", 1.0)                                             # Mindestlänge bleibt
+    assert page.end_spin.value() - page.start_spin.value() >= editor.MIN_LEN_S - 1e-9
+    page.timeline_moved("end", 2.5)
+    page.timeline_moved("start", 1.0)
+    assert tl.handle_at(tl.x_of(1.0) - 5) == "start" and tl.handle_at(tl.x_of(2.5) + 5) == "end"
+    assert tl.handle_at(tl.x_of(1.8)) is None
+    page.timeline_scrubbed(0.5)
+    assert page.scrub_t == 0.5 and tl.playhead == 0.5
+    page.file_ticket += 0
+    page.on_frames(frames, page.file_ticket)                                    # ▶ läuft ab Anfang
+    assert page.playing and page.trim_play.text() == tr("edit_meme_stop")
+    assert abs(page.frames[page.frame_i][1] - 1.0) < 0.05
+    seen = []
+    for _ in range(40):
+        page.next_frame()
+        seen.append(page.frames[page.frame_i][1])
+    assert min(seen) >= 1.0 - 0.05 and max(seen) < 2.5                          # nur der gewählte Teil, in Schleife
+    page.toggle_trim_play()
+    assert not page.playing and tl.playhead is None
+
+
+def test_editor_meme_rotate(tmp_path, monkeypatch):
+    """🖼 ⟲ ⟳ 90°: Vorschau und Ergebnis hochkant, Zuschnitt fängt neu an, Name _rot."""
+    import shutil
+    import subprocess
+    import pytest
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        pytest.skip("ffmpeg fehlt")
+    monkeypatch.setenv("VIEWSHOT_OUTPUT_DIR", str(tmp_path))
+    from PyQt6.QtGui import QPixmap
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from core import config, editor
+    from ui.pages.editor_page import EditorPage
+    monkeypatch.setattr(config, "save", lambda cfg: None)
+    cmd = editor.meme_command("ffmpeg", Path("a.gif"), Path("o.png"), Path("o"), (180, 320), 0, 320, None, 90)
+    assert "[0:v]transpose=1,scale=180:320" in cmd[cmd.index("-filter_complex") + 1]
+    assert editor.ROTATE_FILTERS[270] == "transpose=2,"
+    src = tmp_path / "clip.gif"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=10:duration=1",
+                    str(src)], check=True)
+    card = EditorPage(dict(config.DEFAULTS)).meme
+    card.bar_combo.setCurrentIndex(card.bar_combo.findData("none"))
+    card.open_file(src)
+    card.crop_px["top"] = 20
+    card.rotate(90)                                         # ⟳ hochkant
+    assert card.rot == 90 and card.src_size == (180, 320) and card.size == (180, 320) and not card.is_cropped()
+    shown = card.cropped(QPixmap(320, 180))
+    assert (shown.width(), shown.height()) == (180, 320)
+    card.start()
+    for _ in range(200):
+        app.processEvents()
+        if card.start_btn.isEnabled():
+            break
+        __import__("time").sleep(0.05)
+    out = tmp_path / "gif_vid" / "convert" / "clip_rot.gif"
+    found = list(tmp_path.rglob("clip_rot.gif"))
+    assert found, card.status.text()
+    info = editor.probe(found[0])
+    assert (info["w"], info["h"]) == (180, 320)
+    card.rotate(-90)
+    card.rotate(-90)                                        # ⟲ zweimal = 270°
+    assert card.rot == 270 and card.size == (180, 320)
+    card.rotate(-90)
+    assert card.rot == 180 and card.size == (320, 180)
+    del out

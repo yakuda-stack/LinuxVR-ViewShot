@@ -1,10 +1,15 @@
 """
 ui/pages/editor_page.py – ✂ Editor (eigene Seite neben dem Converter).
 
+Reihenfolge der Karten: ✂ Kürzen · 🖼 Meme & Zuschneiden · 🔗 Zusammenfügen (unten, am seltensten gebraucht).
+
 ✂ Kürzen: GIF oder Video wählen (📁 Datei, 🖼 aus der Galerie oder dort „✂ Bearbeiten“), Anfang und Ende
-   einstellen – Vorschaubild für beide Stellen – „Kürzen“ speichert <Name>_cut.
+   auf der 🎞 Timeline (Filmstreifen mit zwei Griffen, ui/pages/editor_timeline.py) ziehen oder als Zahl
+   eintippen – große Vorschau zeigt die Stelle, ▶ spielt nur den gewählten Teil in Schleife – „Kürzen“
+   speichert <Name>_cut.
 🔗 Zusammenfügen: mehrere GIFs/Videos in eine Liste, Reihenfolge mit ▲ ▼, als
    🎞 GIF (höchstens 60 s) oder 🎬 Video (höchstens 5 min) speichern.
+🖼 Meme & Zuschneiden: Rand mit Text, Text und Bilder, ✂ Ränder abschneiden – eigene Datei ui/pages/editor_meme.py.
 
 Die Arbeit macht core/editor.py (ffmpeg) im Hintergrund-Thread – Ergebnisse per Signal.
 """
@@ -20,16 +25,29 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, 
 
 from core import config, convert, editor, paths
 from core.i18n import tr
+from ui.pages.editor_meme import MemeCard
+from ui.pages.editor_timeline import Timeline, load_frames, safe_emit
 from ui.photo_picker import pick_media
 from ui.widgets import WARN_COLOR, make_card, open_path, page_title
 
 PREVIEW_W = 240
-PREVIEW_DELAY_MS = 300  # erst nach kurzem Stillstand der Zahlen ein neues Vorschaubild
+# PREVIEW_DELAY_MS = 300  # erst nach kurzem Stillstand der Zahlen ein neues Vorschaubild
+PREVIEW_DELAY_MS = 150  # erst nach kurzem Stillstand (Zahl / Griff) ein neues Vorschaubild
+BIG_W, BIG_H = 480, 270  # ✂ große Vorschau über der Timeline
+
+
+def frame_step(fps: float) -> float:
+    """✂ Pfeile am Zahlenfeld: genau ein Bild weiter (10 fps → 0,10 s, 30 fps → 0,03 s), mindestens 0,01 s."""
+    if fps <= 0 or fps > 1000:
+        return 0.1
+    return max(0.01, round(1 / fps, editor.TRIM_DECIMALS))
 
 
 class Signals(QObject):
     """Brücke vom Hintergrund-Thread zur UI (Widgets NUR im Haupt-Thread anfassen)."""
     preview = pyqtSignal(str, str, int)  # (welche: "start"/"end", PNG-Pfad, Nummer der Anfrage)
+    strip = pyqtSignal(str, int)         # 🎞 Filmstreifen-PNG für die Timeline, Nummer der Datei
+    frames = pyqtSignal(list, int)       # ▶ [(QImage, Sekunde)], Nummer der Datei
     done = pyqtSignal(str, dict)         # ("trim"/"merge", Ergebnis)
     failed = pyqtSignal(str, str)        # ("trim"/"merge", Fehlertext)
 
@@ -47,6 +65,15 @@ class EditorPage(QWidget):
         self.tmp = Path(tempfile.mkdtemp(prefix="viewshot-editor-"))
         self.signals = Signals()
         self.signals.preview.connect(self.on_preview)
+        self.signals.strip.connect(self.on_strip)
+        self.signals.frames.connect(self.on_frames)
+        self.file_ticket = 0          # zählt hoch je geöffneter Datei (alte Hintergrund-Ergebnisse verwerfen)
+        self.last_moved = "start"     # welcher Griff zuletzt bewegt wurde → dessen Bild in der Vorschau
+        self.scrub_t: float | None = None  # daneben geklickt → Bild an dieser Stelle
+        self.frames: list = []        # ▶ geladene Bilder [(QImage, Sekunde)]
+        self.frame_i = 0
+        self.playing = False
+        self.play_timer = QTimer(self, singleShot=True, timeout=self.next_frame)
         self.signals.done.connect(self.on_done)
         self.signals.failed.connect(self.on_failed)
         self.preview_timer = QTimer(self, singleShot=True, interval=PREVIEW_DELAY_MS, timeout=self.load_previews)
@@ -56,7 +83,10 @@ class EditorPage(QWidget):
         layout.setSpacing(16)
         layout.addWidget(page_title(tr("edit_title")))
         layout.addWidget(self.build_trim_card())
-        layout.addWidget(self.build_merge_card())
+        # layout.addWidget(self.build_merge_card())
+        self.meme = MemeCard(self)
+        layout.addWidget(self.meme.card)
+        layout.addWidget(self.build_merge_card())  # 🔗 unten – wird am seltensten gebraucht
 
         foot = QHBoxLayout()
         hint = QLabel(tr("edit_hint"))
@@ -90,19 +120,38 @@ class EditorPage(QWidget):
         row.addWidget(self.file_label, 1)
         box.addLayout(row)
 
+        self.big_pic = QLabel()
+        self.big_pic.setFixedSize(BIG_W, BIG_H)
+        self.big_pic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.big_pic.setStyleSheet("background: #0f141d; border: 1px solid #24324a; border-radius: 6px;")
+        row = QHBoxLayout()
+        row.addStretch()
+        row.addWidget(self.big_pic)
+        row.addStretch()
+        box.addLayout(row)
+        self.timeline = Timeline()
+        self.timeline.changed.connect(self.timeline_moved)
+        self.timeline.scrubbed.connect(self.timeline_scrubbed)
+        box.addWidget(self.timeline)
+
         grid = QGridLayout()
         grid.setHorizontalSpacing(16)
         self.start_spin = self.time_spin()
         self.end_spin = self.time_spin()
-        self.start_pic = self.preview_label()
+        self.start_pic = self.preview_label()  # früher: zwei kleine Bilder (Anfang / Ende) – jetzt große Vorschau
         self.end_pic = self.preview_label()
-        grid.addWidget(QLabel(tr("edit_start")), 0, 0)
-        grid.addWidget(self.start_spin, 0, 1)
-        grid.addWidget(QLabel(tr("edit_end")), 0, 2)
-        grid.addWidget(self.end_spin, 0, 3)
-        grid.addWidget(self.start_pic, 1, 0, 1, 2)
-        grid.addWidget(self.end_pic, 1, 2, 1, 2)
-        grid.setColumnStretch(4, 1)
+        self.trim_play = QPushButton(tr("edit_meme_play"))
+        self.trim_play.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.trim_play.setMinimumWidth(130)
+        self.trim_play.clicked.connect(self.toggle_trim_play)
+        grid.addWidget(self.trim_play, 0, 0)
+        grid.addWidget(QLabel(tr("edit_start")), 0, 1)
+        grid.addWidget(self.start_spin, 0, 2)
+        grid.addWidget(QLabel(tr("edit_end")), 0, 3)
+        grid.addWidget(self.end_spin, 0, 4)
+        # grid.addWidget(self.start_pic, 1, 0, 1, 2)
+        # grid.addWidget(self.end_pic, 1, 2, 1, 2)
+        grid.setColumnStretch(5, 1)
         box.addLayout(grid)
         self.start_spin.valueChanged.connect(lambda _: self.times_changed("start"))
         self.end_spin.valueChanged.connect(lambda _: self.times_changed("end"))
@@ -131,7 +180,9 @@ class EditorPage(QWidget):
     @staticmethod
     def time_spin() -> QDoubleSpinBox:
         spin = QDoubleSpinBox()
-        spin.setDecimals(1)
+        # spin.setDecimals(1)
+        # spin.setSingleStep(0.1)
+        spin.setDecimals(editor.TRIM_DECIMALS)  # 0,01 s genau – Pfeile springen ein Bild weiter (open_file)
         spin.setSingleStep(0.1)
         spin.setSuffix(" s")
         spin.setRange(0, 0)
@@ -162,22 +213,45 @@ class EditorPage(QWidget):
     def open_file(self, path: Path):
         """Datei zum Kürzen laden (auch aus der Galerie: ✂ Bearbeiten)."""
         self.trim_status.clear()
+        self.stop_trim_play()
         try:
-            length = editor.duration(path)
+            # length = editor.duration(path)
+            info = editor.probe(path)
+            length = info["duration"]
         except Exception as e:  # noqa: BLE001 – kaputte Datei / ffprobe fehlt
             self.src, self.length = None, 0.0
+            self.timeline.set_length(0)  # alter Filmstreifen weg
+            self.frames = []
             self.file_label.setText(tr("conv_no_ffmpeg") if str(e) == "ffmpeg" else f"{tr('edit_failed')}: {e}")
             self.sync_trim()
             return
         self.src, self.length = path, length
-        self.file_label.setText(f"{path.name}  ·  {length:.1f} s")
+        # self.file_label.setText(f"{path.name}  ·  {length:.1f} s")
+        self.file_label.setText(f"{path.name}  ·  {length:.2f} s")
+        digits = editor.TRIM_DECIMALS
+        step = frame_step(info["fps"])
         for spin in (self.start_spin, self.end_spin):
             spin.blockSignals(True)
-            spin.setRange(0, round(length, 1))
+            # spin.setRange(0, round(length, 1))
+            spin.setRange(0, round(length, digits))
+            spin.setSingleStep(step)
         self.start_spin.setValue(0)
-        self.end_spin.setValue(round(length, 1))
+        # self.end_spin.setValue(round(length, 1))
+        self.end_spin.setValue(round(length, digits))
         for spin in (self.start_spin, self.end_spin):
             spin.blockSignals(False)
+        # self.timeline.set_length(round(length, 1))
+        self.timeline.set_length(round(length, digits))
+        self.frames, self.scrub_t, self.last_moved = [], None, "start"
+        self.file_ticket += 1
+        ticket, src = self.file_ticket, path
+        out = self.tmp / f"strip_{ticket}.png"
+
+        def work():  # Hintergrund – KEINE Widgets anfassen!
+            if editor.filmstrip(src, out, length):
+                safe_emit(self.signals, "strip", str(out), ticket)
+
+        threading.Thread(target=work, daemon=True).start()
         self.sync_trim()
         self.load_previews()
 
@@ -189,46 +263,158 @@ class EditorPage(QWidget):
                 self.end_spin.setValue(min(self.length, start + editor.MIN_LEN_S))
             else:
                 self.start_spin.setValue(max(0.0, end - editor.MIN_LEN_S))
+        self.last_moved, self.scrub_t = which, None
+        self.timeline.set_range(self.start_spin.value(), self.end_spin.value())
         self.sync_trim()
         self.preview_timer.start()
+
+    def timeline_moved(self, which: str, t: float):
+        """🎞 Griff gezogen → Zahlenfeld (das prüft Mindestlänge und schiebt die Vorschau an)."""
+        spin = self.start_spin if which == "start" else self.end_spin
+        # spin.setValue(round(t, 1))
+        spin.setValue(round(t, editor.TRIM_DECIMALS))
+
+    def timeline_scrubbed(self, t: float):
+        """🎞 Neben die Griffe geklickt → Bild an dieser Stelle zeigen."""
+        if self.playing:
+            self.stop_trim_play()
+        self.scrub_t = t
+        self.timeline.set_playhead(t)
+        self.preview_timer.start()
+
+    def on_strip(self, png: str, ticket: int):
+        if ticket == self.file_ticket:
+            self.timeline.set_strip(QPixmap(png), editor.STRIP_COUNT)
 
     def sync_trim(self):
         ready = self.src is not None and convert.ffmpeg() is not None
         for w in (self.start_spin, self.end_spin, self.trim_btn):
             w.setEnabled(ready)
         self.trim_shrink.setVisible(self.src is not None and editor.is_gif(self.src))
+        self.trim_play.setEnabled(ready)
+        self.timeline.setEnabled(self.src is not None)
         if self.src is not None:
             keep = self.end_spin.value() - self.start_spin.value()
-            self.trim_btn.setText(tr("edit_trim_start") + f"  ({self.length:.1f} → {keep:.1f} s)")
+            # self.trim_btn.setText(tr("edit_trim_start") + f"  ({self.length:.1f} → {keep:.1f} s)")
+            self.trim_btn.setText(tr("edit_trim_start") + f"  ({self.length:.2f} → {keep:.2f} s)")
         else:
             self.trim_btn.setText(tr("edit_trim_start"))
         if convert.ffmpeg() is None:
             self.trim_status.setText(tr("conv_no_ffmpeg"))
 
     def load_previews(self):
-        if self.src is None:
+        if self.src is None or self.playing:
             return
         self.preview_ticket += 1
         ticket, src = self.preview_ticket, self.src
         # Ende: ein Stück vor dem Schluss, sonst gibt es dort kein Bild mehr
-        times = {"start": self.start_spin.value(), "end": max(0.0, self.end_spin.value() - 0.05)}
+        # times = {"start": self.start_spin.value(), "end": max(0.0, self.end_spin.value() - 0.05)}
+        if self.scrub_t is not None:
+            times = {"scrub": min(self.scrub_t, max(0.0, self.length - 0.05))}
+        elif self.last_moved == "end":
+            times = {"end": max(0.0, self.end_spin.value() - 0.05)}
+        else:
+            times = {"start": self.start_spin.value()}
 
         def work():  # Hintergrund – KEINE Widgets anfassen!
             for which, t in times.items():
                 out = self.tmp / f"{which}_{ticket}.png"
                 if editor.frame_png(src, t, out):
-                    self.signals.preview.emit(which, str(out), ticket)
+                    safe_emit(self.signals, "preview", which, str(out), ticket)
 
         threading.Thread(target=work, daemon=True).start()
 
     def on_preview(self, which: str, png: str, ticket: int):
-        if ticket != self.preview_ticket:
+        if ticket != self.preview_ticket or self.playing:
             return  # veraltet – die Zahlen haben sich inzwischen geändert
-        pic = self.start_pic if which == "start" else self.end_pic
+        # pic = self.start_pic if which == "start" else self.end_pic
+        pic = self.big_pic
         pix = QPixmap(png)
         if not pix.isNull():
             pic.setPixmap(pix.scaled(pic.size(), Qt.AspectRatioMode.KeepAspectRatio,
                                      Qt.TransformationMode.SmoothTransformation))
+
+    # ------------------------------------------------------------------ ✂ ▶ Abspielen
+    def toggle_trim_play(self):
+        """▶ nur den gewählten Teil in Schleife abspielen – ⏸ Stopp. Videos werden dafür einmal zum kleinen GIF."""
+        if self.playing:
+            self.stop_trim_play()
+            return
+        if self.src is None:
+            return
+        if self.frames:
+            self.start_trim_play()
+            return
+        self.trim_play.setEnabled(False)
+        self.trim_play.setText(tr("edit_busy"))
+        ticket, src, length = self.file_ticket, self.src, self.length
+        out = self.tmp / f"play_{ticket}.gif"
+
+        def work():  # Hintergrund – KEINE Widgets anfassen!
+            path = src
+            if not editor.is_gif(src):
+                info = editor.probe(src)
+                fps = editor.trim_preview_fps(length)
+                if not editor.preview_gif(src, out, editor.fit(info["w"], info["h"], BIG_W), fps, length + 1):
+                    safe_emit(self.signals, "frames", [], ticket)
+                    return
+                path = out
+            safe_emit(self.signals, "frames", load_frames(str(path)), ticket)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def on_frames(self, frames: list, ticket: int):
+        self.trim_play.setEnabled(True)
+        self.trim_play.setText(tr("edit_meme_play"))
+        if ticket != self.file_ticket:
+            return
+        if not frames:
+            self.trim_status.setText(tr("edit_failed"))
+            return
+        self.frames = frames
+        self.start_trim_play()
+
+    def frame_at(self, t: float) -> int:
+        """Index des Bildes, das bei Sekunde t zu sehen ist."""
+        index = 0
+        for i, (_img, start) in enumerate(self.frames):
+            if start <= t + 1e-6:
+                index = i
+            else:
+                break
+        return index
+
+    def start_trim_play(self):
+        self.playing = True
+        self.trim_play.setText(tr("edit_meme_stop"))
+        self.frame_i = self.frame_at(self.start_spin.value())
+        self.show_frame()
+
+    def next_frame(self):
+        if not self.playing or not self.frames:
+            return
+        self.frame_i += 1
+        end = self.end_spin.value()
+        if self.frame_i >= len(self.frames) or self.frames[self.frame_i][1] >= end:
+            self.frame_i = self.frame_at(self.start_spin.value())  # Schleife: zurück zum Anfang
+        self.show_frame()
+
+    def show_frame(self):
+        img, t = self.frames[self.frame_i]
+        self.big_pic.setPixmap(QPixmap.fromImage(img).scaled(self.big_pic.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                                                             Qt.TransformationMode.SmoothTransformation))
+        self.timeline.set_playhead(t)
+        nxt = self.frames[self.frame_i + 1][1] if self.frame_i + 1 < len(self.frames) else t + 0.1
+        self.play_timer.start(max(10, round((nxt - t) * 1000)))
+
+    def stop_trim_play(self):
+        if not self.playing:
+            return
+        self.playing = False
+        self.play_timer.stop()
+        self.trim_play.setText(tr("edit_meme_play"))
+        self.timeline.set_playhead(None)
+        self.load_previews()
 
     def start_trim(self):
         if self.src is None or not self.src.is_file():
@@ -240,9 +426,9 @@ class EditorPage(QWidget):
 
         def work():  # Hintergrund – KEINE Widgets anfassen!
             try:
-                self.signals.done.emit("trim", editor.trim(src, start, end, shrink))
+                safe_emit(self.signals, "done", "trim", editor.trim(src, start, end, shrink))
             except Exception as e:  # noqa: BLE001
-                self.signals.failed.emit("trim", str(e))
+                safe_emit(self.signals, "failed", "trim", str(e))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -373,11 +559,11 @@ class EditorPage(QWidget):
 
         def work():  # Hintergrund – KEINE Widgets anfassen!
             try:
-                self.signals.done.emit("merge", editor.merge(files, as_gif, fps, side, shrink))
+                safe_emit(self.signals, "done", "merge", editor.merge(files, as_gif, fps, side, shrink))
             except editor.TooLong as e:
-                self.signals.failed.emit("merge", tr("edit_too_long", max=e.args[1]))
+                safe_emit(self.signals, "failed", "merge", tr("edit_too_long", max=e.args[1]))
             except Exception as e:  # noqa: BLE001
-                self.signals.failed.emit("merge", str(e))
+                safe_emit(self.signals, "failed", "merge", str(e))
 
         threading.Thread(target=work, daemon=True).start()
 

@@ -9,6 +9,7 @@ import json
 
 from core.paths import CONFIG_DIR
 from core.convert import DEFAULTS as CONVERT_DEFAULTS
+from core.editor import DEFAULTS as EDITOR_DEFAULTS
 from core.output import DEFAULTS as OUTPUT_DEFAULTS
 from core.translation import DEFAULTS as TRANSLATION_DEFAULTS
 
@@ -34,6 +35,7 @@ DEFAULTS = {
     **TRANSLATION_DEFAULTS,  # tr_… Einstellungen (Optionen → Übersetzung)
     **OUTPUT_DEFAULTS,       # out_… 📡 OSC / 📄 Textdatei (Optionen → Übersetzung → Ausgabe)
     **CONVERT_DEFAULTS,      # conv_… 🔄 Converter (Video → GIF, 🗜 Komprimieren)
+    **EDITOR_DEFAULTS,       # meme_… 🖼 Editor → Meme (Schrift, Rand)
 }
 
 

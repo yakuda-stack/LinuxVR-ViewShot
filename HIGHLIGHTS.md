@@ -3,6 +3,11 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.1.9 – 2026-12-10
+
+- **🎞 Trim with a timeline:** drag start and end on a film strip, ▶ plays just that part in a loop.
+- **🖼 Make memes:** the ✂ Editor has a new **🖼 Meme** card – border with text (like Discord memes), text and images right on the GIF, drag them where you want. Impact font by default.
+
 ## v1.1.8 – 2026-12-09
 
 - **🎥 One Timer button:** in the VR panel the length is now **⏱ Timer: 10 s ▸** – tap it and pick 5 / 10 / 15 s, ✋ manual or ♾ endless from a list, instead of five small buttons.
