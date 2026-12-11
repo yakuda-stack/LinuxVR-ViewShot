@@ -1,6 +1,9 @@
 # Changelog
 
 
+## [v1.2.1] – 2026-12-11
+- **Fix: tests on GitHub** – the newer Rust (1.100) has a new clippy rule (`chunks_exact_to_as_chunks`), so the Rust check failed. The recording display in VR now uses `as_chunks_mut::<4>()` instead of `chunks_exact_mut(4)` – works the same (`layer/src/hud.rs` `render()`). Nothing changes for you; the AUR build works again with the newest Rust
+
 ## [v1.2.0] – 2026-12-10
 - **🧭 Tour through the app** (like in Yakuda Connect): step by step it switches to every page/tab, frames the part with a **golden border** and a pulsing **ⓘ**, and a card explains it (← Back / Next → / End tour, Esc ends it too). Step 1 has the **language flags** – the whole app switches right away. 13 steps: install & status, how it works in VR, last photo & translation, gallery, converter, trim & join, meme, Options General / Shot / VR, the VR panel, translation setup. Offered **once** after the welcome on the first start (and once for existing users after this update), and any time via **Options → General → 🧭 Start tour**. Everything stays inside the main window, so it works in WayVR too. Own pictures per step: `UI/assets/tour/<id>.png` (`UI/ui/tour.py`, `UI/core/tour_steps.py`, `ui.json` key `tour_asked`)
 - **🎨 Light theme:** *Options → General → Design* – **🌙 Dark** (default, as before), **☀ Light** or **💻 System** (follows the desktop, also when you switch it while the app is open). Switches right away, no restart. Picture previews and timelines stay dark (`UI/ui/style.py` `LIGHT` / `theme_style()`, `UI/ui/mainwindow.py`, `UI/ui/pages/options_page.py`, `ui.json` key `theme`)

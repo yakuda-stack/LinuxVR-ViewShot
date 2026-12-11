@@ -3,6 +3,10 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.2.1 – 2026-12-11
+
+- **Fix:** builds cleanly again with the newest Rust (AUR).
+
 ## v1.2.0 – 2026-12-10
 
 - **🧭 Tour:** a guided tour shows you every part of the app – on the first start or any time in Options → General.

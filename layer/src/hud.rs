@@ -206,7 +206,8 @@ pub fn render(segments: &[(String, [u8; 3])], bgr: bool) -> (u32, u32, Vec<u8>) 
         }
     }
     if bgr {
-        for p in px.chunks_exact_mut(4) {
+        // for p in px.chunks_exact_mut(4) {
+        for p in px.as_chunks_mut::<4>().0 {
             p.swap(0, 2);
         }
     }
