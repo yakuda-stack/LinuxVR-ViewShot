@@ -31,6 +31,7 @@ Good news / Gute Nachricht: `daemon/` already does most of `UI/core/` in Rust.
 | pkginstall.py, osinfo.py, terminal.py | – | ❌ |
 | layer_install.py, sort_folder.py | – | ❌ |
 | version.py | Cargo.toml version | 🟡 |
+| tour_steps.py + ui/tour.py (🧭 Tour) | – | ❌ Slint: same steps, golden frame + ⓘ + card / gleiche Schritte |
 
 ## 2. Desktop UI / Desktop-Oberfläche
 

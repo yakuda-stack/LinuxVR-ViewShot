@@ -1271,6 +1271,8 @@ def test_welcome_on_first_start(tmp_path, monkeypatch):
     monkeypatch.setattr(win.main_page, "run_install", lambda: installs.append(1))
     monkeypatch.setattr(welcome, "needs_install", lambda: True)
     monkeypatch.setattr(welcome, "ask", lambda _w, _t, text, buttons: (shown.append((text, buttons)), 0)[1])
+    from ui import tour
+    monkeypatch.setattr(tour, "ask", lambda _w: False)
     welcome.run(win)
     assert [b for _t, b in shown] == [[welcome.tr("welcome_next")],
                                       [welcome.tr("welcome_install_now"), welcome.tr("welcome_later")],
@@ -1284,6 +1286,12 @@ def test_welcome_on_first_start(tmp_path, monkeypatch):
     monkeypatch.setattr(welcome, "needs_install", lambda: False)
     welcome.run(win)
     assert len(shown) == 2 and installs == [1]
+    started = []
+    monkeypatch.setattr(tour, "ask", lambda _w: True)
+    monkeypatch.setattr(tour, "start", lambda w: started.append(w))
+    shown.clear()
+    welcome.run(win)
+    assert started == [win] and len(shown) == 1
 
 
 # ------------------------------------------------- 📤 Ausgabe (OSC / Datei)
@@ -2018,3 +2026,59 @@ def test_editor_meme_rotate(tmp_path, monkeypatch):
     card.rotate(-90)
     assert card.rot == 180 and card.size == (320, 180)
     del out
+
+
+def test_editor_meme_text_sizes(tmp_path, monkeypatch):
+    """🖼 Größe neben jedem Text: oben / unten getrennt, Text fürs Bild auch (Mausrad hält das Feld aktuell)."""
+    monkeypatch.setenv("VIEWSHOT_OUTPUT_DIR", str(tmp_path))
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from core import config
+    from ui.pages.editor_page import EditorPage
+    monkeypatch.setattr(config, "save", lambda cfg: None)
+    card = EditorPage(dict(config.DEFAULTS)).meme
+    card.size = (400, 300)
+    card.bar_combo.setCurrentIndex(card.bar_combo.findData("both"))
+    card.top_edit.setText("oben")
+    card.bottom_edit.setText("unten")
+    top, bottom = card.top_h, card.bottom_h
+    card.top_size.setValue(30)                                   # oben riesig
+    assert card.top_h > top and card.bottom_h == bottom
+    assert card.bar_texts["top"].font.pixelSize() == 120 and card.bar_texts["bottom"].font.pixelSize() == 36
+    card.bottom_size.setValue(4)                                 # unten klein
+    assert card.bar_texts["bottom"].font.pixelSize() == 16
+    card.text_size.setValue(20)
+    card.text_edit.setText("Headpats")                           # neuer Text in 20 %
+    item = card.current
+    assert item.font.pixelSize() == 80
+    card.text_size.setValue(5)                                   # ändert den aktuellen Text
+    assert item.font.pixelSize() == 20
+    card.resize_item(item, 2.0)                                  # Mausrad → Feld zieht mit
+    assert card.text_size.value() == 10
+    assert card.top_size.isVisible() is not None
+    card.bar_combo.setCurrentIndex(card.bar_combo.findData("none"))
+    assert card.top_size.isHidden() and card.bottom_size.isHidden()
+
+
+def test_editor_join_cuts():
+    from core import editor
+    cmd = editor.merge_command("ffmpeg", [Path("a.gif"), Path("b.mp4")], Path("o"), False, (320, 240), 30,
+                               [(0.5, 2.0), (0.0, 3.0)])
+    assert cmd[5:11] == ["-ss", "0.500", "-t", "1.500", "-i", "a.gif"]
+    assert cmd[11:17] == ["-ss", "0.000", "-t", "3.000", "-i", "b.mp4"]
+    plain = editor.merge_command("ffmpeg", [Path("a.gif")], Path("o"), True, (320, 240), 12)
+    assert "-ss" not in plain
+
+
+def test_tour_steps_have_texts():
+    from core import i18n
+    from core.tour_steps import STEPS
+    ids = [s["id"] for s in STEPS]
+    assert len(ids) == len(set(ids)) and STEPS[0]["action"] == "language"
+    for lang in i18n.LANGUAGES:
+        i18n.set_language(lang)
+        for sid in ids:
+            for part in ("title", "text"):
+                key = f"tour_{sid}_{part}"
+                assert i18n.tr(key) != key
+    i18n.set_language("de")

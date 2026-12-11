@@ -33,6 +33,7 @@ from core import translators as T
 from core.custom_translator import LIBRE_EXAMPLE
 from core.i18n import tr
 from core.version import VERSION
+from ui.style import THEMES
 from ui.widgets import LANGUAGES, fill_methods, flag_icon, make_card, open_path, page_title, select_data
 
 DISCORD_URL = "https://discord.gg/ShNKvvZu74"
@@ -122,6 +123,8 @@ def desktop_shot_commands(packages: list[str]) -> str:
 class OptionsPage(QWidget):
     # Signal an das Hauptfenster: "Sprache wurde geändert" (mit "de"/"en")
     language_changed = pyqtSignal(str)
+    theme_changed = pyqtSignal(str)
+    tour_requested = pyqtSignal()
     # Übersetzungs-Einstellungen geändert → Main-Seite aktualisiert sich
     translation_changed = pyqtSignal()
     # Erkennung (auto/manuell) oder Tasten geändert → Main-Seite passt ihr Dropdown an
@@ -209,11 +212,15 @@ class OptionsPage(QWidget):
         row.addWidget(button("☕  " + tr("kofi"), open_url(DONATE_URL)))
         row.addWidget(button("👥  VRChat Group", open_url(VRCHAT_GROUP_URL)))
         row.addWidget(button("🐙  GitHub", open_url(GITHUB_URL)))
+        self.tour_btn = button("🧭  " + tr("tour_btn"), lambda: self.tour_requested.emit())
+        self.tour_btn.setToolTip(tr("tour_btn_tip"))
+        row.addWidget(self.tour_btn)
         row.addStretch()
         box.addLayout(row)
         lay.addWidget(card)
 
         self.add_language_card(lay)
+        self.add_theme_card(lay)
         self.add_main_page_card(lay)
         self.add_cleanup_card(lay)
 
@@ -955,6 +962,32 @@ class OptionsPage(QWidget):
             btn.setChecked(c == code)  # nochmal auf den gewählten = bleibt gewählt
         if code != self.cfg["language"]:
             self.language_changed.emit(code)
+
+    def add_theme_card(self, lay: QVBoxLayout):
+        card, box = make_card(tr("theme"))
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        self.theme_btns = {}
+        for code in THEMES:
+            btn = QPushButton(tr(f"theme_{code}"))
+            btn.setObjectName("tabbtn")
+            btn.setCheckable(True)
+            btn.setChecked(code == self.cfg.get("theme", "dark"))
+            btn.setMinimumSize(150, 44)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _, c=code: self.pick_theme(c))
+            row.addWidget(btn)
+            self.theme_btns[code] = btn
+        row.addStretch()
+        box.addLayout(row)
+        lay.addWidget(card)
+
+    def pick_theme(self, code: str):
+        for c, btn in self.theme_btns.items():
+            btn.setChecked(c == code)
+        if code != self.cfg.get("theme", "dark"):
+            self.cfg["theme"] = code
+            self.theme_changed.emit(code)
 
     def add_cleanup_card(self, lay: QVBoxLayout):
         """Beim Beenden QR-/Text-Fotos löschen (Standard: aus)."""

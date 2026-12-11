@@ -21,24 +21,32 @@ import itertools
 import threading
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QPointF, QRect, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import (QBrush, QColor, QFont, QFontDatabase, QFontMetricsF, QImage, QMovie, QPainter, QPainterPath,
-                         QPen, QPixmap, QTransform)
-from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QFileDialog, QFontComboBox, QGraphicsItem,
+from PyQt6.QtCore import QObject, QPoint, QPointF, QRect, QRectF, Qt, pyqtSignal
+from PyQt6.QtGui import (QBrush, QColor, QFont, QFontDatabase, QFontMetricsF, QIcon, QImage, QMovie, QPainter,
+                         QPainterPath, QPen, QPixmap, QTransform)
+from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QFileDialog, QFontComboBox, QFrame, QGraphicsItem,
                              QGraphicsObject, QGraphicsPixmapItem, QGraphicsRectItem, QGraphicsScene, QGraphicsView,
-                             QGridLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QPushButton, QSpinBox)
+                             QGridLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QPushButton, QSpinBox,
+                             QToolButton, QWidget)
 
 from core import convert, editor, fonts, paths
 from core.i18n import tr
 from ui.pages.editor_timeline import safe_emit
 from ui.photo_picker import pick_media
-from ui.widgets import make_card
+# from ui.widgets import make_card
+from ui.widgets import make_card, open_path
 
 VIEW_H = 380            # Höhe der Vorschau in der Karte
 BARS = ("none", "top", "bottom", "both")
 BAR_MIN = 0.12          # Rand mindestens so hoch (Anteil der Bildhöhe), auch ohne Text
 BAR_PAD = 0.35          # Abstand Text ↔ Randkante (Anteil der Schriftgröße)
-TEXT_SIZE = 0.10        # neuer Text aufs Bild: Schriftgröße (Anteil der Bildbreite)
+TEXT_SIZE = 0.10        # neuer Text aufs Bild: Schriftgröße (Anteil der Bildbreite) – jetzt Feld neben dem Text
+SIZE_RANGE = (3, 40)    # Größen-Felder neben den Texten: % der Bildbreite
+EDGE_WIDTH = (0, 30, 10)
+EDGE_SOFT = (0, 60, 0)
+SOFT_STEPS = 12
+BAR_STYLE = {"outline": False, "fill": None, "edge": None, "width": EDGE_WIDTH[2], "soft": EDGE_SOFT[2]}
+TEXT_STYLE = {**BAR_STYLE, "outline": True}
 IMAGE_SIZE = 0.25       # neues Bild: so breit (Anteil der Bildbreite)
 WHEEL_STEP = 1.1        # Mausrad: so viel größer/kleiner je Raste
 IMAGE_EXTS = "*.png *.webp *.jpg *.jpeg *.bmp *.gif"
@@ -94,6 +102,9 @@ class MemeText(QGraphicsObject):
         self.font = QFont(font)
         self.fill = QColor(fill)
         self.outline = outline
+        self.edge: QColor | None = None
+        self.edge_width = EDGE_WIDTH[2]
+        self.edge_soft = EDGE_SOFT[2]
         self.wrap = wrap
         self.lines: list[tuple[float, float, str]] = []
         self.path = QPainterPath()
@@ -123,20 +134,61 @@ class MemeText(QGraphicsObject):
         self.update()
 
     def stroke(self) -> float:
-        return max(2.0, self.font.pixelSize() / 10)
+        # return max(2.0, self.font.pixelSize() / 10)
+        if self.edge_width <= 0:
+            return 0.0
+        return max(1.0, self.font.pixelSize() * self.edge_width / 100)
+
+    def soft(self) -> float:
+        return self.font.pixelSize() * self.edge_soft / 100
+
+    def edge_color(self) -> QColor:
+        if self.edge is not None:
+            return QColor(self.edge)
+        return QColor("black") if self.fill.lightness() > 110 else QColor("white")
+
+    def style(self, auto_fill: QColor) -> dict:
+        fill = None if self.fill == auto_fill else self.fill.name(QColor.NameFormat.HexArgb)
+        edge = None if self.edge is None else self.edge.name(QColor.NameFormat.HexArgb)
+        return {"outline": self.outline, "fill": fill, "edge": edge, "width": self.edge_width,
+                "soft": self.edge_soft}
+
+    def style_kw(self, style: dict, auto_fill: QColor) -> dict:
+        return {"outline": bool(style["outline"]), "fill": QColor(style["fill"] or auto_fill),
+                "edge": QColor(style["edge"]) if style["edge"] else None,
+                "edge_width": int(style["width"]), "edge_soft": int(style["soft"])}
+
+    def apply_style(self, style: dict, auto_fill: QColor):
+        self.set(**self.style_kw(style, auto_fill))
 
     def boundingRect(self) -> QRectF:
-        m = self.stroke()
+        # m = self.stroke()
+        m = max(2.0, self.stroke() + self.soft())
         return self.box.adjusted(-m, -m, m, m)
 
     def paint(self, painter: QPainter, _option, _widget=None):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        # if self.outline:
+        #     edge = QColor("black") if self.fill.lightness() > 110 else QColor("white")
+        #     pen = QPen(edge, self.stroke() * 2)
+        #     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        #     painter.strokePath(self.path, pen)
         if self.outline:
-            edge = QColor("black") if self.fill.lightness() > 110 else QColor("white")
-            pen = QPen(edge, self.stroke() * 2)
-            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-            painter.strokePath(self.path, pen)
+            edge = self.edge_color()
+            stroke, soft = self.stroke(), self.soft()
+            if soft > 0:
+                glow = QColor(edge)
+                glow.setAlpha(max(1, round(edge.alpha() * 2.2 / SOFT_STEPS)))
+                for i in range(SOFT_STEPS, 0, -1):
+                    pen = QPen(glow, stroke * 2 + soft * 2 * i / SOFT_STEPS)
+                    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+                    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+                    painter.strokePath(self.path, pen)
+            if stroke > 0:
+                pen = QPen(edge, stroke * 2)
+                pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+                painter.strokePath(self.path, pen)
         # Füllung mit drawText statt Pfad: so kommen auch bunte Emojis mit
         painter.setFont(self.font)
         painter.setPen(self.fill)
@@ -146,6 +198,106 @@ class MemeText(QGraphicsObject):
             painter.setPen(QPen(QColor("#3d7fd9"), 2, Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(self.boundingRect())
+
+
+class StylePopup(QFrame):
+    """⚙ Pop-up neben einem Text: Umrandung an/aus, Text- und Randfarbe, Dicke, Weich, Entfernen."""
+
+    def __init__(self, parent, on_change, on_remove):
+        super().__init__(parent, Qt.WindowType.Popup)
+        self.setFrameShape(QFrame.Shape.StyledPanel)
+        self.setObjectName("card")
+        self.on_change, self.on_remove = on_change, on_remove
+        self.values = dict(BAR_STYLE)
+        self.auto_fill = QColor("white")
+        self.anchor: QWidget | None = None
+        grid = QGridLayout(self)
+        self.outline = QCheckBox(tr("edit_meme_outline"))
+        self.outline.toggled.connect(lambda on: self.changed("outline", on))
+        grid.addWidget(self.outline, 0, 0, 1, 2)
+        self.fill_btn = MemeCard.button(tr("edit_meme_color"), lambda: self.pick("fill"))
+        grid.addWidget(self.fill_btn, 1, 0)
+        grid.addWidget(MemeCard.button(tr("edit_meme_auto"), lambda: self.changed("fill", None)), 1, 1)
+        self.edge_btn = MemeCard.button(tr("edit_meme_edge_color"), lambda: self.pick("edge"))
+        self.edge_btn.setToolTip(tr("edit_meme_edge_color_tip"))
+        grid.addWidget(self.edge_btn, 2, 0)
+        self.edge_auto = MemeCard.button(tr("edit_meme_auto"), lambda: self.changed("edge", None))
+        grid.addWidget(self.edge_auto, 2, 1)
+        self.width_label = QLabel(tr("edit_meme_edge_width"))
+        grid.addWidget(self.width_label, 3, 0)
+        self.width_spin = self.spin(EDGE_WIDTH, "edit_meme_edge_width_tip", "width")
+        grid.addWidget(self.width_spin, 3, 1)
+        self.soft_label = QLabel(tr("edit_meme_edge_soft"))
+        grid.addWidget(self.soft_label, 4, 0)
+        self.soft_spin = self.spin(EDGE_SOFT, "edit_meme_edge_soft_tip", "soft")
+        grid.addWidget(self.soft_spin, 4, 1)
+        self.remove_btn = MemeCard.button("🗑  " + tr("edit_remove"), self.remove)
+        grid.addWidget(self.remove_btn, 5, 0, 1, 2)
+
+    def spin(self, limits, tip: str, key: str) -> QSpinBox:
+        spin = QSpinBox()
+        spin.setRange(limits[0], limits[1])
+        spin.setSuffix(" %")
+        spin.setToolTip(tr(tip))
+        spin.valueChanged.connect(lambda v: self.changed(key, v))
+        return spin
+
+    @staticmethod
+    def swatch(color: QColor) -> QIcon:
+        pix = QPixmap(14, 14)
+        pix.fill(color)
+        return QIcon(pix)
+
+    def open_for(self, anchor: QWidget, style: dict, auto_fill: QColor, can_remove: bool):
+        self.anchor = anchor
+        self.values, self.auto_fill = dict(style), QColor(auto_fill)
+        self.remove_btn.setEnabled(can_remove)
+        self.load()
+        self.show_at_anchor()
+
+    def show_at_anchor(self):
+        if self.anchor is None:
+            return
+        self.adjustSize()
+        self.move(self.anchor.mapToGlobal(QPoint(self.anchor.width() - self.width(), self.anchor.height())))
+        self.show()
+
+    def load(self):
+        for widget, value in ((self.outline, self.values["outline"]), (self.width_spin, self.values["width"]),
+                              (self.soft_spin, self.values["soft"])):
+            widget.blockSignals(True)
+            if isinstance(widget, QCheckBox):
+                widget.setChecked(bool(value))
+            else:
+                widget.setValue(int(value))
+            widget.blockSignals(False)
+        fill = QColor(self.values["fill"] or self.auto_fill)
+        self.fill_btn.setIcon(self.swatch(fill))
+        edge = QColor(self.values["edge"]) if self.values["edge"] else (
+            QColor("black") if fill.lightness() > 110 else QColor("white"))
+        self.edge_btn.setIcon(self.swatch(edge))
+        on = bool(self.values["outline"])
+        for widget in (self.edge_btn, self.edge_auto, self.width_label, self.width_spin, self.soft_label,
+                       self.soft_spin):
+            widget.setEnabled(on)
+
+    def changed(self, key: str, value):
+        self.values[key] = value
+        self.load()
+        self.on_change(dict(self.values))
+
+    def pick(self, key: str):
+        start = QColor(self.values[key] or (self.auto_fill if key == "fill" else "black"))
+        title = tr("edit_meme_color") if key == "fill" else tr("edit_meme_edge_color")
+        color = QColorDialog.getColor(start, self.parentWidget(), title,
+                                      QColorDialog.ColorDialogOption.ShowAlphaChannel)
+        if color.isValid():
+            self.changed(key, color.name(QColor.NameFormat.HexArgb))
+        self.show_at_anchor()
+
+    def remove(self):
+        self.hide()
+        self.on_remove()
 
 
 def movable(item: QGraphicsItem) -> QGraphicsItem:
@@ -341,6 +493,10 @@ class MemeCard:
         self.bottom_h = 0
         self.free: list[QGraphicsItem] = []   # Text und Bilder, die man verschieben kann
         self.current: MemeText | None = None   # Text, den das Eingabefeld gerade ändert
+        self.bar_style = {where: {**BAR_STYLE, **(self.cfg.get(f"meme_{where}_style") or {})}
+                          for where in ("top", "bottom")}
+        self.text_style = {**TEXT_STYLE, **(self.cfg.get("meme_text_style") or {})}
+        self.style_target = "text"
         self.ticket = 0
         self.counter = itertools.count()
         self.signals = MemeSignals()
@@ -446,25 +602,35 @@ class MemeCard:
         self.color_combo.currentIndexChanged.connect(
             lambda _: self.setting_changed("meme_bar_color", self.color_combo.currentData()))
         row.addWidget(self.color_combo)
-        row.addWidget(QLabel(tr("edit_meme_size")))
-        self.size_spin = QSpinBox()
-        self.size_spin.setRange(3, 25)
-        self.size_spin.setSuffix(" %")
-        self.size_spin.setValue(int(self.cfg.get("meme_bar_size", 9)))
-        self.size_spin.valueChanged.connect(lambda v: self.setting_changed("meme_bar_size", v))
-        row.addWidget(self.size_spin)
+        # früher eine Schriftgröße für oben + unten zusammen – jetzt ein Feld neben jedem Text
+        # row.addWidget(QLabel(tr("edit_meme_size")))
+        # self.size_spin = QSpinBox()
+        # self.size_spin.setRange(3, 25)
+        # self.size_spin.setSuffix(" %")
+        # self.size_spin.setValue(int(self.cfg.get("meme_bar_size", 9)))
+        # self.size_spin.valueChanged.connect(lambda v: self.setting_changed("meme_bar_size", v))
+        # row.addWidget(self.size_spin)
         row.addStretch()
         box.addLayout(row)
 
         row = QHBoxLayout()
         self.top_label = QLabel(tr("edit_meme_top_text"))
         self.top_edit = QLineEdit()
+        self.top_size = self.size_box(self.cfg.get("meme_top_size", 9),
+                                      lambda v: self.setting_changed("meme_top_size", v))
         self.bottom_label = QLabel(tr("edit_meme_bottom_text"))
         self.bottom_edit = QLineEdit()
-        for label, edit in ((self.top_label, self.top_edit), (self.bottom_label, self.bottom_edit)):
+        self.bottom_size = self.size_box(self.cfg.get("meme_bottom_size", 9),
+                                         lambda v: self.setting_changed("meme_bottom_size", v))
+        self.top_gear = self.gear("top")
+        self.bottom_gear = self.gear("bottom")
+        for label, edit, size, gear in ((self.top_label, self.top_edit, self.top_size, self.top_gear),
+                                        (self.bottom_label, self.bottom_edit, self.bottom_size, self.bottom_gear)):
             edit.textChanged.connect(lambda _: self.relayout())
             row.addWidget(label)
             row.addWidget(edit, 1)
+            row.addWidget(size)
+            row.addWidget(gear)
         box.addLayout(row)
 
         row = QHBoxLayout()
@@ -499,6 +665,10 @@ class MemeCard:
         self.text_edit.textChanged.connect(self.text_typed)
         self.text_edit.returnPressed.connect(self.new_text)
         row.addWidget(self.text_edit, 1)
+        self.text_size = self.size_box(self.cfg.get("meme_text_size", 10), self.text_size_changed)
+        row.addWidget(self.text_size)
+        self.text_gear = self.gear("text")
+        row.addWidget(self.text_gear)
         # self.add_text_btn = self.button(tr("edit_meme_add_text"), self.add_text)
         self.add_text_btn = self.button(tr("edit_meme_new_text"), self.new_text)
         row.addWidget(self.add_text_btn)
@@ -525,11 +695,12 @@ class MemeCard:
         box.addLayout(row)
 
         row = QHBoxLayout()
-        self.color_btn = self.button(tr("edit_meme_color"), self.pick_color)
-        row.addWidget(self.color_btn)
-        self.outline_check = QCheckBox(tr("edit_meme_outline"))
-        self.outline_check.toggled.connect(self.outline_changed)
-        row.addWidget(self.outline_check)
+        # self.color_btn = self.button(tr("edit_meme_color"), self.pick_color)
+        # row.addWidget(self.color_btn)
+        # self.outline_check = QCheckBox(tr("edit_meme_outline"))
+        # self.outline_check.toggled.connect(self.outline_changed)
+        # row.addWidget(self.outline_check)
+        self.style_popup = StylePopup(self.card, self.style_changed, self.style_remove)
         self.remove_btn = self.button("🗑  " + tr("edit_remove"), self.remove_selected)
         row.addWidget(self.remove_btn)
         row.addStretch()
@@ -549,6 +720,8 @@ class MemeCard:
         self.start_btn.setMinimumHeight(36)
         self.start_btn.clicked.connect(self.start)
         row.addWidget(self.start_btn)
+        folder_btn = self.button("📁  " + tr("open_folder"), lambda: open_path(paths.convert_dir()))
+        row.addWidget(folder_btn)
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -557,6 +730,26 @@ class MemeCard:
 
         self.relayout()
         self.sync()
+
+    def size_box(self, value, slot) -> QSpinBox:
+        """Größen-Feld neben einem Text: % der Bildbreite (3 = klein … 40 = riesig)."""
+        spin = QSpinBox()
+        spin.setRange(*SIZE_RANGE)
+        spin.setSuffix(" %")
+        spin.setPrefix("Aa ")
+        spin.setToolTip(tr("edit_meme_size_tip"))
+        spin.setMinimumWidth(96)
+        spin.setValue(int(value))
+        spin.valueChanged.connect(slot)
+        return spin
+
+    def gear(self, target: str) -> QToolButton:
+        btn = QToolButton()
+        btn.setText("⚙")
+        btn.setToolTip(tr("edit_meme_style_tip"))
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.clicked.connect(lambda _=False: self.open_style(target))
+        return btn
 
     @staticmethod
     def button(text: str, slot) -> QPushButton:
@@ -928,15 +1121,23 @@ class MemeCard:
             return  # ✂ Modus: Szene = ganzes Original, Rand kommt danach
         w, h = self.size
         mode = self.bar_mode()
-        px = round(w * self.size_spin.value() / 100)
-        pad = round(px * BAR_PAD)
+        # px = round(w * self.size_spin.value() / 100)
+        # pad = round(px * BAR_PAD)
         black = self.color_combo.currentData() == "black"
         heights = {}
-        for where, edit in (("top", self.top_edit), ("bottom", self.bottom_edit)):
+        pads = {}
+        for where, edit, size in (("top", self.top_edit, self.top_size), ("bottom", self.bottom_edit, self.bottom_size)):
+            px = round(w * size.value() / 100)
+            # pad = pads[where] = round(px * BAR_PAD)
+            style = self.bar_style[where]
+            edge = px * (int(style["width"]) + int(style["soft"])) / 100 if style["outline"] else 0
+            pad = pads[where] = round(px * BAR_PAD + edge)
             on = mode in (where, "both")
             text = self.bar_texts[where]
-            text.set(text=edit.text(), font=self.base_font(px), fill=QColor("white" if black else "black"),
-                     outline=False, wrap=float(max(10, w - 2 * pad)))
+            # text.set(text=edit.text(), font=self.base_font(px), fill=QColor("white" if black else "black"),
+            #          outline=False, wrap=float(max(10, w - 2 * pad)))
+            text.set(text=edit.text(), font=self.base_font(px), wrap=float(max(10, w - 2 * pad)),
+                     **text.style_kw(style, QColor("white" if black else "black")))
             bar_h = 0
             if on:
                 bar_h = max(round(text.box.height()) + 2 * pad, round(h * BAR_MIN))
@@ -959,13 +1160,18 @@ class MemeCard:
             rect.setBrush(QBrush(fill))
             rect.setVisible(heights[where] > 0)
             text.setVisible(heights[where] > 0)
-            text.setPos(pad, y + (heights[where] - text.box.height()) / 2)
+            # text.setPos(pad, y + (heights[where] - text.box.height()) / 2)
+            text.setPos(pads[where], y + (heights[where] - text.box.height()) / 2)
         self.scene.setSceneRect(QRectF(0, 0, w, total))
         self.view.fit()
         self.top_label.setVisible(mode in ("top", "both"))
         self.top_edit.setVisible(mode in ("top", "both"))
+        self.top_size.setVisible(mode in ("top", "both"))
+        self.top_gear.setVisible(mode in ("top", "both"))
         self.bottom_label.setVisible(mode in ("bottom", "both"))
         self.bottom_edit.setVisible(mode in ("bottom", "both"))
+        self.bottom_size.setVisible(mode in ("bottom", "both"))
+        self.bottom_gear.setVisible(mode in ("bottom", "both"))
 
     def add_text(self):
         text = self.text_edit.text().strip()
@@ -974,6 +1180,7 @@ class MemeCard:
             return
         w, h = self.size
         item = movable(MemeText(text, self.base_font(round(w * TEXT_SIZE)), QColor("white"), True))
+        item.apply_style(self.text_style, QColor("white"))
         item.setPos((w - item.box.width()) / 2, self.top_h + h * 0.75 - item.box.height() / 2)
         self.add_item(item)
         self.text_edit.clear()
@@ -998,11 +1205,24 @@ class MemeCard:
         if not text.strip():
             return
         w, h = self.size
-        item = movable(MemeText(text, self.base_font(round(w * TEXT_SIZE)), QColor("white"), True))
+        # item = movable(MemeText(text, self.base_font(round(w * TEXT_SIZE)), QColor("white"), True))
+        item = movable(MemeText(text, self.base_font(round(w * self.text_size.value() / 100)), QColor("white"), True))
+        item.apply_style(self.text_style, QColor("white"))
         self.current = item
         self.add_item(item)
         self.place(2, 1, [item])
         self.text_edit.setFocus()
+
+    def text_size_changed(self, pct: int):
+        """Größen-Feld neben „Text fürs Bild“: gewählte Texte (sonst der aktuelle) so groß – Mitte bleibt."""
+        self.page.save("meme_text_size", pct)
+        texts = [i for i in self.selected() if isinstance(i, MemeText)]
+        if not texts and self.current in self.free:
+            texts = [self.current]
+        px = max(4, round(self.size[0] * pct / 100))
+        for item in texts:
+            if item.font.pixelSize() != px:
+                self.resize_item(item, px / max(item.font.pixelSize(), 1))
 
     def place(self, row: int, col: int, items: list[QGraphicsItem] | None = None):
         """Gewählte Texte/Bilder an eine Stelle im Bild (nicht in den Rand): Zeile oben/mitte/unten, Spalte links/mitte/rechts."""
@@ -1051,6 +1271,10 @@ class MemeCard:
         before = item.sceneBoundingRect().center()
         if isinstance(item, MemeText):
             item.set(font=self.base_font(round(item.font.pixelSize() * factor)))
+            if item is self.current:  # Mausrad → Größen-Feld zeigt die neue Größe
+                self.text_size.blockSignals(True)
+                self.text_size.setValue(round(item.font.pixelSize() * 100 / max(self.size[0], 1)))
+                self.text_size.blockSignals(False)
         else:
             item.setScale(max(0.01, item.scale() * factor))
         shift = before - item.sceneBoundingRect().center()
@@ -1097,9 +1321,52 @@ class MemeCard:
             if isinstance(item, MemeText):
                 item.set(outline=on)
 
+    def target_texts(self) -> list[MemeText]:
+        texts = [i for i in self.selected() if isinstance(i, MemeText)]
+        if not texts and self.current in self.free:
+            texts = [self.current]
+        return texts
+
+    def bar_fill(self) -> QColor:
+        return QColor("white" if self.color_combo.currentData() == "black" else "black")
+
+    def open_style(self, target: str):
+        self.style_target = target
+        if target == "text":
+            texts = self.target_texts()
+            style = texts[0].style(QColor("white")) if texts else self.text_style
+            self.style_popup.open_for(self.text_gear, style, QColor("white"), bool(texts))
+            return
+        edit = self.top_edit if target == "top" else self.bottom_edit
+        gear = self.top_gear if target == "top" else self.bottom_gear
+        self.style_popup.open_for(gear, self.bar_style[target], self.bar_fill(), bool(edit.text()))
+
+    def style_changed(self, style: dict):
+        target = self.style_target
+        if target == "text":
+            self.text_style = style
+            self.page.save("meme_text_style", style)
+            for item in self.target_texts():
+                item.apply_style(style, QColor("white"))
+            return
+        self.bar_style[target] = style
+        self.page.save(f"meme_{target}_style", style)
+        self.relayout()
+
+    def style_remove(self):
+        target = self.style_target
+        if target == "text":
+            for item in self.target_texts():
+                self.free.remove(item)
+                self.scene.removeItem(item)
+            self.new_text()
+            self.sync()
+            return
+        (self.top_edit if target == "top" else self.bottom_edit).clear()
+
     def sync_selection(self):
         try:
-            self.color_btn.isEnabled()
+            self.remove_btn.isEnabled()
         except RuntimeError:
             return  # Knöpfe schon gelöscht (App beendet)
         texts = [i for i in self.selected() if isinstance(i, MemeText)]
@@ -1108,14 +1375,17 @@ class MemeCard:
             self.text_edit.blockSignals(True)
             self.text_edit.setText(texts[0].text)
             self.text_edit.blockSignals(False)
+            self.text_size.blockSignals(True)
+            self.text_size.setValue(round(texts[0].font.pixelSize() * 100 / max(self.size[0], 1)))
+            self.text_size.blockSignals(False)
         for btn in self.place_btns:
             btn.setEnabled(bool(self.selected()) or self.current in self.free)
-        self.color_btn.setEnabled(bool(texts))
-        self.outline_check.setEnabled(bool(texts))
-        if texts:
-            self.outline_check.blockSignals(True)
-            self.outline_check.setChecked(texts[0].outline)
-            self.outline_check.blockSignals(False)
+        # self.color_btn.setEnabled(bool(texts))
+        # self.outline_check.setEnabled(bool(texts))
+        # if texts:
+        #     self.outline_check.blockSignals(True)
+        #     self.outline_check.setChecked(texts[0].outline)
+        #     self.outline_check.blockSignals(False)
         self.remove_btn.setEnabled(bool(self.selected()))
 
     def sync(self):

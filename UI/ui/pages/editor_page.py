@@ -14,6 +14,7 @@ Reihenfolge der Karten: ✂ Kürzen · 🖼 Meme & Zuschneiden · 🔗 Zusammenf
 Die Arbeit macht core/editor.py (ffmpeg) im Hintergrund-Thread – Ergebnisse per Signal.
 """
 
+import itertools
 import tempfile
 import threading
 from pathlib import Path
@@ -26,7 +27,8 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, 
 from core import config, convert, editor, paths
 from core.i18n import tr
 from ui.pages.editor_meme import MemeCard
-from ui.pages.editor_timeline import Timeline, load_frames, safe_emit
+# from ui.pages.editor_timeline import Timeline, load_frames, safe_emit
+from ui.pages.editor_timeline import ClipStrip, Timeline, load_frames, safe_emit
 from ui.photo_picker import pick_media
 from ui.widgets import WARN_COLOR, make_card, open_path, page_title
 
@@ -50,6 +52,8 @@ class Signals(QObject):
     frames = pyqtSignal(list, int)       # ▶ [(QImage, Sekunde)], Nummer der Datei
     done = pyqtSignal(str, dict)         # ("trim"/"merge", Ergebnis)
     failed = pyqtSignal(str, str)        # ("trim"/"merge", Fehlertext)
+    clip_strip = pyqtSignal(int, str)
+    seq_frames = pyqtSignal(int, list, int)
 
 
 class EditorPage(QWidget):
@@ -67,6 +71,14 @@ class EditorPage(QWidget):
         self.signals.preview.connect(self.on_preview)
         self.signals.strip.connect(self.on_strip)
         self.signals.frames.connect(self.on_frames)
+        self.signals.clip_strip.connect(self.on_clip_strip)
+        self.signals.seq_frames.connect(self.on_seq_frames)
+        self.seq: list[dict] | None = None
+        self.seq_pos = 0
+        self.seq_ticket = 0
+        self.clips: list[dict] = []
+        self.clip_i = -1
+        self.clip_ids = itertools.count()
         self.file_ticket = 0          # zählt hoch je geöffneter Datei (alte Hintergrund-Ergebnisse verwerfen)
         self.last_moved = "start"     # welcher Griff zuletzt bewegt wurde → dessen Bild in der Vorschau
         self.scrub_t: float | None = None  # daneben geklickt → Bild an dieser Stelle
@@ -86,7 +98,7 @@ class EditorPage(QWidget):
         # layout.addWidget(self.build_merge_card())
         self.meme = MemeCard(self)
         layout.addWidget(self.meme.card)
-        layout.addWidget(self.build_merge_card())  # 🔗 unten – wird am seltensten gebraucht
+        # layout.addWidget(self.build_merge_card())  # 🔗 unten – wird am seltensten gebraucht
 
         foot = QHBoxLayout()
         hint = QLabel(tr("edit_hint"))
@@ -100,20 +112,20 @@ class EditorPage(QWidget):
         layout.addLayout(foot)
         layout.addStretch()
         self.sync_trim()
-        self.sync_merge()
+        # self.sync_merge()
 
     # ------------------------------------------------------------------ ✂ Kürzen
     def build_trim_card(self) -> QWidget:
         card, box = make_card(tr("edit_trim_card"))
         row = QHBoxLayout()
-        pick = QPushButton(tr("edit_pick"))
-        pick.setCursor(Qt.CursorShape.PointingHandCursor)
-        pick.clicked.connect(self.pick_file)
-        row.addWidget(pick)
-        gallery = QPushButton(tr("edit_from_gallery"))
-        gallery.setCursor(Qt.CursorShape.PointingHandCursor)
-        gallery.clicked.connect(self.pick_from_gallery)
-        row.addWidget(gallery)
+        # pick = QPushButton(tr("edit_pick"))
+        # pick.setCursor(Qt.CursorShape.PointingHandCursor)
+        # pick.clicked.connect(self.pick_file)
+        # row.addWidget(pick)
+        # gallery = QPushButton(tr("edit_from_gallery"))
+        # gallery.setCursor(Qt.CursorShape.PointingHandCursor)
+        # gallery.clicked.connect(self.pick_from_gallery)
+        # row.addWidget(gallery)
         self.file_label = QLabel(tr("edit_none"))
         self.file_label.setObjectName("dim")
         self.file_label.setWordWrap(True)
@@ -156,6 +168,35 @@ class EditorPage(QWidget):
         self.start_spin.valueChanged.connect(lambda _: self.times_changed("start"))
         self.end_spin.valueChanged.connect(lambda _: self.times_changed("end"))
 
+        box.addWidget(self.dim(tr("edit_clips_hint", gif=editor.GIF_MAX_S, video=editor.VIDEO_MAX_S // 60)))
+        self.clip_strip = ClipStrip()
+        self.clip_strip.selected.connect(self.select_clip)
+        self.clip_strip.reordered.connect(self.on_reordered)
+        self.clip_strip.add_requested.connect(self.add_clip_file)
+        box.addWidget(self.clip_strip)
+        row = QHBoxLayout()
+        self.clip_btns = {}
+        for key, text, slot in (("add", tr("edit_add_video"), self.add_clip_file),
+                                ("gallery", "🖼  " + tr("edit_gallery_short"), self.add_clip_gallery),
+                                ("left", "◀", lambda: self.move_clip(-1)), ("right", "▶", lambda: self.move_clip(1)),
+                                ("remove", "✕  " + tr("edit_remove"), self.remove_clip)):
+            btn = QPushButton(text)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(slot)
+            row.addWidget(btn)
+            self.clip_btns[key] = btn
+        row.addStretch()
+        self.join_out_label = QLabel(tr("edit_output"))
+        row.addWidget(self.join_out_label)
+        self.join_combo = QComboBox()
+        self.join_combo.addItem("🎞  " + tr("edit_out_gif", s=editor.GIF_MAX_S), True)
+        self.join_combo.addItem("🎬  " + tr("edit_out_video", m=editor.VIDEO_MAX_S // 60), False)
+        self.join_combo.currentIndexChanged.connect(lambda _: self.sync_trim())
+        row.addWidget(self.join_combo)
+        self.join_total = QLabel()
+        row.addWidget(self.join_total)
+        box.addLayout(row)
+
         row = QHBoxLayout()
         self.trim_shrink = QCheckBox(tr("edit_shrink", mb=self.cfg.get("conv_target_mb", 10)))
         self.trim_shrink.setChecked(bool(self.cfg.get("conv_shrink", True)))
@@ -170,6 +211,10 @@ class EditorPage(QWidget):
         self.trim_btn.setMinimumHeight(36)
         self.trim_btn.clicked.connect(self.start_trim)
         row.addWidget(self.trim_btn)
+        trim_folder = QPushButton("📁  " + tr("open_folder"))
+        trim_folder.setCursor(Qt.CursorShape.PointingHandCursor)
+        trim_folder.clicked.connect(lambda: open_path(paths.convert_dir()))
+        row.addWidget(trim_folder)
         self.trim_status = QLabel()
         self.trim_status.setWordWrap(True)
         self.trim_status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -212,19 +257,104 @@ class EditorPage(QWidget):
 
     def open_file(self, path: Path):
         """Datei zum Kürzen laden (auch aus der Galerie: ✂ Bearbeiten)."""
-        self.trim_status.clear()
         self.stop_trim_play()
-        try:
-            # length = editor.duration(path)
-            info = editor.probe(path)
-            length = info["duration"]
-        except Exception as e:  # noqa: BLE001 – kaputte Datei / ffprobe fehlt
-            self.src, self.length = None, 0.0
-            self.timeline.set_length(0)  # alter Filmstreifen weg
-            self.frames = []
-            self.file_label.setText(tr("conv_no_ffmpeg") if str(e) == "ffmpeg" else f"{tr('edit_failed')}: {e}")
-            self.sync_trim()
+        self.clips, self.clip_i = [], -1
+        self.add_clips([path])
+
+    def add_clip_file(self):
+        files, _ = QFileDialog.getOpenFileNames(self, tr("edit_add"), str(paths.gif_vid_dir()), self.file_filter())
+        self.add_clips([Path(f) for f in files])
+
+    def add_clip_gallery(self):
+        self.add_clips(pick_media(self, self.cfg, multi=True))
+
+    def add_clips(self, files: list[Path]):
+        self.trim_status.clear()
+        was_empty = not self.clips
+        first = None
+        for path in files:
+            try:
+                info = editor.probe(path)
+            except Exception as e:  # noqa: BLE001
+                error = tr("conv_no_ffmpeg") if str(e) == "ffmpeg" else f"{tr('edit_failed')}: {path.name}: {e}"
+                self.trim_status.setText(error)
+                continue
+            length = round(info["duration"], editor.TRIM_DECIMALS)
+            clip = {"id": next(self.clip_ids), "path": path, "name": path.name, "length": length,
+                    "fps": info["fps"], "start": 0.0, "end": length, "strip": None,
+                    "strip_count": editor.STRIP_COUNT}
+            self.clips.append(clip)
+            if first is None:
+                first = len(self.clips) - 1
+            out = self.tmp / f"clip_{clip['id']}.png"
+
+            def work(cid=clip["id"], src=path, full=info["duration"], png=out):
+                if editor.filmstrip(src, png, full):
+                    safe_emit(self.signals, "clip_strip", cid, str(png))
+
+            threading.Thread(target=work, daemon=True).start()
+        if was_empty and self.clips:
+            self.join_combo.setCurrentIndex(0 if editor.is_gif(self.clips[0]["path"]) else 1)
+        if first is not None:
+            self.select_clip(first)
+        else:
+            self.refresh_clips()
+
+    def select_clip(self, i: int):
+        if not 0 <= i < len(self.clips):
             return
+        if i != self.clip_i:
+            self.stop_trim_play()
+            self.clip_i = i
+            self.load_clip(self.clips[i])
+        self.refresh_clips()
+
+    def on_clip_strip(self, cid: int, png: str):
+        for i, clip in enumerate(self.clips):
+            if clip["id"] == cid:
+                clip["strip"] = QPixmap(png)
+                if i == self.clip_i:
+                    self.timeline.set_strip(clip["strip"], clip["strip_count"])
+        self.clip_strip.update()
+
+    def on_reordered(self, a: int, b: int):
+        self.clips[a], self.clips[b] = self.clips[b], self.clips[a]
+        if self.clip_i == a:
+            self.clip_i = b
+        elif self.clip_i == b:
+            self.clip_i = a
+        self.refresh_clips()
+
+    def move_clip(self, step: int):
+        new = self.clip_i + step
+        if self.clip_i < 0 or not 0 <= new < len(self.clips):
+            return
+        self.on_reordered(self.clip_i, new)
+
+    def remove_clip(self):
+        if not 0 <= self.clip_i < len(self.clips):
+            return
+        self.stop_trim_play()
+        i = self.clip_i
+        self.clips.pop(i)
+        self.clip_i = -1
+        if self.clips:
+            self.select_clip(min(i, len(self.clips) - 1))
+            return
+        self.src, self.length = None, 0.0
+        self.timeline.set_length(0)
+        self.frames = []
+        self.big_pic.clear()
+        self.file_label.setText(tr("edit_none"))
+        self.refresh_clips()
+
+    def refresh_clips(self):
+        self.clip_strip.set_clips(self.clips, self.clip_i)
+        self.sync_trim()
+
+    def load_clip(self, clip: dict):
+        path, length = clip["path"], clip["length"]
+        info = {"fps": clip["fps"]}
         self.src, self.length = path, length
         # self.file_label.setText(f"{path.name}  ·  {length:.1f} s")
         self.file_label.setText(f"{path.name}  ·  {length:.2f} s")
@@ -235,23 +365,29 @@ class EditorPage(QWidget):
             # spin.setRange(0, round(length, 1))
             spin.setRange(0, round(length, digits))
             spin.setSingleStep(step)
-        self.start_spin.setValue(0)
+        # self.start_spin.setValue(0)
         # self.end_spin.setValue(round(length, 1))
-        self.end_spin.setValue(round(length, digits))
+        # self.end_spin.setValue(round(length, digits))
+        self.start_spin.setValue(clip["start"])
+        self.end_spin.setValue(clip["end"])
         for spin in (self.start_spin, self.end_spin):
             spin.blockSignals(False)
         # self.timeline.set_length(round(length, 1))
         self.timeline.set_length(round(length, digits))
-        self.frames, self.scrub_t, self.last_moved = [], None, "start"
+        self.timeline.set_range(clip["start"], clip["end"])
+        # self.frames, self.scrub_t, self.last_moved = [], None, "start"
+        self.frames, self.scrub_t, self.last_moved = clip.get("frames") or [], None, "start"
         self.file_ticket += 1
-        ticket, src = self.file_ticket, path
-        out = self.tmp / f"strip_{ticket}.png"
-
-        def work():  # Hintergrund – KEINE Widgets anfassen!
-            if editor.filmstrip(src, out, length):
-                safe_emit(self.signals, "strip", str(out), ticket)
-
-        threading.Thread(target=work, daemon=True).start()
+        # ticket, src = self.file_ticket, path
+        # out = self.tmp / f"strip_{ticket}.png"
+        #
+        # def work():  # Hintergrund – KEINE Widgets anfassen!
+        #     if editor.filmstrip(src, out, length):
+        #         safe_emit(self.signals, "strip", str(out), ticket)
+        #
+        # threading.Thread(target=work, daemon=True).start()
+        if clip["strip"] is not None:
+            self.timeline.set_strip(clip["strip"], clip["strip_count"])
         self.sync_trim()
         self.load_previews()
 
@@ -265,6 +401,10 @@ class EditorPage(QWidget):
                 self.start_spin.setValue(max(0.0, end - editor.MIN_LEN_S))
         self.last_moved, self.scrub_t = which, None
         self.timeline.set_range(self.start_spin.value(), self.end_spin.value())
+        if 0 <= self.clip_i < len(self.clips):
+            self.clips[self.clip_i]["start"] = self.start_spin.value()
+            self.clips[self.clip_i]["end"] = self.end_spin.value()
+            self.clip_strip.update()
         self.sync_trim()
         self.preview_timer.start()
 
@@ -290,7 +430,19 @@ class EditorPage(QWidget):
         ready = self.src is not None and convert.ffmpeg() is not None
         for w in (self.start_spin, self.end_spin, self.trim_btn):
             w.setEnabled(ready)
-        self.trim_shrink.setVisible(self.src is not None and editor.is_gif(self.src))
+        # self.trim_shrink.setVisible(self.src is not None and editor.is_gif(self.src))
+        multi = len(self.clips) >= 2
+        as_gif = bool(self.join_combo.currentData())
+        if multi:
+            self.trim_shrink.setVisible(as_gif)
+        else:
+            self.trim_shrink.setVisible(self.src is not None and editor.is_gif(self.src))
+        for w in (self.join_out_label, self.join_combo, self.join_total):
+            w.setVisible(multi)
+        has = 0 <= self.clip_i < len(self.clips)
+        self.clip_btns["left"].setEnabled(has and self.clip_i > 0)
+        self.clip_btns["right"].setEnabled(has and self.clip_i < len(self.clips) - 1)
+        self.clip_btns["remove"].setEnabled(has)
         self.trim_play.setEnabled(ready)
         self.timeline.setEnabled(self.src is not None)
         if self.src is not None:
@@ -299,6 +451,20 @@ class EditorPage(QWidget):
             self.trim_btn.setText(tr("edit_trim_start") + f"  ({self.length:.2f} → {keep:.2f} s)")
         else:
             self.trim_btn.setText(tr("edit_trim_start"))
+        if multi:
+            total = sum(c["end"] - c["start"] for c in self.clips)
+            limit = editor.limit_s(as_gif)
+            too_long = total > limit + 0.05
+            self.join_total.setText(tr("edit_total", s=f"{total:.1f}", max=limit))
+            self.join_total.setStyleSheet(f"color: {WARN_COLOR}; font-weight: bold;" if too_long else "")
+            self.trim_btn.setText(tr("edit_join_start") + f"  ({len(self.clips)} · {total:.2f} s)")
+            self.trim_btn.setEnabled(ready and not too_long)
+            if too_long:
+                self.trim_status.setText(tr("edit_too_long", max=limit))
+                self.warned = True
+            elif getattr(self, "warned", False):
+                self.trim_status.clear()
+                self.warned = False
         if convert.ffmpeg() is None:
             self.trim_status.setText(tr("conv_no_ffmpeg"))
 
@@ -342,6 +508,9 @@ class EditorPage(QWidget):
             return
         if self.src is None:
             return
+        if len(self.clips) >= 2:
+            self.play_all()
+            return
         if self.frames:
             self.start_trim_play()
             return
@@ -372,6 +541,8 @@ class EditorPage(QWidget):
             self.trim_status.setText(tr("edit_failed"))
             return
         self.frames = frames
+        if 0 <= self.clip_i < len(self.clips):
+            self.clips[self.clip_i]["frames"] = frames
         self.start_trim_play()
 
     def frame_at(self, t: float) -> int:
@@ -384,7 +555,95 @@ class EditorPage(QWidget):
                 break
         return index
 
+    def play_all(self):
+        missing = [(c["id"], c["path"], c["length"]) for c in self.clips if c.get("frames") is None]
+        if not missing:
+            self.start_seq()
+            return
+        self.trim_play.setEnabled(False)
+        self.trim_play.setText(tr("edit_busy"))
+        self.seq_ticket += 1
+        ticket = self.seq_ticket
+
+        def work():  # Hintergrund – KEINE Widgets anfassen!
+            for cid, src, length in missing:
+                path = src
+                if not editor.is_gif(src):
+                    out = self.tmp / f"play_c{cid}.gif"
+                    try:
+                        info = editor.probe(src)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if not editor.preview_gif(src, out, editor.fit(info["w"], info["h"], BIG_W),
+                                              editor.trim_preview_fps(length), length + 1):
+                        continue
+                    path = out
+                safe_emit(self.signals, "seq_frames", cid, load_frames(str(path)), ticket)
+            safe_emit(self.signals, "seq_frames", -1, [], ticket)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def on_seq_frames(self, cid: int, frames: list, ticket: int):
+        if ticket != self.seq_ticket:
+            return
+        if cid >= 0:
+            for clip in self.clips:
+                if clip["id"] == cid:
+                    clip["frames"] = frames
+            return
+        self.trim_play.setEnabled(True)
+        self.trim_play.setText(tr("edit_meme_play"))
+        self.start_seq()
+
+    def start_seq(self):
+        order = [c for c in self.clips if c.get("frames")]
+        if not order:
+            self.trim_status.setText(tr("edit_failed"))
+            return
+        self.seq, self.seq_pos = order, 0
+        self.playing = True
+        self.trim_play.setText(tr("edit_meme_stop"))
+        self.enter_seq_clip(0)
+        if self.playing:
+            self.show_frame()
+
+    def enter_seq_clip(self, pos: int):
+        clip = self.seq[pos]
+        if clip not in self.clips:
+            self.stop_trim_play()
+            return
+        self.clip_i = self.clips.index(clip)
+        self.src, self.length = clip["path"], clip["length"]
+        self.frames = clip["frames"]
+        self.file_label.setText(f"{clip['name']}  ·  {clip['length']:.2f} s")
+        for spin, value in ((self.start_spin, clip["start"]), (self.end_spin, clip["end"])):
+            spin.blockSignals(True)
+            spin.setRange(0, round(clip["length"], editor.TRIM_DECIMALS))
+            spin.setValue(value)
+            spin.blockSignals(False)
+        self.timeline.set_length(round(clip["length"], editor.TRIM_DECIMALS))
+        self.timeline.set_range(clip["start"], clip["end"])
+        if clip["strip"] is not None:
+            self.timeline.set_strip(clip["strip"], clip["strip_count"])
+        self.clip_strip.set_clips(self.clips, self.clip_i)
+        self.frame_i = self.frame_at(clip["start"])
+
+    def next_seq_frame(self):
+        clip = self.seq[self.seq_pos]
+        self.frame_i += 1
+        if self.frame_i >= len(self.frames) or self.frames[self.frame_i][1] >= clip["end"]:
+            # self.seq_pos = (self.seq_pos + 1) % len(self.seq)
+            if self.seq_pos + 1 >= len(self.seq):
+                self.stop_trim_play()
+                return
+            self.seq_pos += 1
+            self.enter_seq_clip(self.seq_pos)
+            if not self.playing:
+                return
+        self.show_frame()
+
     def start_trim_play(self):
+        self.seq = None
         self.playing = True
         self.trim_play.setText(tr("edit_meme_stop"))
         self.frame_i = self.frame_at(self.start_spin.value())
@@ -392,6 +651,9 @@ class EditorPage(QWidget):
 
     def next_frame(self):
         if not self.playing or not self.frames:
+            return
+        if self.seq is not None:
+            self.next_seq_frame()
             return
         self.frame_i += 1
         end = self.end_spin.value()
@@ -411,12 +673,16 @@ class EditorPage(QWidget):
         if not self.playing:
             return
         self.playing = False
+        self.seq = None
         self.play_timer.stop()
         self.trim_play.setText(tr("edit_meme_play"))
         self.timeline.set_playhead(None)
         self.load_previews()
 
     def start_trim(self):
+        if len(self.clips) >= 2:
+            self.start_join()
+            return
         if self.src is None or not self.src.is_file():
             return
         src, start, end = self.src, self.start_spin.value(), self.end_spin.value()
@@ -429,6 +695,28 @@ class EditorPage(QWidget):
                 safe_emit(self.signals, "done", "trim", editor.trim(src, start, end, shrink))
             except Exception as e:  # noqa: BLE001
                 safe_emit(self.signals, "failed", "trim", str(e))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def start_join(self):
+        clips = [c for c in self.clips if c["path"].is_file()]
+        if len(clips) < 2:
+            return
+        files = [c["path"] for c in clips]
+        cuts = [(c["start"], c["end"]) for c in clips]
+        as_gif = bool(self.join_combo.currentData())
+        shrink = self.shrink_mb() if as_gif and self.trim_shrink.isChecked() else None
+        fps, side = int(self.cfg.get("conv_fps", 12)), int(self.cfg.get("conv_side", 480))
+        self.trim_btn.setEnabled(False)
+        self.trim_status.setText(tr("edit_busy"))
+
+        def work():  # Hintergrund – KEINE Widgets anfassen!
+            try:
+                safe_emit(self.signals, "done", "merge", editor.merge(files, as_gif, fps, side, shrink, cuts))
+            except editor.TooLong as e:
+                safe_emit(self.signals, "failed", "merge", tr("edit_too_long", max=e.args[1]))
+            except Exception as e:  # noqa: BLE001
+                safe_emit(self.signals, "failed", "merge", str(e))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -573,7 +861,8 @@ class EditorPage(QWidget):
 
     def on_done(self, kind: str, res: dict):
         text = tr("conv_done", name=Path(res["path"]).name, mb=f"{res['size'] / 1e6:.1f}")
-        if kind == "trim":
+        # if kind == "trim":
+        if kind in ("trim", "merge"):
             self.trim_status.setText(text)
             self.sync_trim()
         else:
@@ -588,7 +877,8 @@ class EditorPage(QWidget):
             text = tr("gif_no_tool")
         else:
             text = f"{tr('edit_failed')}: {error}"
-        if kind == "trim":
+        # if kind == "trim":
+        if kind in ("trim", "merge"):
             self.trim_status.setText(text)
             self.sync_trim()
         else:

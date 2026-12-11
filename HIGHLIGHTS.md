@@ -3,6 +3,14 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.2.0 – 2026-12-10
+
+- **🧭 Tour:** a guided tour shows you every part of the app – on the first start or any time in Options → General.
+- **🎨 Light theme:** Dark, Light or follow the system – in Options → General.
+- **🎞 Trim & join together:** add clips to a second timeline, drag them into order, click one to trim it, save everything as one GIF or video.
+- **🖼 Text size per text:** top text, bottom text and text on the picture each have their own size – from small to huge.
+- **⚙ Text settings:** a ⚙ next to every text – outline on/off, thickness, soft glow, text and outline color, remove.
+
 ## v1.1.9 – 2026-12-10
 
 - **🎞 Trim with a timeline:** drag start and end on a film strip, ▶ plays just that part in a loop.

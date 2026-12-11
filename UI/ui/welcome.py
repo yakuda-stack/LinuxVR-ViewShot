@@ -48,6 +48,12 @@ def run(window) -> None:
         if ask(window, tr("welcome_title"), tr("welcome_2"), [tr("welcome_install_now"), tr("welcome_later")]) == 0:
             window.switch_page(0)              # Main-Seite: dort sieht man den Fortschritt
             window.main_page.run_install()
+    from ui import tour
+    if tour.ask(window):
+        window.cfg["welcome_done"] = True
+        config.save(window.cfg)
+        tour.start(window)
+        return
     ask(window, tr("welcome_title"), tr("welcome_3"), [tr("ok")])
     window.cfg["welcome_done"] = True
     config.save(window.cfg)
@@ -57,6 +63,12 @@ def run(window) -> None:
 
 def maybe_start(window) -> None:
     """Beim ersten Start (und nicht in Tests ohne Bildschirm) kurz nach dem Fenster zeigen."""
-    if window.cfg.get("welcome_done") or os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+    # if window.cfg.get("welcome_done") or os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+    #     return
+    if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+        return
+    if window.cfg.get("welcome_done"):
+        from ui import tour
+        tour.maybe_offer(window)
         return
     QTimer.singleShot(400, lambda: run(window))

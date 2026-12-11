@@ -40,7 +40,10 @@ DEFAULTS = {
     "meme_font_style": "",   # Stil der Schrift (Regular, Bold, …) – leer = Bold, wenn es ihn gibt
     "meme_bar": "top",       # Rand: "none", "top", "bottom", "both"
     "meme_bar_color": "white",  # Rand weiß (schwarze Schrift) oder "black" (weiße Schrift)
-    "meme_bar_size": 9,      # Schrift im Rand: % der Bildbreite
+    "meme_bar_size": 9,      # Schrift im Rand: % der Bildbreite (bis v1.1.9 für oben + unten zusammen)
+    "meme_top_size": 9,      # Größe Text oben im Rand: % der Bildbreite
+    "meme_bottom_size": 9,   # Größe Text unten im Rand
+    "meme_text_size": 10,    # Größe für neuen Text aufs Bild
 }
 TIMEOUT_S = 900
 EXTS = (".gif", *convert.VIDEO_EXTS)
@@ -149,10 +152,17 @@ def fit(w: int, h: int, side: int) -> tuple[int, int]:
     return max(2, int(w * scale) // 2 * 2), max(2, int(h * scale) // 2 * 2)
 
 
-def merge_command(tool: str, srcs: list[Path], out: Path, as_gif: bool, size: tuple[int, int], fps: float) -> list[str]:
+# def merge_command(tool: str, srcs: list[Path], out: Path, as_gif: bool, size: tuple[int, int], fps: float) -> list[str]:
+def merge_command(tool: str, srcs: list[Path], out: Path, as_gif: bool, size: tuple[int, int], fps: float,
+                  cuts: list[tuple[float, float]] | None = None) -> list[str]:
     w, h = size
     cmd = [tool, "-hide_banner", "-loglevel", "error", "-y"]
-    for src in srcs:
+    # for src in srcs:
+    #     cmd += ["-i", str(src)]
+    for i, src in enumerate(srcs):
+        if cuts is not None:
+            start, end = cuts[i]
+            cmd += ["-ss", f"{start:.3f}", "-t", f"{end - start:.3f}"]
         cmd += ["-i", str(src)]
     parts = [f"[{i}:v]scale={w}:{h}:force_original_aspect_ratio=decrease,"
              f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps={fps:g},format=yuv420p[v{i}]"
@@ -229,13 +239,19 @@ def trim(src: Path, start: float, end: float, shrink_mb: int | None = None) -> d
     return finish(out, shrink_mb)
 
 
-def merge(srcs: list[Path], as_gif: bool, gif_fps: int, gif_side: int, shrink_mb: int | None = None) -> dict:
+# def merge(srcs: list[Path], as_gif: bool, gif_fps: int, gif_side: int, shrink_mb: int | None = None) -> dict:
+def merge(srcs: list[Path], as_gif: bool, gif_fps: int, gif_side: int, shrink_mb: int | None = None,
+          cuts: list[tuple[float, float]] | None = None) -> dict:
     """🔗 Hintereinander zu einem GIF / Video. Zu lang → TooLong(Gesamt, Grenze)."""
     tool = convert.ffmpeg()
     if tool is None:
         raise RuntimeError("ffmpeg")
     infos = [probe(src) for src in srcs]
-    total = sum(i["duration"] for i in infos)
+    # total = sum(i["duration"] for i in infos)
+    if cuts is not None:
+        total = sum(end - start for start, end in cuts)
+    else:
+        total = sum(i["duration"] for i in infos)
     if total > limit_s(as_gif) + 0.05:
         raise TooLong(total, limit_s(as_gif))
     first = infos[0]
@@ -248,7 +264,8 @@ def merge(srcs: list[Path], as_gif: bool, gif_fps: int, gif_side: int, shrink_mb
     stem = "Merge_" + datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     out = convert.free_name(folder, stem, ".gif" if as_gif else ".mp4")
     tmp = out.with_name(f".{out.name}.part")
-    run_ffmpeg(merge_command(tool, srcs, tmp, as_gif, size, fps), out, tmp)
+    # run_ffmpeg(merge_command(tool, srcs, tmp, as_gif, size, fps), out, tmp)
+    run_ffmpeg(merge_command(tool, srcs, tmp, as_gif, size, fps, cuts), out, tmp)
     return finish(out, shrink_mb)
 
 

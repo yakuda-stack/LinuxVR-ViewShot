@@ -17,6 +17,8 @@ CONFIG_FILE = CONFIG_DIR / "ui.json"
 
 DEFAULTS = {
     "language": "de",   # "de", "en" oder "fr"
+    "theme": "dark",
+    "tour_asked": False,
     "welcome_done": False,  # 👋 Willkommen-Fenster schon gezeigt (ui/welcome.py)
     "folder_sort_asked": False,  # 🗂 „Foto-Ordner sortieren?“ schon gefragt (ui/sort_dialog.py)
     "thumb_size": 180,  # Kachelgröße in der Galerie (Pixel)

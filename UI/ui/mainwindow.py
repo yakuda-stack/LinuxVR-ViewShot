@@ -15,7 +15,7 @@ import os
 from pathlib import Path
 
 from PyQt6.QtCore import QFileSystemWatcher, Qt, QTimer
-from PyQt6.QtGui import QIcon
+from PyQt6.QtGui import QGuiApplication, QIcon
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton,
                              QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -27,7 +27,9 @@ from ui.pages.gallery_page import GalleryPage
 from ui.pages.main_page import MainPage
 from core.version import VERSION
 from ui.pages.options_page import OptionsPage
-from ui.style import STYLE
+# from ui.style import STYLE
+from ui import tour
+from ui.style import theme_style
 
 
 class MainWindow(QMainWindow):
@@ -39,7 +41,11 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("LinuxVR-ViewShot")
         self.resize(1200, 780)
         self.setMinimumSize(760, 520)
-        self.setStyleSheet(STYLE)
+        # self.setStyleSheet(STYLE)
+        self.setStyleSheet(theme_style(self.cfg.get("theme", "dark")))
+        hints = QGuiApplication.styleHints()
+        if hasattr(hints, "colorSchemeChanged"):
+            hints.colorSchemeChanged.connect(self.on_system_theme)
 
         # Foto-Ordner beobachten → neue Fotos erscheinen sofort in der UI
         self.watcher = QFileSystemWatcher(self)
@@ -117,6 +123,8 @@ class MainWindow(QMainWindow):
         self.gallery_page.edit_requested.connect(self.open_in_editor)
         self.options_page = OptionsPage(self.cfg, self.desktop_shot, options_tab)
         self.options_page.language_changed.connect(self.on_language_changed)
+        self.options_page.theme_changed.connect(self.on_theme_changed)
+        self.options_page.tour_requested.connect(lambda: tour.start(self))
         self.options_page.translation_changed.connect(self.main_page.on_options_changed)
         self.main_page.settings_changed.connect(self.options_page.sync_translation)
         self.main_page.layer_changed.connect(self.options_page.sync_layer)
@@ -247,3 +255,12 @@ class MainWindow(QMainWindow):
         i18n.set_language(lang)
         # UI neu bauen, auf der Optionen-Seite bleiben
         self.build_ui(page_index=self.pages.currentIndex(), options_tab=self.options_page.current_tab)
+
+    def on_theme_changed(self, theme: str):
+        self.cfg["theme"] = theme
+        config.save(self.cfg)
+        self.setStyleSheet(theme_style(theme))
+
+    def on_system_theme(self, _scheme=None):
+        if self.cfg.get("theme") == "system":
+            self.setStyleSheet(theme_style("system"))

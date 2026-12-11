@@ -181,3 +181,141 @@ class Timeline(QWidget):
 
     def mouseReleaseEvent(self, _event):
         self.drag = None
+
+
+CLIP_MIN_W = 84
+CLIP_GAP = 6
+ADD_W = 64
+
+
+class ClipStrip(QWidget):
+    """🎞 Clips nebeneinander: Klick = auswählen, ziehen = Reihenfolge, ＋ = Video dazu."""
+
+    selected = pyqtSignal(int)
+    reordered = pyqtSignal(int, int)
+    add_requested = pyqtSignal()
+
+    def __init__(self):
+        super().__init__()
+        self.setMinimumHeight(70)
+        self.setMouseTracking(True)
+        self.clips: list[dict] = []
+        self.current = -1
+        self.drag: int | None = None
+        self.dragged = False
+        self.press_x = 0.0
+
+    def set_clips(self, clips: list[dict], current: int):
+        self.clips, self.current = clips, current
+        self.update()
+
+    def boxes(self) -> list[QRectF]:
+        area = QRectF(self.rect()).adjusted(6, 6, -6, -6)
+        n = len(self.clips)
+        free = area.width() - ADD_W - CLIP_GAP * n
+        keeps = [max(0.01, c["end"] - c["start"]) for c in self.clips]
+        total = sum(keeps) or 1.0
+        widths = [max(CLIP_MIN_W, free * k / total) for k in keeps]
+        if widths and sum(widths) > free > 0:
+            scale = free / sum(widths)
+            widths = [max(40.0, w * scale) for w in widths]
+        boxes, x = [], area.left()
+        for w in widths:
+            boxes.append(QRectF(x, area.top(), w, area.height()))
+            x += w + CLIP_GAP
+        boxes.append(QRectF(x, area.top(), ADD_W, area.height()))
+        return boxes
+
+    def index_at(self, x: float, y: float) -> int | None:
+        for i, box in enumerate(self.boxes()):
+            if box.contains(x, y):
+                return i
+        return None
+
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        bg = QPainterPath()
+        bg.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+        p.fillPath(bg, QColor("#0f141d"))
+        boxes = self.boxes()
+        blue = QColor("#3d7fd9")
+        for i, clip in enumerate(self.clips):
+            box = boxes[i]
+            path = QPainterPath()
+            path.addRoundedRect(box, 6, 6)
+            p.save()
+            p.setClipPath(path)
+            p.fillRect(box, QColor("#1a2333"))
+            strip = clip.get("strip")
+            if strip is not None and not strip.isNull():
+                count = clip.get("strip_count", 1)
+                tile_w = strip.width() / count
+                slot_w = box.height() * tile_w / max(1, strip.height())
+                slots = max(1, round(box.width() / max(1.0, slot_w)))
+                for k in range(slots):
+                    src_i = min(count - 1, int(k * count / slots))
+                    source = QRectF(src_i * tile_w, 0, tile_w, strip.height())
+                    target = QRectF(box.left() + k * box.width() / slots, box.top(), box.width() / slots, box.height())
+                    p.drawPixmap(target, strip, source)
+            shade = QRectF(box.left(), box.bottom() - 20, box.width(), 20)
+            p.fillRect(shade, QColor(0, 0, 0, 160))
+            p.setPen(QColor("white"))
+            font = p.font()
+            font.setPixelSize(11)
+            p.setFont(font)
+            label = f"{i + 1}. {clip['name']}  ·  {clip['end'] - clip['start']:.2f} s"
+            text = p.fontMetrics().elidedText(label, Qt.TextElideMode.ElideMiddle, int(box.width() - 8))
+            p.drawText(shade.adjusted(4, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
+            p.restore()
+            if i == self.current:
+                p.setPen(QPen(blue, 3))
+            else:
+                p.setPen(QPen(QColor("#2c313c"), 1))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(path)
+        add = boxes[-1]
+        p.setPen(QPen(QColor("#5b6a82"), 1.5, Qt.PenStyle.DashLine))
+        p.drawRoundedRect(add, 6, 6)
+        font = p.font()
+        font.setPixelSize(26)
+        p.setFont(font)
+        p.setPen(QColor("#aeb4bf"))
+        p.drawText(add, Qt.AlignmentFlag.AlignCenter, "＋")
+        p.end()
+
+    def mousePressEvent(self, event):
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        pos = event.position()
+        i = self.index_at(pos.x(), pos.y())
+        if i is None:
+            return
+        if i == len(self.clips):
+            self.add_requested.emit()
+            return
+        self.drag, self.dragged, self.press_x = i, False, pos.x()
+        self.selected.emit(i)
+
+    def mouseMoveEvent(self, event):
+        x = event.position().x()
+        if self.drag is None:
+            i = self.index_at(x, event.position().y())
+            self.setCursor(Qt.CursorShape.PointingHandCursor if i is not None else Qt.CursorShape.ArrowCursor)
+            return
+        if not self.dragged and abs(x - self.press_x) < 8:
+            return
+        self.dragged = True
+        self.setCursor(Qt.CursorShape.ClosedHandCursor)
+        boxes = self.boxes()
+        i = self.drag
+        if i + 1 < len(self.clips) and x > boxes[i + 1].center().x():
+            self.reordered.emit(i, i + 1)
+            self.drag = i + 1
+        elif i > 0 and x < boxes[i - 1].center().x():
+            self.reordered.emit(i, i - 1)
+            self.drag = i - 1
+
+    def mouseReleaseEvent(self, _event):
+        self.drag = None
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
