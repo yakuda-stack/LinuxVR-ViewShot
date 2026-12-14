@@ -47,6 +47,31 @@ pub struct Engine {
     chars: Vec<String>,
 }
 
+pub const SHARE_DIR: &str = "/usr/share/linuxvr-viewshot";
+pub const BUNDLE_MARKER: &str = "manifest/linuxvr_viewshot.json.in";
+
+pub fn bundle_dirs_from(exe: Option<&Path>, share: &Path) -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = exe
+        .into_iter()
+        .flat_map(Path::ancestors)
+        .flat_map(|a| [a.to_path_buf(), a.join("share/linuxvr-viewshot")])
+        .filter(|d| d.join(BUNDLE_MARKER).is_file())
+        .collect();
+    found.push(share.to_path_buf());
+    let mut unique: Vec<PathBuf> = Vec::new();
+    for d in found {
+        if !unique.contains(&d) {
+            unique.push(d);
+        }
+    }
+    unique
+}
+
+pub fn bundle_dirs() -> Vec<PathBuf> {
+    let exe = std::env::current_exe().ok().and_then(|e| e.canonicalize().ok());
+    bundle_dirs_from(exe.as_deref(), Path::new(SHARE_DIR))
+}
+
 /// Wo liegt libonnxruntime.so? Zuerst unser Ordner (Installation kopiert sie dorthin),
 /// dann das System (Arch: onnxruntime-cpu) und Python-Pakete.
 pub fn find_onnxruntime() -> Option<PathBuf> {
@@ -54,6 +79,7 @@ pub fn find_onnxruntime() -> Option<PathBuf> {
         return Some(PathBuf::from(p));
     }
     let mut dirs: Vec<PathBuf> = vec![crate::paths::lib_dir()];
+    dirs.extend(bundle_dirs().iter().flat_map(|d| [d.join("lib"), d.clone()]));
     dirs.extend(["/usr/lib", "/usr/lib64", "/usr/local/lib"].iter().map(PathBuf::from));
     let home = dirs::home_dir().unwrap_or_default();
     for base in [home.join(".local/lib"), PathBuf::from("/usr/lib"), PathBuf::from("/usr/local/lib")] {
@@ -88,6 +114,7 @@ pub fn find_onnxruntime() -> Option<PathBuf> {
 /// Ordner mit den drei Modellen (unser Ordner, sonst rapidocr/models).
 pub fn find_models() -> Option<PathBuf> {
     let mut dirs = vec![crate::paths::lib_dir().join("ocr-models")];
+    dirs.extend(bundle_dirs().iter().map(|d| d.join("ocr-models")));
     let home = dirs::home_dir().unwrap_or_default();
     dirs.push(home.join(".cache/linuxvr-viewshot/ocr-models"));
     for base in [home.join(".local/lib"), PathBuf::from("/usr/lib"), PathBuf::from("/usr/local/lib")] {
@@ -687,6 +714,22 @@ fn sorted_boxes(mut boxes: Vec<[[f32; 2]; 4]>) -> Vec<[[f32; 2]; 4]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundle_dirs_next_to_the_app() {
+        let dir = std::env::temp_dir().join(format!("vs-ocr-bundle-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let share = dir.join("AppDir/usr/share/linuxvr-viewshot");
+        std::fs::create_dir_all(share.join("manifest")).unwrap();
+        std::fs::write(share.join(BUNDLE_MARKER), "{}").unwrap();
+        let system = dir.join("system");
+        let exe = share.join("bin/linuxvr-viewshot");
+        assert_eq!(bundle_dirs_from(Some(&exe), &system), vec![share.clone(), system.clone()]);
+        let exe = dir.join("AppDir/usr/bin/linuxvr-viewshot");
+        assert_eq!(bundle_dirs_from(Some(&exe), &system), vec![share.clone(), system.clone()]);
+        assert_eq!(bundle_dirs_from(None, &share), vec![share.clone()]);
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn python_splitlines() {

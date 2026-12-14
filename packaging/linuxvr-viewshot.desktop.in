@@ -11,4 +11,5 @@ Terminal=false
 Categories=Graphics;Photography;
 Keywords=VR;OpenXR;WiVRn;Monado;VRChat;screenshot;photo;
 StartupNotify=true
-StartupWMClass=LinuxVR-ViewShot
+# StartupWMClass=LinuxVR-ViewShot
+StartupWMClass=linuxvr-viewshot

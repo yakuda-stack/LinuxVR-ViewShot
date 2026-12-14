@@ -55,6 +55,7 @@ pub const UI_DEFAULTS: &str = r#"{
   "out_osc": false,
   "out_osc_host": "127.0.0.1",
   "out_osc_port": 9025,
+  "out_vrchat": false,
   "out_file": false,
   "out_file_path": "",
   "side_decide": false,

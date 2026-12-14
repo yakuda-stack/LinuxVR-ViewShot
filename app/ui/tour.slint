@@ -1,0 +1,65 @@
+import { Theme } from "theme.slint";
+
+export global Tour {
+    in-out property <bool> active;
+    in-out property <bool> offer;
+    in-out property <string> target;
+    in-out property <string> step;
+    in-out property <string> title;
+    in-out property <string> text;
+    in-out property <bool> first;
+    in-out property <bool> last;
+    in-out property <bool> languages;
+    in-out property <string> next-text;
+    in-out property <string> back-text;
+    in-out property <string> skip-text;
+    in-out property <string> offer-title;
+    in-out property <string> offer-text;
+    in-out property <string> offer-yes;
+    in-out property <string> offer-no;
+    callback next();
+    callback back();
+    callback stop();
+    callback accept-offer();
+    callback decline-offer();
+    callback pick-language(string);
+}
+
+export component TourMark inherits Rectangle {
+    in property <string> tour-id;
+    property <bool> on: Tour.active && tour-id != "" && Tour.target == tour-id;
+    property <float> phase: mod(animation-tick() / 1400ms, 1.0);
+    if on: Rectangle {
+        border-width: 2px;
+        border-color: #ebcb8b;
+        border-radius: 12px;
+        background: #ebcb8b12;
+    }
+    if on: Rectangle {
+        x: parent.width - 28px;
+        y: -16px;
+        width: 56px;
+        height: 56px;
+        Rectangle {
+            width: (26 + 26 * phase) * 1px;
+            height: self.width;
+            border-radius: self.width / 2;
+            border-width: 3px;
+            border-color: #ebcb8b.with-alpha(0.75 * (1 - phase));
+        }
+        Rectangle {
+            width: 26px;
+            height: 26px;
+            border-radius: 13px;
+            background: #ebcb8b;
+            border-width: 2px;
+            border-color: #2e3440;
+            Text {
+                text: "i";
+                font-size: 17px;
+                font-weight: 700;
+                color: #2e3440;
+            }
+        }
+    }
+}

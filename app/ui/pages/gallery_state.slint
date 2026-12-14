@@ -1,0 +1,113 @@
+export struct GalleryTile {
+    index: int,
+    label: string,
+    path: string,
+    image: image,
+    video: bool,
+    checked: bool,
+}
+
+export struct GalleryRow {
+    header: bool,
+    year: int,
+    month: int,
+    tiles: [GalleryTile],
+}
+
+export struct GalleryFolder {
+    path: string,
+    subfolders: bool,
+    main: bool,
+}
+
+export struct GalleryShareTarget {
+    key: string,
+    name: string,
+}
+
+export global GalleryState {
+    in-out property <int> page;
+    in-out property <[GalleryRow]> rows;
+    in-out property <int> thumb: 180;
+    in-out property <string> filter;
+    in-out property <bool> selecting;
+    in-out property <int> checked-count;
+    in-out property <string> toast;
+
+    in-out property <image> photo;
+    in-out property <bool> photo-loading;
+    in-out property <string> viewer-name;
+    in-out property <string> viewer-path;
+    in-out property <int> current;
+    in-out property <int> last-tile: -1;
+    in-out property <int> total;
+    in-out property <int> year;
+    in-out property <int> month;
+    in-out property <bool> upload-busy;
+    in-out property <bool> has-links;
+    in-out property <string> link-view;
+    in-out property <string> link-delete;
+    in-out property <bool> check-busy;
+    in-out property <bool> is-gif;
+    in-out property <bool> compress-busy;
+    in-out property <bool> can-edit;
+    in-out property <bool> share-loading;
+    in-out property <[GalleryShareTarget]> share-targets;
+
+    in-out property <bool> info-open;
+    in-out property <string> info-taken;
+    in-out property <string> info-resolution;
+    in-out property <string> info-size;
+    in-out property <string> info-path;
+    in-out property <bool> info-known;
+    in-out property <bool> info-manual;
+    in-out property <bool> info-text;
+    in-out property <bool> info-qr;
+    in-out property <bool> info-image;
+
+    in-out property <string> confirm-kind;
+    in-out property <string> confirm-title;
+    in-out property <string> confirm-text;
+
+    in-out property <bool> folders-open;
+    in-out property <[GalleryFolder]> folders;
+
+    callback opened();
+    callback set-columns(int);
+    callback row-shown(int);
+    callback size-moved(int);
+    callback refresh();
+    callback set-filter(string);
+    callback tile-clicked(int);
+    callback set-selecting(bool);
+    callback check-all();
+    callback set-type-checked(string);
+    callback delete-checked();
+
+    callback step(int);
+    callback show-grid();
+    callback open-external();
+    callback copy-photo();
+    callback load-share-targets();
+    callback share-to(string);
+    callback upload();
+    callback check-upload();
+    callback compress();
+    callback edit-requested(string);
+    callback delete-photo();
+    callback copy-text(string);
+
+    callback show-info();
+    callback info-toggle(string);
+    callback info-redo();
+    callback info-close();
+
+    callback confirm-answer(int);
+
+    callback open-folders();
+    callback folder-sub(int, bool);
+    callback folder-add();
+    callback folder-change(int);
+    callback folder-remove(int);
+    callback folders-close();
+}

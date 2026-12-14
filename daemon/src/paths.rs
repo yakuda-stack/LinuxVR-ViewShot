@@ -102,6 +102,49 @@ pub fn sorted_dirs() -> [PathBuf; 3] {
     [photo_dir().join("picture"), gif_vid.join("convert"), gif_vid]
 }
 
+pub fn picture_dir() -> PathBuf {
+    photo_dir().join("picture")
+}
+
+pub fn gif_vid_dir() -> PathBuf {
+    photo_dir().join("gif_vid")
+}
+
+pub fn convert_dir() -> PathBuf {
+    gif_vid_dir().join("convert")
+}
+
+pub fn backup_dir() -> PathBuf {
+    photo_dir().join("backup")
+}
+
+pub fn make_sorted_dirs() {
+    for folder in sorted_dirs() {
+        std::fs::create_dir_all(folder).ok();
+    }
+}
+
+pub fn data_dir() -> PathBuf {
+    std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| home().join(".local/share"))
+}
+
+pub const LAYER_NAME: &str = "liblinuxvr_viewshot_layer.so";
+
+pub fn layer_lib() -> PathBuf {
+    lib_dir().join(LAYER_NAME)
+}
+
+pub fn layer_version_file() -> PathBuf {
+    lib_dir().join("VERSION")
+}
+
+pub fn layer_manifest() -> PathBuf {
+    data_dir().join("openxr/1/api_layers/implicit.d/linuxvr_viewshot.json")
+}
+
 /// Neuestes Foto: *.png in picture/ oder (ältere Layer) direkt im Foto-Ordner – nicht live/ panel/ overlay/
 pub fn newest_photo() -> Option<PathBuf> {
     [photo_dir().join("picture"), photo_dir()]

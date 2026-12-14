@@ -1,0 +1,270 @@
+import { Slider } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { LinkButton, SendButton, RoundEdit } from "../widgets.slint";
+
+export component Radio inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback clicked();
+    min-height: 26px;
+    // min-width: label.preferred-width + 30px;
+    min-width: label.preferred-width + 32px;
+    HorizontalLayout {
+        // spacing: 8px;
+        spacing: 10px;
+        alignment: start;
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            // width: 18px;
+            // height: 18px;
+            // border-radius: 9px;
+            // border-width: 2px;
+            // border-color: root.checked ? Theme.accent : area.has-hover && root.enabled ? Theme.accent : Theme.border;
+            // background: Theme.field;
+            width: 20px;
+            height: 20px;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: root.checked ? Theme.accent : area.has-hover && root.enabled ? Theme.accent : Theme.dark ? #444c5c : #b5bdca;
+            background: root.checked ? (root.enabled ? Theme.accent : Theme.accent.with-alpha(0.5)) : Theme.field;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                // background: Theme.accent;
+                background: #ffffff;
+                visible: root.checked;
+            }
+        }
+        label := Text {
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.dim;
+            // font-size: Theme.font;
+            font-size: 15px;
+            vertical-alignment: center;
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+export component ValueText inherits Text {
+    color: Theme.strong;
+    font-size: 16px;
+    font-weight: 600;
+    horizontal-alignment: center;
+    wrap: word-wrap;
+}
+
+export component RowLabel inherits Text {
+    color: Theme.text;
+    font-size: Theme.font;
+    vertical-alignment: center;
+}
+
+export component SliderRow inherits HorizontalLayout {
+    in property <string> left;
+    in property <string> right;
+    in property <length> right-width: 0px;
+    in property <float> minimum;
+    in property <float> maximum;
+    in property <float> step: 1;
+    in property <bool> enabled: true;
+    in-out property <float> value;
+    callback changed(float);
+    spacing: 12px;
+    if root.left != "": RowLabel {
+        text: root.left;
+        color: root.enabled ? Theme.text : Theme.dim;
+    }
+    Slider {
+        horizontal-stretch: 1;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: root.step;
+        enabled: root.enabled;
+        value <=> root.value;
+        changed(v) => {
+            root.changed(v);
+        }
+    }
+    RowLabel {
+        min-width: root.right-width;
+        text: root.right;
+        color: root.enabled ? Theme.text : Theme.dim;
+    }
+}
+
+export component Swatch inherits Rectangle {
+    in property <color> fill;
+    in property <bool> selected;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    background: root.fill;
+    opacity: root.enabled ? 1 : 0.4;
+    border-width: root.selected ? 3px : 2px;
+    border-color: root.selected ? Theme.strong : area.has-hover && root.enabled ? Theme.accent : Theme.border;
+    area := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+export component InfoBox inherits Rectangle {
+    in property <string> text;
+    background: Theme.field;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.border;
+    HorizontalLayout {
+        padding: 12px;
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component ColorPicker inherits Rectangle {
+    in-out property <float> hue;
+    in-out property <float> sat;
+    in-out property <float> val;
+    in-out property <string> hex;
+    in property <string> ok-text;
+    in property <string> cancel-text;
+    property <color> pure: hsv(root.hue, 1, 1);
+    property <color> chosen: hsv(root.hue, root.sat, root.val);
+    callback changed();
+    callback hex-accepted(string);
+    callback ok();
+    callback cancel();
+    background: Theme.field;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+    HorizontalLayout {
+        padding: 12px;
+        spacing: 12px;
+        alignment: start;
+        square := Rectangle {
+            width: 200px;
+            height: 140px;
+            border-radius: 6px;
+            clip: true;
+            background: @linear-gradient(90deg, #ffffff 0%, root.pure 100%);
+            Rectangle {
+                background: @linear-gradient(180deg, #00000000 0%, #000000 100%);
+            }
+            Rectangle {
+                x: root.sat * parent.width - 7px;
+                y: (1 - root.val) * parent.height - 7px;
+                width: 14px;
+                height: 14px;
+                border-radius: 7px;
+                border-width: 2px;
+                border-color: #ffffff;
+                background: root.chosen;
+            }
+            sv-area := TouchArea {
+                mouse-cursor: crosshair;
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down {
+                        root.sat = clamp(self.mouse-x / self.width, 0, 1);
+                        root.val = clamp(1 - self.mouse-y / self.height, 0, 1);
+                        root.changed();
+                    }
+                }
+                moved => {
+                    if self.pressed {
+                        root.sat = clamp(self.mouse-x / self.width, 0, 1);
+                        root.val = clamp(1 - self.mouse-y / self.height, 0, 1);
+                        root.changed();
+                    }
+                }
+            }
+        }
+        Rectangle {
+            width: 22px;
+            height: 140px;
+            border-radius: 6px;
+            background: @linear-gradient(180deg, #ff0000 0%, #ffff00 16.6%, #00ff00 33.3%, #00ffff 50%, #0000ff 66.6%, #ff00ff 83.3%, #ff0000 100%);
+            Rectangle {
+                x: -2px;
+                y: root.hue / 360 * parent.height - 3px;
+                width: parent.width + 4px;
+                height: 6px;
+                border-radius: 3px;
+                border-width: 2px;
+                border-color: #ffffff;
+                background: transparent;
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down {
+                        root.hue = clamp(self.mouse-y / self.height, 0, 1) * 359.9;
+                        root.changed();
+                    }
+                }
+                moved => {
+                    if self.pressed {
+                        root.hue = clamp(self.mouse-y / self.height, 0, 1) * 359.9;
+                        root.changed();
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 10px;
+            alignment: start;
+            Rectangle {
+                width: 120px;
+                height: 52px;
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: Theme.border;
+                background: root.chosen;
+            }
+            RoundEdit {
+                width: 120px;
+                horizontal-stretch: 0;
+                text <=> root.hex;
+                placeholder-text: "#5b8dc9";
+                accepted(t) => {
+                    root.hex-accepted(t);
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                SendButton {
+                    text: root.ok-text;
+                    clicked => {
+                        root.ok();
+                    }
+                }
+                LinkButton {
+                    text: root.cancel-text;
+                    clicked => {
+                        root.cancel();
+                    }
+                }
+            }
+        }
+    }
+}

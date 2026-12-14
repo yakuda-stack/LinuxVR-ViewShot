@@ -17,6 +17,16 @@ pub fn start() {
     }
 }
 
+pub fn start_named(name: &str) {
+    let path = crate::paths::state_dir().join(name);
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Ok(f) = std::fs::File::create(&path) {
+        *FILE.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
+    }
+}
+
 pub fn line(msg: &str) {
     let text = format!("{} {msg}\n", chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f"));
     eprint!("{text}");

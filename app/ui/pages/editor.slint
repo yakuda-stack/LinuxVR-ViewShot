@@ -1,0 +1,31 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { PageTitle } from "../widgets.slint";
+import { EditorTrim, EditorTrimState } from "editor_trim.slint";
+import { EditorMeme, EditorMemeState } from "editor_meme.slint";
+import { ConverterState } from "converter_state.slint";
+import { ConverterPicker } from "converter_picker.slint";
+
+export { EditorTrimState, EditorMemeState }
+
+export global EditorState {
+    in-out property <string> status;
+}
+
+export component EditorPage inherits Rectangle {
+    background: Theme.window;
+    ScrollView {
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            alignment: start;
+            PageTitle {
+                text: Texts.t("edit_title");
+            }
+            EditorTrim { }
+            EditorMeme { }
+        }
+    }
+    if ConverterState.pick-open && ConverterState.pick-for == "trim": ConverterPicker { }
+}

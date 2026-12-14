@@ -1,0 +1,46 @@
+export struct PickItem {
+    path: string,
+    name: string,
+    thumb: image,
+    video: bool,
+    order: int,
+}
+
+export global ConverterState {
+    in-out property <[string]> fps-choices;
+    in-out property <[string]> side-choices;
+    in-out property <[string]> target-choices;
+    in-out property <int> fps-index;
+    in-out property <int> side-index;
+    in-out property <int> max-s: 15;
+    in-out property <bool> shrink: true;
+    in-out property <int> target-index;
+    in-out property <bool> backup: true;
+    in-out property <bool> has-ffmpeg: true;
+    in-out property <string> video-name;
+    in-out property <bool> converting;
+    in-out property <string> convert-status;
+    in-out property <int> gifs-count;
+    in-out property <string> gifs-names;
+    in-out property <bool> compressing;
+    in-out property <string> compress-status;
+    in-out property <bool> pick-open;
+    in-out property <bool> pick-multi;
+    in-out property <bool> pick-loading;
+    in-out property <[PickItem]> pick-items;
+    in-out property <int> pick-count;
+    in-out property <string> pick-for;
+    callback pick-video();
+    callback pick-video-gallery();
+    callback pick-gifs();
+    callback pick-gifs-gallery();
+    callback start-convert();
+    callback start-compress();
+    callback open-folder();
+    callback choose(string, int);
+    callback save-max(int);
+    callback save-bool(string, bool);
+    callback pick-clicked(int);
+    callback pick-take();
+    callback pick-cancel();
+}

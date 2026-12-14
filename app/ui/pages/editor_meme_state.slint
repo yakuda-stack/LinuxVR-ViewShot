@@ -1,0 +1,110 @@
+export struct MemePick {
+    path: string,
+    name: string,
+    thumb: image,
+}
+
+export struct MemeSwatch {
+    c: color,
+    hex: string,
+}
+
+export global EditorMemeState {
+    in-out property <string> status;
+    in-out property <string> file-label;
+    in-out property <image> preview;
+    in-out property <float> scene-x0;
+    in-out property <float> scene-y0;
+    in-out property <float> scene-w: 480;
+    in-out property <float> scene-h: 270;
+    in-out property <bool> has-src;
+    in-out property <bool> ready;
+    in-out property <bool> cropping;
+    in-out property <bool> cropped;
+    in-out property <bool> can-play;
+    in-out property <bool> playing;
+    in-out property <bool> play-busy;
+    in-out property <bool> show-shrink;
+    in-out property <bool> shrink: true;
+    in-out property <string> shrink-mb: "10";
+    in-out property <int> bar-index: 1;
+    in-out property <int> color-index;
+    in-out property <string> top-text;
+    in-out property <string> bottom-text;
+    in-out property <int> top-size: 9;
+    in-out property <int> bottom-size: 9;
+    in-out property <int> text-size: 10;
+    in-out property <[string]> fonts;
+    in-out property <int> font-index;
+    in-out property <[string]> styles;
+    in-out property <int> style-index;
+    in-out property <bool> fonts-busy;
+    in-out property <string> font-note;
+    in-out property <string> text-input;
+    in-out property <bool> can-place;
+    in-out property <bool> can-remove;
+    in-out property <bool> st-outline;
+    in-out property <color> st-fill: white;
+    in-out property <color> st-edge: black;
+    in-out property <int> st-width: 10;
+    in-out property <int> st-soft;
+    in-out property <bool> st-can-remove;
+    in-out property <string> edit-text;
+    in-out property <[MemePick]> picks;
+    in-out property <string> pick-filter: "all";
+    in-out property <bool> pick-mixed;
+    in-out property <bool> picks-loading;
+    out property <[MemeSwatch]> swatches: [
+        { c: #ffffff, hex: "#ffffffff" },
+        { c: #000000, hex: "#ff000000" },
+        { c: #e53935, hex: "#ffe53935" },
+        { c: #fb8c00, hex: "#fffb8c00" },
+        { c: #fdd835, hex: "#fffdd835" },
+        { c: #43a047, hex: "#ff43a047" },
+        { c: #00acc1, hex: "#ff00acc1" },
+        { c: #1e88e5, hex: "#ff1e88e5" },
+        { c: #8e24aa, hex: "#ff8e24aa" },
+        { c: #ec407a, hex: "#ffec407a" },
+        { c: #808080, hex: "#ff808080" },
+        { c: #00000080, hex: "#80000000" },
+    ];
+    callback pick-file();
+    callback open-gallery();
+    callback set-pick-filter(string);
+    callback choose(string);
+    callback toggle-play();
+    callback rotate(int);
+    callback enter-crop();
+    callback finish-crop(bool);
+    callback reset-crop();
+    callback bar-changed(int);
+    callback color-changed(int);
+    callback bar-text-changed();
+    callback size-changed(string, int);
+    callback font-changed(string);
+    callback style-changed(string);
+    callback install-fonts();
+    callback text-typed(string);
+    callback new-text();
+    callback add-image();
+    callback place(int, int);
+    callback remove-selected();
+    callback open-style(string);
+    callback style-outline(bool);
+    callback style-fill(string);
+    callback style-edge(string);
+    callback style-width(int);
+    callback style-soft(int);
+    callback style-remove();
+    callback pointer-down(float, float);
+    callback pointer-move(float, float);
+    callback pointer-up();
+    callback wheel(float, float, float) -> bool;
+    callback double-click(float, float) -> bool;
+    callback delete-key();
+    pure callback cursor-at(float, float) -> int;
+    callback edit-done(string);
+    callback shrink-toggled(bool);
+    callback start();
+    callback open-folder();
+}

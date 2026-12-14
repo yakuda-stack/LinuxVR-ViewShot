@@ -1,0 +1,394 @@
+import { ComboBox, LineEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { Card, Dim, Body, LinkButton, SendButton, CheckBox } from "../widgets.slint";
+import { EditorMemeState, MemePick, MemeSwatch } from "editor_meme_state.slint";
+// import { MiniButton, SizeBox, Gear, EditPopup, PickerPopup } from "editor_meme_parts.slint";
+import { MiniButton, SizeBox, Gear, EditPopup, PickerPopup, FontPicker } from "editor_meme_parts.slint";
+
+export { EditorMemeState, MemePick, MemeSwatch }
+
+component MemeView inherits Rectangle {
+    property <float> k: min(self.width / 1px / max(1, EditorMemeState.scene-w), self.height / 1px / max(1, EditorMemeState.scene-h));
+    height: 380px;
+    background: Theme.preview;
+    border-radius: 8px;
+    clip: true;
+    pure function sx() -> float {
+        return (area.mouse-x - img.x) / 1px / k + EditorMemeState.scene-x0;
+    }
+    pure function cursor(kind: int) -> MouseCursor {
+        if kind == 1 {
+            return MouseCursor.move;
+        }
+        if kind == 2 {
+            return MouseCursor.nwse-resize;
+        }
+        if kind == 3 {
+            return MouseCursor.nesw-resize;
+        }
+        if kind == 4 {
+            return MouseCursor.ns-resize;
+        }
+        if kind == 5 {
+            return MouseCursor.ew-resize;
+        }
+        return MouseCursor.default;
+    }
+    pure function sy() -> float {
+        return (area.mouse-y - img.y) / 1px / k + EditorMemeState.scene-y0;
+    }
+    img := Image {
+        width: EditorMemeState.scene-w * k * 1px;
+        height: EditorMemeState.scene-h * k * 1px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: EditorMemeState.preview;
+        image-fit: fill;
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Delete || event.text == Key.Backspace {
+                EditorMemeState.delete-key();
+                return accept;
+            }
+            return reject;
+        }
+        area := TouchArea {
+            mouse-cursor: cursor(EditorMemeState.has-src && self.has-hover ? EditorMemeState.cursor-at(sx(), sy()) : 0);
+            pointer-event(event) => {
+                if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                    keys.focus();
+                    EditorMemeState.pointer-down(sx(), sy());
+                }
+                if event.button == PointerEventButton.left && event.kind == PointerEventKind.up {
+                    EditorMemeState.pointer-up();
+                }
+            }
+            moved => {
+                EditorMemeState.pointer-move(sx(), sy());
+            }
+            double-clicked => {
+                if EditorMemeState.double-click(sx(), sy()) {
+                    edit.show();
+                }
+            }
+            scroll-event(event) => {
+                if EditorMemeState.wheel(sx(), sy(), event.delta-y / 1px) {
+                    return accept;
+                }
+                return reject;
+            }
+        }
+    }
+    edit := EditPopup {
+        x: (root.width - self.width) / 2;
+        y: 40px;
+    }
+}
+
+component BarRow inherits HorizontalLayout {
+    in property <string> which;
+    in property <string> label;
+    in-out property <string> text;
+    in-out property <int> size;
+    spacing: 8px;
+    Body {
+        text: root.label;
+        vertical-alignment: center;
+    }
+    LineEdit {
+        horizontal-stretch: 1;
+        text <=> root.text;
+        edited => {
+            EditorMemeState.bar-text-changed();
+        }
+    }
+    SizeBox {
+        value <=> root.size;
+        edited(v) => {
+            EditorMemeState.size-changed(root.which, v);
+        }
+    }
+    Gear {
+        target: root.which;
+    }
+}
+
+export component EditorMeme inherits VerticalLayout {
+    spacing: 16px;
+    picker := PickerPopup {
+        x: (root.width - self.width) / 2;
+        y: 60px;
+    }
+    Card {
+        title: Texts.t("edit_meme_card");
+        tour-id: "meme";
+        Dim {
+            text: Texts.t("edit_meme_hint");
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            LinkButton {
+                text: Texts.t("edit_meme_pick");
+                clicked => {
+                    EditorMemeState.pick-file();
+                }
+            }
+            LinkButton {
+                text: Texts.t("edit_from_gallery");
+                clicked => {
+                    EditorMemeState.open-gallery();
+                    picker.show();
+                }
+            }
+            Dim {
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                text: EditorMemeState.file-label;
+            }
+        }
+        MemeView { }
+        HorizontalLayout {
+            spacing: 8px;
+            LinkButton {
+                min-width: 130px;
+                text: EditorMemeState.play-busy ? Texts.t("edit_busy") : EditorMemeState.playing ? Texts.t("edit_meme_stop") : Texts.t("edit_meme_play");
+                enabled: (EditorMemeState.can-play && !EditorMemeState.play-busy) || EditorMemeState.playing;
+                clicked => {
+                    EditorMemeState.toggle-play();
+                }
+            }
+            if !EditorMemeState.cropping: LinkButton {
+                text: "⟲  90°";
+                tip: Texts.t("edit_rotate_left");
+                enabled: EditorMemeState.has-src;
+                clicked => {
+                    EditorMemeState.rotate(-90);
+                }
+            }
+            if !EditorMemeState.cropping: LinkButton {
+                text: "⟳  90°";
+                tip: Texts.t("edit_rotate_right");
+                enabled: EditorMemeState.has-src;
+                clicked => {
+                    EditorMemeState.rotate(90);
+                }
+            }
+            if !EditorMemeState.cropping: LinkButton {
+                text: Texts.t("edit_crop_mode");
+                enabled: EditorMemeState.has-src;
+                clicked => {
+                    EditorMemeState.enter-crop();
+                }
+            }
+            if EditorMemeState.cropping: SendButton {
+                text: Texts.t("edit_crop_apply");
+                clicked => {
+                    EditorMemeState.finish-crop(true);
+                }
+            }
+            if EditorMemeState.cropping: LinkButton {
+                text: Texts.t("edit_crop_cancel");
+                clicked => {
+                    EditorMemeState.finish-crop(false);
+                }
+            }
+            if EditorMemeState.cropping || EditorMemeState.cropped: LinkButton {
+                text: Texts.t("edit_crop_reset");
+                clicked => {
+                    EditorMemeState.reset-crop();
+                }
+            }
+            if EditorMemeState.cropping: Dim {
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                text: Texts.t("edit_crop_hint");
+            }
+            if !EditorMemeState.cropping: Rectangle {
+                horizontal-stretch: 1;
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Body {
+                text: Texts.t("edit_meme_bar");
+                vertical-alignment: center;
+            }
+            ComboBox {
+                min-width: 170px;
+                model: [Texts.t("edit_meme_bar_none"), Texts.t("edit_meme_bar_top"), Texts.t("edit_meme_bar_bottom"), Texts.t("edit_meme_bar_both")];
+                current-index <=> EditorMemeState.bar-index;
+                selected => {
+                    EditorMemeState.bar-changed(self.current-index);
+                }
+            }
+            ComboBox {
+                min-width: 150px;
+                model: [Texts.t("edit_meme_white"), Texts.t("edit_meme_black")];
+                current-index <=> EditorMemeState.color-index;
+                selected => {
+                    EditorMemeState.color-changed(self.current-index);
+                }
+            }
+        }
+        if EditorMemeState.bar-index == 1 || EditorMemeState.bar-index == 3: BarRow {
+            which: "top";
+            label: Texts.t("edit_meme_top_text");
+            text <=> EditorMemeState.top-text;
+            size <=> EditorMemeState.top-size;
+        }
+        if EditorMemeState.bar-index == 2 || EditorMemeState.bar-index == 3: BarRow {
+            which: "bottom";
+            label: Texts.t("edit_meme_bottom_text");
+            text <=> EditorMemeState.bottom-text;
+            size <=> EditorMemeState.bottom-size;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Body {
+                text: Texts.t("edit_meme_font");
+                vertical-alignment: center;
+            }
+            // ComboBox {
+            //     horizontal-stretch: 1;
+            //     model: EditorMemeState.fonts;
+            //     current-index <=> EditorMemeState.font-index;
+            //     selected(value) => {
+            //         EditorMemeState.font-changed(value);
+            //     }
+            // }
+            FontPicker {
+                horizontal-stretch: 1;
+                model: EditorMemeState.fonts;
+                current-index <=> EditorMemeState.font-index;
+                selected(value) => {
+                    EditorMemeState.font-changed(value);
+                }
+            }
+            Body {
+                text: Texts.t("edit_meme_style");
+                vertical-alignment: center;
+            }
+            ComboBox {
+                min-width: 140px;
+                enabled: EditorMemeState.styles.length > 0;
+                model: EditorMemeState.styles;
+                current-index <=> EditorMemeState.style-index;
+                selected(value) => {
+                    EditorMemeState.style-changed(value);
+                }
+            }
+            LinkButton {
+                text: Texts.t("edit_meme_get_fonts");
+                enabled: !EditorMemeState.fonts-busy;
+                clicked => {
+                    EditorMemeState.install-fonts();
+                }
+            }
+        }
+        if EditorMemeState.font-note != "": Dim {
+            text: EditorMemeState.font-note;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            field := LineEdit {
+                horizontal-stretch: 1;
+                placeholder-text: Texts.t("edit_meme_text_ph");
+                text <=> EditorMemeState.text-input;
+                edited(text) => {
+                    EditorMemeState.text-typed(text);
+                }
+                accepted => {
+                    EditorMemeState.new-text();
+                }
+            }
+            SizeBox {
+                value <=> EditorMemeState.text-size;
+                edited(v) => {
+                    EditorMemeState.size-changed("text", v);
+                }
+            }
+            Gear {
+                target: "text";
+            }
+            LinkButton {
+                text: Texts.t("edit_meme_new_text");
+                clicked => {
+                    EditorMemeState.new-text();
+                    field.focus();
+                }
+            }
+            LinkButton {
+                text: Texts.t("edit_meme_add_image");
+                clicked => {
+                    EditorMemeState.add-image();
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            Body {
+                text: Texts.t("edit_meme_place");
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                spacing: 4px;
+                for r in 3: HorizontalLayout {
+                    spacing: 4px;
+                    for c in 3: MiniButton {
+                        text: ["↖", "↑", "↗", "←", "·", "→", "↙", "↓", "↘"][r * 3 + c];
+                        enabled: EditorMemeState.can-place;
+                        clicked => {
+                            EditorMemeState.place(r, c);
+                        }
+                    }
+                }
+            }
+            Dim {
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                text: Texts.t("edit_meme_place_hint");
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                text: "🗑  " + Texts.t("edit_remove");
+                enabled: EditorMemeState.can-remove;
+                clicked => {
+                    EditorMemeState.remove-selected();
+                }
+            }
+        }
+        if EditorMemeState.show-shrink: CheckBox {
+            text: Texts.t1("edit_shrink", "mb", EditorMemeState.shrink-mb);
+            checked: EditorMemeState.shrink;
+            toggled => {
+                EditorMemeState.shrink-toggled(self.checked);
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            SendButton {
+                text: Texts.t("edit_meme_start");
+                enabled: EditorMemeState.ready;
+                clicked => {
+                    EditorMemeState.start();
+                }
+            }
+            LinkButton {
+                text: "📁  " + Texts.t("open_folder");
+                clicked => {
+                    EditorMemeState.open-folder();
+                }
+            }
+            Body {
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                text: EditorMemeState.status;
+            }
+        }
+    }
+}

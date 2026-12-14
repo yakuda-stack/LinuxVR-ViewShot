@@ -1,0 +1,225 @@
+import { ScrollView, ComboBox, SpinBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { PageTitle, Card, Dim, Body, LinkButton, SendButton, CheckBox } from "../widgets.slint";
+import { ConverterState } from "converter_state.slint";
+import { ConverterPicker } from "converter_picker.slint";
+
+export { ConverterState }
+
+component Label inherits Body {
+    vertical-alignment: center;
+    min-width: 200px;
+}
+
+component Choice inherits ComboBox {
+    width: 140px;
+}
+
+component Status inherits Text {
+    color: Theme.text;
+    wrap: word-wrap;
+    vertical-alignment: center;
+    horizontal-stretch: 1;
+}
+
+component VideoCard inherits Card {
+    title: Texts.t("conv_video_card");
+    tour-id: "converter";
+    HorizontalLayout {
+        spacing: 10px;
+        LinkButton {
+            text: Texts.t("conv_pick_video");
+            clicked => {
+                ConverterState.pick-video();
+            }
+        }
+        LinkButton {
+            text: Texts.t("edit_from_gallery");
+            clicked => {
+                ConverterState.pick-video-gallery();
+            }
+        }
+        Dim {
+            text: ConverterState.video-name == "" ? Texts.t("conv_none") : ConverterState.video-name;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+    GridLayout {
+        spacing-horizontal: 12px;
+        spacing-vertical: 8px;
+        Row {
+            Label {
+                text: Texts.t("conv_fps");
+            }
+            Choice {
+                model: ConverterState.fps-choices;
+                current-index <=> ConverterState.fps-index;
+                selected => {
+                    ConverterState.choose("conv_fps", self.current-index);
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+        }
+        Row {
+            Label {
+                text: Texts.t("conv_side");
+            }
+            Choice {
+                model: ConverterState.side-choices;
+                current-index <=> ConverterState.side-index;
+                selected => {
+                    ConverterState.choose("conv_side", self.current-index);
+                }
+            }
+        }
+        Row {
+            Label {
+                text: Texts.t("conv_max");
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                SpinBox {
+                    width: 110px;
+                    minimum: 1;
+                    maximum: 120;
+                    value <=> ConverterState.max-s;
+                    edited(v) => {
+                        ConverterState.save-max(v);
+                    }
+                }
+                Body {
+                    text: "s";
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        CheckBox {
+            text: Texts.t("conv_shrink");
+            checked <=> ConverterState.shrink;
+            toggled => {
+                ConverterState.save-bool("conv_shrink", self.checked);
+            }
+        }
+        Choice {
+            enabled: ConverterState.shrink;
+            model: ConverterState.target-choices;
+            current-index <=> ConverterState.target-index;
+            selected => {
+                ConverterState.choose("conv_target_mb", self.current-index);
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        SendButton {
+            text: Texts.t("conv_start");
+            enabled: ConverterState.has-ffmpeg && ConverterState.video-name != "" && !ConverterState.converting;
+            clicked => {
+                ConverterState.start-convert();
+            }
+        }
+        Status {
+            text: ConverterState.convert-status;
+        }
+    }
+}
+
+component GifCard inherits Card {
+    title: Texts.t("conv_gif_card");
+    HorizontalLayout {
+        spacing: 10px;
+        LinkButton {
+            text: Texts.t("conv_pick_gifs");
+            clicked => {
+                ConverterState.pick-gifs();
+            }
+        }
+        LinkButton {
+            text: Texts.t("edit_from_gallery");
+            clicked => {
+                ConverterState.pick-gifs-gallery();
+            }
+        }
+        Dim {
+            text: ConverterState.gifs-count == 0 ? Texts.t("conv_no_gifs") : Texts.t1("conv_gifs_chosen", "n", ConverterState.gifs-count) + ":  " + ConverterState.gifs-names;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Label {
+            text: Texts.t("conv_target");
+        }
+        Choice {
+            model: ConverterState.target-choices;
+            current-index <=> ConverterState.target-index;
+            selected => {
+                ConverterState.choose("conv_target_mb", self.current-index);
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+    }
+    CheckBox {
+        text: Texts.t("conv_backup");
+        checked <=> ConverterState.backup;
+        toggled => {
+            ConverterState.save-bool("conv_backup", self.checked);
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        SendButton {
+            text: Texts.t("conv_compress_start");
+            enabled: ConverterState.gifs-count > 0 && !ConverterState.compressing;
+            clicked => {
+                ConverterState.start-compress();
+            }
+        }
+        Status {
+            text: ConverterState.compress-status;
+        }
+    }
+}
+
+export component ConverterPage inherits Rectangle {
+    background: Theme.window;
+    ScrollView {
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            alignment: start;
+            PageTitle {
+                text: Texts.t("conv_title");
+            }
+            VideoCard { }
+            GifCard { }
+            HorizontalLayout {
+                spacing: 12px;
+                Dim {
+                    text: Texts.t("conv_hint");
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                LinkButton {
+                    text: "📁  " + Texts.t("open_folder");
+                    clicked => {
+                        ConverterState.open-folder();
+                    }
+                }
+            }
+        }
+    }
+    // if ConverterState.pick-open: ConverterPicker { }
+    if ConverterState.pick-open && ConverterState.pick-for == "": ConverterPicker { }
+}

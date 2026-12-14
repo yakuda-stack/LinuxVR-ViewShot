@@ -1,0 +1,74 @@
+// import { ComboBox, LineEdit } from "std-widgets.slint";
+import { ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+// import { Body, LinkButton } from "../widgets.slint";
+import { Body, LinkButton, RoundEdit as LineEdit } from "../widgets.slint";
+
+export component StatusText inherits Text {
+    in property <int> kind;
+    font-size: kind == 3 ? 12px : Theme.font;
+    color: kind == 1 ? Theme.ok : kind == 2 ? Theme.bad : kind == 3 ? Theme.dim : Theme.text;
+    wrap: word-wrap;
+    vertical-alignment: center;
+}
+
+export component FormRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <length> label-width: 200px;
+    spacing: 12px;
+    Body {
+        text: root.label;
+        width: root.label-width;
+        vertical-alignment: center;
+    }
+    @children
+}
+
+export component Indented inherits HorizontalLayout {
+    in property <length> indent: 212px;
+    Rectangle {
+        width: root.indent;
+    }
+    @children
+}
+
+export component ModelPicker inherits VerticalLayout {
+    in property <[string]> model;
+    in-out property <int> current-index;
+    in property <bool> enabled: true;
+    property <bool> editing;
+    callback chosen(int);
+    callback typed(string);
+    spacing: 6px;
+    ComboBox {
+        model: root.model;
+        enabled: root.enabled;
+        current-index <=> root.current-index;
+        selected => {
+            if self.current-index == root.model.length - 1 {
+                root.editing = true;
+            } else {
+                root.editing = false;
+                root.chosen(self.current-index);
+            }
+        }
+    }
+    if root.editing: HorizontalLayout {
+        spacing: 6px;
+        edit := LineEdit {
+            placeholder-text: Texts.t("tr_model_other");
+            accepted(text) => {
+                root.editing = false;
+                root.typed(text);
+            }
+        }
+        LinkButton {
+            text: "✔";
+            clicked => {
+                root.editing = false;
+                root.typed(edit.text);
+            }
+        }
+    }
+}

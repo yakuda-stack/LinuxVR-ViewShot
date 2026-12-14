@@ -12,21 +12,24 @@
 //!
 //! 🎥 Desktop-GIF ohne App: stream.rs startet dafür den Helfer der App (`… --stream-rec`).
 
-mod actions;
-mod app;
-mod gifshrink;
-mod i18n;
-mod imgops;
-mod log;
-mod ocr;
-mod output;
-mod overlay;
-mod panel;
-mod paths;
-mod render;
-mod settings;
-mod stream;
-mod tr;
+// mod actions;
+// mod app;
+// mod gifshrink;
+// mod i18n;
+// mod imgops;
+// mod log;
+// mod ocr;
+// mod output;
+// mod overlay;
+// mod panel;
+// mod paths;
+// mod render;
+// mod settings;
+// mod stream;
+// mod tr;
+
+// use viewshot_core::{app, gifshrink, ocr};
+use viewshot_core::{app, gifshrink, ocr, stream_rec};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -57,6 +60,7 @@ fn main() {
             }
         }
         Some("gif-shrink") => std::process::exit(gifshrink::main(&args[2..])),
+        Some("--stream-rec") => std::process::exit(stream_rec::main(&args[2..])),
         Some("--version") => println!("viewshot-daemon {}", env!("CARGO_PKG_VERSION")),
         Some("--stay") => app::run(true),
         None => app::run(false),

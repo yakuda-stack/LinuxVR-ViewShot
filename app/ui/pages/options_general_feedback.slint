@@ -1,0 +1,255 @@
+import { ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { Body, Dim, LinkButton, SendButton, TabButton, CheckBox, RoundEdit } from "../widgets.slint";
+
+export global FeedbackState {
+    in-out property <bool> open;
+    in-out property <int> kind: 1;
+    in-out property <string> title;
+    in-out property <string> text;
+    in-out property <string> name;
+    in-out property <int> contact-type: 0;
+    in-out property <string> contact;
+    in-out property <int> contact2-type: 1;
+    in-out property <string> contact2;
+    in-out property <bool> sysinfo;
+    in-out property <bool> logs;
+    in-out property <bool> consent;
+    in-out property <string> sysinfo-preview;
+    in-out property <string> logs-info;
+    in-out property <bool> sending;
+    in-out property <string> status;
+    in-out property <int> status-kind;
+    pure callback problem(int, string, string, string) -> string;
+    callback show();
+    callback close();
+    callback send();
+}
+
+component Field inherits VerticalLayout {
+    in property <string> label;
+    in property <string> count;
+    spacing: 4px;
+    HorizontalLayout {
+        Body {
+            text: root.label;
+            font-weight: 600;
+            horizontal-stretch: 1;
+        }
+        Dim {
+            text: root.count;
+            font-size: 12px;
+            horizontal-stretch: 0;
+        }
+    }
+    @children
+}
+
+component ContactRow inherits HorizontalLayout {
+    in-out property <int> type-index;
+    in-out property <string> value;
+    spacing: 8px;
+    ComboBox {
+        width: 130px;
+        model: ["Discord", "E-Mail", "Fluxer", "VRChat", Texts.t("feedback_contact_other")];
+        current-index <=> root.type-index;
+    }
+    RoundEdit {
+        text <=> root.value;
+        placeholder-text: Texts.t("feedback_contact_ph");
+    }
+}
+
+component WrapCheck inherits HorizontalLayout {
+    in property <string> text;
+    in-out property <bool> checked;
+    spacing: 0px;
+    CheckBox {
+        text: "";
+        checked <=> root.checked;
+        min-width: 32px;
+        horizontal-stretch: 0;
+    }
+    Rectangle {
+        horizontal-stretch: 1;
+        label := Text {
+            width: 100%;
+            text: root.text;
+            color: Theme.text;
+            font-size: 15px;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.checked = !root.checked;
+            }
+        }
+    }
+}
+
+export component FeedbackOverlay inherits Rectangle {
+    property <string> problem: FeedbackState.problem(FeedbackState.kind, FeedbackState.title, FeedbackState.text, Texts.lang);
+    property <bool> ready: root.problem == "" && FeedbackState.consent && !FeedbackState.sending;
+    background: #00000099;
+    TouchArea { }
+    Rectangle {
+        width: min(640px, root.width - 40px);
+        height: min(box.preferred-height + 2px, root.height - 40px);
+        background: Theme.card;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 18px;
+        drop-shadow-color: #00000080;
+        clip: true;
+        scroll := ScrollView {
+            box := VerticalLayout {
+                width: scroll.visible-width;
+                padding: 22px;
+                spacing: 12px;
+                alignment: start;
+                Text {
+                    text: Texts.t("feedback_heading");
+                    font-size: 19px;
+                    font-weight: 600;
+                    color: Theme.strong;
+                    wrap: word-wrap;
+                }
+                Dim {
+                    text: Texts.t("feedback_intro");
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    for entry[i] in [
+                        { icon: "💡", key: "feedback_kind_wish" },
+                        { icon: "💬", key: "feedback_kind_feedback" },
+                        { icon: "🐞", key: "feedback_kind_bug" },
+                        { icon: "❓", key: "feedback_kind_other" },
+                    ]: TabButton {
+                        text: entry.icon + "  " + Texts.t(entry.key);
+                        checked: FeedbackState.kind == i;
+                        clicked => {
+                            FeedbackState.kind = i;
+                            FeedbackState.sysinfo = i == 2;
+                        }
+                    }
+                }
+                Field {
+                    label: Texts.t("feedback_label_title");
+                    count: FeedbackState.title.character-count + " / 100";
+                    RoundEdit {
+                        text <=> FeedbackState.title;
+                        placeholder-text: Texts.t("feedback_title_ph");
+                    }
+                }
+                Field {
+                    label: Texts.t("feedback_label_text");
+                    count: FeedbackState.text.character-count + " / 2000";
+                    TextEdit {
+                        height: 120px;
+                        text <=> FeedbackState.text;
+                        placeholder-text: Texts.t("feedback_text_ph");
+                        wrap: word-wrap;
+                    }
+                }
+                Field {
+                    label: Texts.t("feedback_label_name");
+                    count: FeedbackState.name.character-count + " / 40";
+                    RoundEdit {
+                        text <=> FeedbackState.name;
+                        placeholder-text: Texts.t("feedback_name_ph");
+                    }
+                }
+                Field {
+                    label: Texts.t("feedback_label_contact");
+                    ContactRow {
+                        type-index <=> FeedbackState.contact-type;
+                        value <=> FeedbackState.contact;
+                    }
+                    ContactRow {
+                        type-index <=> FeedbackState.contact2-type;
+                        value <=> FeedbackState.contact2;
+                    }
+                }
+                WrapCheck {
+                    text: Texts.t("feedback_sysinfo");
+                    checked <=> FeedbackState.sysinfo;
+                }
+                if FeedbackState.sysinfo: Rectangle {
+                    background: Theme.field;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    height: info-box.preferred-height;
+                    info-box := VerticalLayout {
+                        padding: 10px;
+                        spacing: 4px;
+                        Dim {
+                            text: Texts.t("feedback_sysinfo_hint");
+                            font-size: 12px;
+                        }
+                        Text {
+                            text: FeedbackState.sysinfo-preview;
+                            color: Theme.text;
+                            font-size: 13px;
+                            font-family: "monospace";
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                WrapCheck {
+                    text: Texts.t("feedback_logs");
+                    checked <=> FeedbackState.logs;
+                }
+                if FeedbackState.logs: Dim {
+                    text: FeedbackState.logs-info;
+                    font-size: 12px;
+                }
+                WrapCheck {
+                    text: Texts.t("feedback_consent");
+                    checked <=> FeedbackState.consent;
+                }
+                Dim {
+                    text: Texts.t("feedback_privacy");
+                    font-size: 12px;
+                }
+                if root.problem != "" && (FeedbackState.title != "" || FeedbackState.text != ""): Text {
+                    text: root.problem;
+                    color: Theme.warn;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+                if FeedbackState.status != "": Text {
+                    text: FeedbackState.status;
+                    color: FeedbackState.status-kind == 1 ? Theme.ok : FeedbackState.status-kind == 2 ? Theme.bad : Theme.dim;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    LinkButton {
+                        text: Texts.t("feedback_close");
+                        min-height: 40px;
+                        clicked => {
+                            FeedbackState.close();
+                        }
+                    }
+                    SendButton {
+                        text: FeedbackState.sending ? Texts.t("feedback_sending") : "📨  " + Texts.t("feedback_send");
+                        enabled: root.ready;
+                        min-height: 40px;
+                        clicked => {
+                            if root.ready {
+                                FeedbackState.send();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,22 @@
+import { Theme } from "../theme.slint";
+import { GalleryState } from "gallery_state.slint";
+import { GalleryGrid } from "gallery_grid.slint";
+import { GalleryViewer } from "gallery_viewer.slint";
+import { InfoDialog, ConfirmDialog, FoldersDialog } from "gallery_dialogs.slint";
+
+export { GalleryState }
+
+export component GalleryPage inherits Rectangle {
+    background: Theme.window;
+    init => {
+        GalleryState.opened();
+    }
+    VerticalLayout {
+        padding: 24px;
+        if GalleryState.page == 0: GalleryGrid { }
+        if GalleryState.page == 1: GalleryViewer { }
+    }
+    if GalleryState.info-open: InfoDialog { }
+    if GalleryState.folders-open: FoldersDialog { }
+    if GalleryState.confirm-kind != "": ConfirmDialog { }
+}

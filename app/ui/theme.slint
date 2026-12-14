@@ -1,0 +1,28 @@
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    in-out property <string> mode: "dark";
+    in-out property <bool> system-dark: true;
+    out property <bool> dark: mode == "system" ? system-dark : mode != "light";
+    out property <color> window: dark ? #14161c : #eef0f4;
+    out property <color> sidebar: dark ? #0f1116 : #e2e5eb;
+    out property <color> card: dark ? #191c24 : #ffffff;
+    out property <color> field: dark ? #14161c : #ffffff;
+    out property <color> button: dark ? #232833 : #e8ebf0;
+    out property <color> button-hover: dark ? #2f3542 : #dde2ea;
+    out property <color> border: dark ? #333947 : #c9cfd9;
+    out property <color> nav-checked: dark ? #2a2f3a : #cdd3de;
+    out property <color> nav-hover: dark ? #232833 : #d8dde6;
+    out property <color> text: dark ? #d7dbe2 : #1f2430;
+    out property <color> strong: dark ? #ffffff : #11151c;
+    out property <color> nav-text: dark ? #aeb4bf : #4a5262;
+    out property <color> dim: dark ? #7a8290 : #697284;
+    out property <color> accent: #5b8dc9;
+    out property <color> accent-hover: #6d9cd4;
+    out property <color> ok: #6fae72;
+    out property <color> bad: #c95b5b;
+    out property <color> warn: #e8a33d;
+    out property <color> preview: #0f141d;
+    out property <length> radius: 12px;
+    out property <length> font: 14px;
+}

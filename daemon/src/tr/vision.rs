@@ -95,8 +95,11 @@ pub fn build_prompt(text: &str, target: &str, mode: &str, has_image: bool) -> St
     let numbered = lines.iter().enumerate().map(|(i, t)| format!("{}) {t}", i + 1)).collect::<Vec<_>>().join("\n");
     let fix = if has_image { "use the image to correct them" } else { "fix obvious mistakes" };
     let n = lines.len();
+    // format!(
+    //     "{intro}OCR read these {n} lines from it (they may contain OCR mistakes – {fix}):\n{numbered}\n\nTranslate each line into {tgt}. Reply with EXACTLY {n} lines in the same order – only the translations, no numbers, no quotes, no explanations. If a line is already in {tgt} or is a name, repeat it unchanged."
+    // )
     format!(
-        "{intro}OCR read these {n} lines from it (they may contain OCR mistakes – {fix}):\n{numbered}\n\nTranslate each line into {tgt}. Reply with EXACTLY {n} lines in the same order – only the translations, no numbers, no quotes, no explanations. If a line is already in {tgt} or is a name, repeat it unchanged."
+        "{intro}OCR read these {n} lines from it (they may contain OCR mistakes – {fix}):\n{numbered}\n\nTranslate each line into {tgt}. A sentence may continue on the next line: translate it as one sentence, but split your translation over the same lines and never repeat a part. Translate EVERY line, also short words, headings and loanwords (for example katakana). Only keep a line unchanged if it is already in {tgt} or is a person's name. Reply with EXACTLY {n} lines in the same order – only the translations, no numbers, no quotes, no explanations."
     )
 }
 

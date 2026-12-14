@@ -1,0 +1,237 @@
+// import { ComboBox, LineEdit, SpinBox } from "std-widgets.slint";
+import { ComboBox, SpinBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+// import { Body, Card, Dim, LinkButton, SendButton, CheckBox } from "../widgets.slint";
+import { Body, OptCard as Card, Dim, LinkButton, SendButton, CheckBox, RoundEdit as LineEdit } from "../widgets.slint";
+import { OptionsGeneralState } from "options_general_state.slint";
+import { StatusText } from "options_translation_widgets.slint";
+
+export component OutputCard inherits Card {
+    title: "📤  " + Texts.t("out_card");
+    Dim {
+        text: Texts.t("out_hint");
+    }
+    CheckBox {
+        text: Texts.t("out_osc");
+        checked <=> OptionsGeneralState.out-osc;
+        toggled => {
+            OptionsGeneralState.out-toggled("out_osc", self.checked);
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Body {
+            text: Texts.t("out_osc_host");
+            vertical-alignment: center;
+        }
+        LineEdit {
+            horizontal-stretch: 1;
+            text <=> OptionsGeneralState.out-osc-host;
+            placeholder-text: "127.0.0.1";
+            edited(text) => {
+                OptionsGeneralState.out-host-edited(text);
+            }
+        }
+        Body {
+            text: Texts.t("out_osc_port");
+            vertical-alignment: center;
+        }
+        SpinBox {
+            width: 130px;
+            minimum: 1;
+            maximum: 65535;
+            value <=> OptionsGeneralState.out-osc-port;
+            edited(value) => {
+                OptionsGeneralState.out-port-edited(value);
+            }
+        }
+    }
+    Dim {
+        text: Texts.t1("out_osc_note", "address", OptionsGeneralState.out-osc-address);
+    }
+    CheckBox {
+        text: Texts.t("out_vrchat");
+        checked <=> OptionsGeneralState.out-vrchat;
+        toggled => {
+            OptionsGeneralState.out-toggled("out_vrchat", self.checked);
+        }
+    }
+    Dim {
+        text: Texts.t("out_vrchat_note");
+    }
+    CheckBox {
+        text: Texts.t("out_file");
+        checked <=> OptionsGeneralState.out-file;
+        toggled => {
+            OptionsGeneralState.out-toggled("out_file", self.checked);
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit {
+            horizontal-stretch: 1;
+            text <=> OptionsGeneralState.out-file-path;
+            placeholder-text: OptionsGeneralState.out-file-default;
+            edited(text) => {
+                OptionsGeneralState.out-path-edited(text);
+            }
+        }
+        LinkButton {
+            text: "📂  " + Texts.t("open");
+            clicked => {
+                OptionsGeneralState.out-open-folder();
+            }
+        }
+    }
+    Dim {
+        text: Texts.t("out_file_note");
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        SendButton {
+            text: "🧪  " + Texts.t("out_test");
+            clicked => {
+                OptionsGeneralState.out-test();
+            }
+        }
+        StatusText {
+            horizontal-stretch: 1;
+            kind: OptionsGeneralState.out-result-kind;
+            text: OptionsGeneralState.out-result;
+        }
+    }
+}
+
+export component DaemonCard inherits Card {
+    title: "⚙  " + Texts.t("daemon_card");
+    Dim {
+        text: Texts.t("daemon_hint");
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Body {
+            text: Texts.t("daemon_start");
+            vertical-alignment: center;
+        }
+        ComboBox {
+            horizontal-stretch: 1;
+            model: [Texts.t("daemon_off"), Texts.t("daemon_all"), Texts.t("daemon_selected")];
+            current-index <=> OptionsGeneralState.daemon-index;
+            selected => {
+                OptionsGeneralState.daemon-chosen(self.current-index);
+            }
+        }
+    }
+    if OptionsGeneralState.daemon-index == 2: VerticalLayout {
+        spacing: 6px;
+        Dim {
+            text: Texts.t("daemon_games_hint");
+        }
+        for game[i] in OptionsGeneralState.games: CheckBox {
+            text: game.name;
+            checked: game.checked;
+            toggled => {
+                OptionsGeneralState.game-toggled(i, self.checked);
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            new-game := LineEdit {
+                horizontal-stretch: 1;
+                placeholder-text: Texts.t("daemon_game_placeholder");
+                accepted(text) => {
+                    OptionsGeneralState.game-add(text);
+                    self.text = "";
+                }
+            }
+            LinkButton {
+                text: "＋  " + Texts.t("add");
+                clicked => {
+                    OptionsGeneralState.game-add(new-game.text);
+                    new-game.text = "";
+                }
+            }
+        }
+    }
+    Dim {
+        text: OptionsGeneralState.daemon-status;
+    }
+    if OptionsGeneralState.daemon-running: StatusText {
+        kind: 1;
+        text: Texts.t("daemon_running_now");
+    }
+}
+
+export component FoldersCard inherits Card {
+    title: Texts.t("folders");
+    for folder[i] in OptionsGeneralState.folders: HorizontalLayout {
+        spacing: 12px;
+        Body {
+            width: 160px;
+            text: folder.label;
+            vertical-alignment: center;
+        }
+        Dim {
+            horizontal-stretch: 1;
+            text: folder.path;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        LinkButton {
+            text: Texts.t("open");
+            clicked => {
+                OptionsGeneralState.open-folder(i);
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Dim {
+            horizontal-stretch: 1;
+            text: Texts.t("sort_hint");
+            vertical-alignment: center;
+        }
+        LinkButton {
+            text: Texts.t("sort_btn");
+            clicked => {
+                OptionsGeneralState.sort-ask();
+            }
+        }
+    }
+    if OptionsGeneralState.sort-asking: Rectangle {
+        background: Theme.button;
+        border-radius: 8px;
+        VerticalLayout {
+            padding: 12px;
+            spacing: 10px;
+            Body {
+                text: Texts.t("sort_title");
+                font-weight: 600;
+            }
+            Body {
+                text: OptionsGeneralState.sort-question;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                SendButton {
+                    text: Texts.t("sort_now");
+                    clicked => {
+                        OptionsGeneralState.sort-now();
+                    }
+                }
+                LinkButton {
+                    text: Texts.t("sort_later");
+                    clicked => {
+                        OptionsGeneralState.sort-later();
+                    }
+                }
+            }
+        }
+    }
+    if OptionsGeneralState.sort-result != "": StatusText {
+        kind: 1;
+        text: OptionsGeneralState.sort-result;
+    }
+}

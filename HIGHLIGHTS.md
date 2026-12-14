@@ -3,6 +3,14 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.2.2 – 2026-12-14
+
+- **🦀 Now fully in Rust:** the desktop app is a new, faster Rust/Slint app – no Python needed anymore (AUR, AppImage and install.sh). Same pages, plus pop-out windows, tooltips and a welcome guide.
+- **🎥 Desktop GIF without Python:** window setup, desktop GIF and the screenshot shortcut now work straight from the app and the VR panel.
+- **💬 Feedback button:** send wishes, feedback or bug reports (optionally with system info and logs) right from Options → General.
+- **💬 VRChat chatbox:** translations can go straight into your VRChat chatbox – no extra chat program needed (Options → General → Output).
+- **🌐 Better translation with local image AIs:** sentences over two lines are no longer doubled, and short words/headings get translated too.
+
 ## v1.2.1 – 2026-12-11
 
 - **Fix:** builds cleanly again with the newest Rust (AUR).

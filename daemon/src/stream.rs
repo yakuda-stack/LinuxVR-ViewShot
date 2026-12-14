@@ -61,7 +61,8 @@ impl Stream {
             }
             return;
         }
-        let Some(cmd) = app_command() else {
+        // let Some(cmd) = app_command() else {
+        let Some(cmd) = rust_helper().or_else(app_command) else {
             self.last = Report { message: no_app.to_string(), ..Report::default() };
             return;
         };
@@ -132,9 +133,151 @@ impl Stream {
     }
 }
 
+pub const HELPER_SCRIPT: &str = "UI/main.py";
+
+pub fn token_file() -> std::path::PathBuf {
+    paths::config_dir().join("stream_token")
+}
+
+pub fn has_window() -> bool {
+    std::fs::read_to_string(token_file()).is_ok_and(|t| !t.trim().is_empty())
+}
+
+pub fn forget_window() {
+    std::fs::remove_file(token_file()).ok();
+}
+
+pub fn load_token() -> String {
+    std::fs::read_to_string(token_file()).map(|t| t.trim().to_string()).unwrap_or_default()
+}
+
+pub fn save_token(token: &str) {
+    save_token_to(&token_file(), token);
+}
+
+pub fn save_token_to(file: &std::path::Path, token: &str) {
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).ok();
+    }
+    std::fs::write(file, format!("{token}\n")).ok();
+}
+
+pub const DAEMON_BINARY: &str = "viewshot-daemon";
+pub const PACKAGE_LIB_DIR: &str = "/usr/lib/linuxvr-viewshot";
+
+pub fn rust_helper_candidates() -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if exe.file_name().is_some_and(|n| n == DAEMON_BINARY) {
+            found.push(exe.clone());
+        }
+        if let Some(dir) = exe.parent() {
+            found.push(dir.join(DAEMON_BINARY));
+        }
+    }
+    found.push(paths::lib_dir().join(DAEMON_BINARY));
+    found.push(std::path::Path::new(PACKAGE_LIB_DIR).join(DAEMON_BINARY));
+    if let Some(path) = crate::convert::which(DAEMON_BINARY) {
+        found.push(path);
+    }
+    found
+}
+
+pub fn rust_helper_in(
+    candidates: &[std::path::PathBuf],
+    works: impl Fn(&std::path::Path) -> bool,
+) -> Option<Vec<String>> {
+    let found = candidates.iter().find(|p| p.is_file() && works(p))?;
+    Some(vec![found.to_string_lossy().to_string()])
+}
+
+pub fn can_record(binary: &std::path::Path) -> bool {
+    Command::new(binary)
+        .args(["--stream-rec", "--check"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+pub fn rust_helper() -> Option<Vec<String>> {
+    rust_helper_in(&rust_helper_candidates(), can_record)
+}
+
+pub fn saved_command() -> Option<Vec<String>> {
+    app_command()
+}
+
+pub fn python_helper(bases: &[std::path::PathBuf]) -> Option<Vec<String>> {
+    let script = bases.iter().map(|b| b.join(HELPER_SCRIPT)).find(|s| s.is_file())?;
+    Some(vec!["python3".to_string(), script.to_string_lossy().to_string()])
+}
+
+pub fn helper_command(bases: &[std::path::PathBuf]) -> Option<Vec<String>> {
+    // python_helper(bases).or_else(saved_command)
+    rust_helper().or_else(|| python_helper(bases)).or_else(saved_command)
+}
+
+pub fn helper_args(setup: bool) -> Vec<&'static str> {
+    if setup {
+        vec!["--stream-rec", "--setup"]
+    } else {
+        vec!["--stream-rec"]
+    }
+}
+
+pub fn spawn_helper(cmd: &[String], setup: bool) -> std::io::Result<Child> {
+    let (program, args) = cmd.split_first().ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
+    Command::new(program)
+        .args(args)
+        .args(helper_args(setup))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+}
+
+pub fn state_of(line: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
+    v["state"].as_str().map(String::from)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn helper_lookup_and_args() {
+        let dir = std::env::temp_dir().join(format!("viewshot-stream-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("UI")).unwrap();
+        assert_eq!(python_helper(std::slice::from_ref(&dir)), None);
+        std::fs::write(dir.join(HELPER_SCRIPT), "").unwrap();
+        let cmd = python_helper(&[dir.join("nothing"), dir.clone()]).unwrap();
+        assert_eq!(cmd, vec!["python3".to_string(), dir.join(HELPER_SCRIPT).to_string_lossy().to_string()]);
+        assert_eq!(helper_args(false), vec!["--stream-rec"]);
+        assert_eq!(helper_args(true), vec!["--stream-rec", "--setup"]);
+        assert_eq!(state_of(r#"{"state": "rec", "label": "x", "busy": true}"#).as_deref(), Some("rec"));
+        assert_eq!(spawn_helper(&[], false).err().map(|e| e.kind()), Some(std::io::ErrorKind::NotFound));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn rust_helper_first_and_token_file() {
+        let dir = std::env::temp_dir().join(format!("viewshot-stream-rust-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join(DAEMON_BINARY);
+        assert_eq!(rust_helper_in(std::slice::from_ref(&bin), |_| true), None);
+        std::fs::write(&bin, b"ELF").unwrap();
+        assert_eq!(rust_helper_in(&[dir.join("nothing"), bin.clone()], |_| true), Some(vec![bin.to_string_lossy().to_string()]));
+        assert_eq!(rust_helper_in(std::slice::from_ref(&bin), |_| false), None);
+        assert!(!can_record(&bin));
+        assert!(rust_helper_candidates().iter().any(|p| p.ends_with(format!("linuxvr-viewshot/{DAEMON_BINARY}"))));
+        let token = dir.join("sub/stream_token");
+        save_token_to(&token, "abc-123");
+        assert_eq!(std::fs::read_to_string(&token).unwrap(), "abc-123\n");
+        std::fs::remove_dir_all(dir).ok();
+    }
 
     #[test]
     fn report_lines() {

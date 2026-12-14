@@ -1,0 +1,232 @@
+import { LineEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { Body, Dim, LinkButton } from "../widgets.slint";
+import { GalleryState } from "gallery_state.slint";
+import { GalleryLook, ActionButton, ArrowButton, Toast, MenuItem } from "gallery_widgets.slint";
+
+component ViewerHead inherits HorizontalLayout {
+    LinkButton {
+        text: "←  " + Texts.t("back");
+        clicked => {
+            GalleryState.show-grid();
+        }
+    }
+    Text {
+        horizontal-stretch: 1;
+        text: GalleryState.viewer-name + "    " + (GalleryState.current + 1) + " / " + GalleryState.total + "    ·  " + GalleryState.year + " " + Texts.t("month_" + GalleryState.month);
+        font-size: 19px;
+        font-weight: 600;
+        color: Theme.strong;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    LinkButton {
+        text: Texts.t("open_external");
+        clicked => {
+            GalleryState.open-external();
+        }
+    }
+}
+
+component PhotoView inherits Rectangle {
+    background: GalleryLook.tile;
+    border-width: 1px;
+    border-color: GalleryLook.photo-border;
+    border-radius: 10px;
+    clip: true;
+    Image {
+        x: 8px;
+        y: 8px;
+        width: parent.width - 16px;
+        height: parent.height - 16px;
+        source: GalleryState.photo;
+        image-fit: contain;
+    }
+    if GalleryState.photo-loading: Text {
+        text: "⏳";
+        font-size: 32px;
+        color: Theme.dim;
+    }
+}
+
+component ShareButton inherits ActionButton {
+    text: "↗  " + Texts.t("share");
+    clicked => {
+        GalleryState.load-share-targets();
+        
+    }
+    menu := PopupWindow {
+        y: - (max(1, GalleryState.share-targets.length) * 42px + 12px);
+        Rectangle {
+            background: Theme.card;
+            border-width: 1px;
+            border-color: Theme.border;
+            VerticalLayout {
+                padding: 4px;
+                if GalleryState.share-loading: MenuItem {
+                    text: "⏳";
+                    enabled: false;
+                }
+                if !GalleryState.share-loading && GalleryState.share-targets.length == 0: MenuItem {
+                    text: Texts.t("share_none");
+                    enabled: false;
+                }
+                for target in GalleryState.share-targets: MenuItem {
+                    text: target.name;
+                    clicked => {
+                        menu.close();
+                        GalleryState.share-to(target.key);
+                    }
+                }
+            }
+        }
+    }
+}
+
+component ActionBar inherits HorizontalLayout {
+    spacing: 6px;
+    alignment: center;
+    ActionButton {
+        text: "📋  " + Texts.t("copy");
+        clicked => {
+            GalleryState.copy-photo();
+        }
+    }
+    ShareButton { }
+    ActionButton {
+        text: GalleryState.upload-busy ? "⏳  " + Texts.t("uploading") : GalleryState.has-links ? "🔗  " + Texts.t("copy_link") : "☁  " + Texts.t("upload");
+        enabled: !GalleryState.upload-busy;
+        clicked => {
+            GalleryState.upload();
+        }
+    }
+    if GalleryState.is-gif: ActionButton {
+        text: GalleryState.compress-busy ? "⏳  " + Texts.t("gif_compressing") : Texts.t("gif_compress");
+        enabled: !GalleryState.compress-busy;
+        clicked => {
+            GalleryState.compress();
+        }
+    }
+    if GalleryState.can-edit: ActionButton {
+        text: Texts.t("gallery_edit");
+        clicked => {
+            GalleryState.edit-requested(GalleryState.viewer-path);
+        }
+    }
+    ActionButton {
+        text: "ⓘ  " + Texts.t("info");
+        clicked => {
+            GalleryState.show-info();
+        }
+    }
+    ActionButton {
+        text: "🗑  " + Texts.t("delete");
+        danger: true;
+        clicked => {
+            GalleryState.delete-photo();
+        }
+    }
+    if GalleryState.has-links: ActionButton {
+        text: GalleryState.check-busy ? "⏳  " + Texts.t("checking") : "↻  " + Texts.t("check_upload");
+        enabled: !GalleryState.check-busy;
+        clicked => {
+            GalleryState.check-upload();
+        }
+    }
+}
+
+component LinkRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> link;
+    spacing: 10px;
+    Body {
+        text: root.label;
+        min-width: 110px;
+        vertical-alignment: center;
+        wrap: no-wrap;
+    }
+    LineEdit {
+        horizontal-stretch: 1;
+        text: root.link;
+        read-only: true;
+    }
+    LinkButton {
+        text: Texts.t("copy");
+        clicked => {
+            GalleryState.copy-text(root.link);
+        }
+    }
+}
+
+component LinkPanel inherits Rectangle {
+    background: Theme.card;
+    border-radius: Theme.radius;
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 8px;
+        LinkRow {
+            label: Texts.t("link_view");
+            link: GalleryState.link-view;
+        }
+        LinkRow {
+            label: Texts.t("link_delete");
+            link: GalleryState.link-delete;
+        }
+    }
+}
+
+export component GalleryViewer inherits FocusScope {
+    init => {
+        self.focus();
+    }
+    key-pressed(event) => {
+        if event.text == Key.LeftArrow {
+            GalleryState.step(-1);
+            return accept;
+        }
+        if event.text == Key.RightArrow {
+            GalleryState.step(1);
+            return accept;
+        }
+        if event.text == Key.Escape {
+            GalleryState.show-grid();
+            return accept;
+        }
+        reject
+    }
+    VerticalLayout {
+        spacing: 12px;
+        ViewerHead { }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 12px;
+            ArrowButton {
+                text: "‹";
+                enabled: GalleryState.current > 0;
+                clicked => {
+                    GalleryState.step(-1);
+                }
+            }
+            PhotoView {
+                horizontal-stretch: 1;
+            }
+            ArrowButton {
+                text: "›";
+                enabled: GalleryState.current < GalleryState.total - 1;
+                clicked => {
+                    GalleryState.step(1);
+                }
+            }
+        }
+        ActionBar { }
+        Toast {
+            text: GalleryState.toast;
+        }
+        if GalleryState.has-links: LinkPanel { }
+    }
+}

@@ -89,8 +89,22 @@ pub fn translate(method: &str, cfg: &Cfg, text: &str, src: &str, tgt: &str) -> (
         LIBRE => libre(&cfg.s("tr_libre_url"), "", text, src, tgt, false),
         LIBRE_ONLINE => libre(&cfg.s("tr_libre_online_url"), &cfg.s("tr_libre_online_key"), text, src, tgt, true),
         DEEPL => deepl(&cfg.s("tr_deepl_key"), text, src, tgt),
-        CUSTOM => (None, "Custom: eigener Übersetzer geht nur mit offener App".into()),
+        // CUSTOM => (None, "Custom: eigener Übersetzer geht nur mit offener App".into()),
+        CUSTOM => custom(cfg, text, src, tgt),
         _ => lingva(text, src, tgt),
+    }
+}
+
+fn custom(cfg: &Cfg, text: &str, src: &str, tgt: &str) -> (Option<String>, String) {
+    let t = lang_base(tgt);
+    if t.is_empty() {
+        return (None, String::new());
+    }
+    let s = { let b = lang_base(src); if b.is_empty() { "auto".to_string() } else { b } };
+    let snippet = cfg.0.get("tr_custom_snippet").and_then(Value::as_str).unwrap_or(super::custom::LIBRE_EXAMPLE);
+    match super::custom::translate(snippet, &cfg.s("tr_custom_file"), text, &s, &t) {
+        Ok(out) => (out, String::new()),
+        Err(e) => (None, format!("Custom: {e}")),
     }
 }
 

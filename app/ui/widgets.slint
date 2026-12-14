@@ -1,0 +1,307 @@
+import { Theme } from "theme.slint";
+import { TourMark } from "tour.slint";
+
+export component PageTitle inherits Text {
+    font-size: 26px;
+    font-weight: 700;
+    color: Theme.strong;
+}
+
+export component Dim inherits Text {
+    font-size: 12px;
+    color: Theme.dim;
+    wrap: word-wrap;
+}
+
+export component Body inherits Text {
+    font-size: Theme.font;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+export component Card inherits Rectangle {
+    in property <string> title;
+    in property <string> tour-id;
+    background: Theme.card;
+    border-radius: Theme.radius;
+    VerticalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 10px;
+        if root.title != "": Text {
+            text: root.title;
+            font-size: 19px;
+            font-weight: 600;
+            color: Theme.strong;
+        }
+        @children
+    }
+    TourMark {
+        tour-id: root.tour-id;
+    }
+}
+
+export component TipBox inherits Rectangle {
+    in property <string> text;
+    background: Theme.dark ? #232833 : #ffffff;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 8px;
+    drop-shadow-color: #00000050;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: 13px;
+            wrap: word-wrap;
+            max-width: 360px;
+        }
+    }
+}
+
+export component LinkButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <string> tip;
+    callback clicked();
+    min-height: 34px;
+    min-width: label.preferred-width + 32px;
+    border-radius: 8px;
+    background: area.has-hover && enabled ? Theme.button-hover : Theme.button;
+    border-width: 1px;
+    border-color: area.has-hover && enabled ? Theme.accent : Theme.border;
+    label := Text {
+        text: root.text;
+        color: enabled ? Theme.text : Theme.dim;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }    if root.tip != "": Tooltip {
+        TipBox {
+            text: root.tip;
+        }
+    }
+}
+
+export component SendButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <string> tip;
+    callback clicked();
+    min-height: 36px;
+    min-width: label.preferred-width + 32px;
+    border-radius: 8px;
+    background: !enabled ? Theme.button : area.pressed ? #4c7cb5 : area.has-hover ? Theme.accent-hover : Theme.accent;
+    label := Text {
+        text: root.text;
+        color: enabled ? #ffffff : Theme.dim;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }    if root.tip != "": Tooltip {
+        TipBox {
+            text: root.tip;
+        }
+    }
+}
+
+export component TabButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    callback clicked();
+    min-height: 36px;
+    min-width: label.preferred-width + 32px;
+    border-radius: 8px;
+    background: checked ? Theme.accent : Theme.button;
+    border-width: 1px;
+    border-color: checked || area.has-hover ? Theme.accent : Theme.border;
+    label := Text {
+        text: root.text;
+        color: checked ? #ffffff : Theme.nav-text;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component NavButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    callback clicked();
+    height: 56px;
+    border-radius: 10px;
+    background: checked ? Theme.nav-checked : area.has-hover ? Theme.nav-hover : transparent;
+    Text {
+        x: 18px;
+        text: root.text;
+        font-size: 18px;
+        color: checked ? Theme.strong : Theme.nav-text;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component CheckBox inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled();
+    min-height: 26px;
+    min-width: label.preferred-width + 32px;
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 22px;
+            height: 22px;
+            border-radius: 5px;
+            border-width: 1px;
+            border-color: root.checked ? Theme.accent : area.has-hover && root.enabled ? Theme.accent : Theme.dark ? #444c5c : #b5bdca;
+            background: root.checked ? (root.enabled ? Theme.accent : Theme.accent.with-alpha(0.5)) : Theme.field;
+        }
+        label := Text {
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.dim;
+            font-size: 15px;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.checked = !root.checked;
+                root.toggled();
+            }
+        }
+    }
+}
+
+export component OptCard inherits Rectangle {
+    in property <string> title;
+    in property <string> tour-id;
+    background: Theme.card;
+    border-radius: Theme.radius;
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: 14px;
+        spacing: 8px;
+        if root.title != "": Text {
+            text: root.title;
+            font-size: 17px;
+            font-weight: 600;
+            color: Theme.strong;
+        }
+        @children
+    }
+    TourMark {
+        tour-id: root.tour-id;
+    }
+}
+
+export component RoundEdit inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder-text;
+    in property <bool> enabled: true;
+    in property <InputType> input-type: InputType.text;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(string);
+    callback accepted(string);
+    min-height: 32px;
+    min-width: 60px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : area.has-hover && root.enabled ? (Theme.dark ? #444c5c : #b5bdca) : Theme.border;
+    background: Theme.field;
+    opacity: root.enabled ? 1 : 0.55;
+    area := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.text : MouseCursor.default;
+        clicked => {
+            if root.enabled {
+                input.focus();
+            }
+        }
+    }
+    Rectangle {
+        x: 10px;
+        width: parent.width - 20px;
+        clip: true;
+        if root.text == "": Text {
+            x: 0;
+            width: 100%;
+            height: 100%;
+            text: root.placeholder-text;
+            color: Theme.dim;
+            font-size: Theme.font;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        input := TextInput {
+            property <length> computed-x;
+            x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.computed-x));
+            width: max(parent.width - self.text-cursor-width, self.preferred-width);
+            height: 100%;
+            single-line: true;
+            enabled: root.enabled;
+            input-type: root.input-type;
+            color: Theme.text;
+            font-size: Theme.font;
+            vertical-alignment: center;
+            selection-background-color: Theme.accent;
+            selection-foreground-color: #ffffff;
+            cursor-position-changed(cpos) => {
+                if cpos.x + self.computed-x < 0px {
+                    self.computed-x = -cpos.x;
+                } else if cpos.x + self.computed-x > parent.width - self.text-cursor-width {
+                    self.computed-x = parent.width - cpos.x - self.text-cursor-width;
+                }
+            }
+            edited => {
+                root.edited(self.text);
+            }
+            accepted => {
+                root.accepted(self.text);
+            }
+        }
+    }
+}

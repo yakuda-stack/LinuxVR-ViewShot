@@ -1,0 +1,137 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { Dim, Body, LinkButton, SendButton } from "../widgets.slint";
+import { ConverterState, PickItem } from "converter_state.slint";
+
+component PickTile inherits Rectangle {
+    in property <PickItem> item;
+    callback clicked();
+    width: 176px;
+    height: 200px;
+    border-radius: 10px;
+    background: item.order > 0 ? Theme.nav-checked : area.has-hover ? Theme.button-hover : Theme.button;
+    border-width: item.order > 0 ? 2px : 1px;
+    border-color: item.order > 0 || area.has-hover ? Theme.accent : Theme.border;
+    Rectangle {
+        x: 8px;
+        y: 8px;
+        width: 160px;
+        height: 160px;
+        border-radius: 6px;
+        background: Theme.preview;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: item.thumb;
+            image-fit: contain;
+        }
+        if item.video: Text {
+            x: 6px;
+            y: 4px;
+            text: "🎬";
+            font-size: 18px;
+        }
+        if item.order > 0: Rectangle {
+            x: parent.width - 34px;
+            y: 6px;
+            width: 28px;
+            height: 28px;
+            border-radius: 14px;
+            background: Theme.accent;
+            Text {
+                text: item.order;
+                color: #ffffff;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    Text {
+        x: 8px;
+        y: 172px;
+        width: 160px;
+        height: 22px;
+        text: item.name;
+        color: Theme.text;
+        font-size: 12px;
+        overflow: elide;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component ConverterPicker inherits Rectangle {
+    background: #000000a0;
+    TouchArea { }
+    panel := Rectangle {
+        width: min(parent.width - 48px, 900px);
+        height: min(parent.height - 48px, 620px);
+        background: Theme.card;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.border;
+        VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            Text {
+                text: Texts.t("pick_media_title");
+                font-size: 19px;
+                font-weight: 600;
+                color: Theme.strong;
+            }
+            Dim {
+                text: Texts.t(ConverterState.pick-multi ? "pick_media_hint_multi" : "pick_media_hint");
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                background: Theme.field;
+                border-radius: 8px;
+                if ConverterState.pick-items.length == 0: Body {
+                    text: ConverterState.pick-loading ? "⏳" : Texts.t("no_photo");
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                scroll := ScrollView {
+                    property <int> cols: max(1, floor((self.visible-width - 12px) / 184px));
+                    content-height: ceil(ConverterState.pick-items.length / cols) * 208px + 12px;
+                    for item[i] in ConverterState.pick-items: PickTile {
+                        x: 12px + mod(i, scroll.cols) * 184px;
+                        y: 12px + floor(i / scroll.cols) * 208px;
+                        item: item;
+                        clicked => {
+                            ConverterState.pick-clicked(i);
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                LinkButton {
+                    text: Texts.t("cancel");
+                    min-height: 40px;
+                    clicked => {
+                        ConverterState.pick-cancel();
+                    }
+                }
+                if ConverterState.pick-multi: SendButton {
+                    text: Texts.t1("pick_take", "n", ConverterState.pick-count);
+                    enabled: ConverterState.pick-count > 0;
+                    min-height: 40px;
+                    clicked => {
+                        ConverterState.pick-take();
+                    }
+                }
+            }
+        }
+    }
+}

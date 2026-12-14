@@ -18,25 +18,45 @@
 #   VS_NO_OCR=1     ohne Texterkennung (RapidOCR/onnxruntime/OpenCV) → ~100 MB kleiner,
 #                   Übersetzung + QR-Codes gehen dann nur mit Paketen vom System
 #   VS_PYVERS="3.12 3.13"   andere Python-Versionen
+#
+# Seit der Rust-App (app/, Programm linuxvr-viewshot) braucht die AppImage KEIN Python mehr.
+# Since the Rust app the AppImage needs no Python:
+#   usr/share/linuxvr-viewshot/bin/linuxvr-viewshot   die App (Ordner darüber = AppImage-Modus, install.rs)
+#   usr/share/linuxvr-viewshot/lib/                    Layer, viewshot-daemon, libonnxruntime.so.*
+#   usr/share/linuxvr-viewshot/ocr-models/             PP-OCRv6 (scripts/fetch_ocr.sh)
+# Benötigt jetzt nur: cargo, curl oder wget (VS_NO_OCR=1 → ohne Texterkennung)
 
 set -e
 
 # immer vom Projekt-Root aus arbeiten
 cd "$(dirname "$0")"
+# for _ in 1 2 3; do
+#     [ -f UI/core/version.py ] && break
+#     cd ..
+# done
+# if [ ! -f UI/core/version.py ]; then
+#     echo "FEHLER: Projekt-Root nicht gefunden (UI/core/version.py fehlt)."
+#     exit 1
+# fi
 for _ in 1 2 3; do
-    [ -f UI/core/version.py ] && break
+    [ -f app/Cargo.toml ] && break
     cd ..
 done
-if [ ! -f UI/core/version.py ]; then
-    echo "FEHLER: Projekt-Root nicht gefunden (UI/core/version.py fehlt)."
+if [ ! -f app/Cargo.toml ]; then
+    echo "FEHLER: Projekt-Root nicht gefunden (app/Cargo.toml fehlt)."
     exit 1
 fi
 
 APP="LinuxVR-ViewShot"
 ID="linuxvr-viewshot"
-VERSION="$(sed -n 's/^VERSION *= *"v\{0,1\}\([^"]*\)".*/\1/p' UI/core/version.py)"
+# VERSION="$(sed -n 's/^VERSION *= *"v\{0,1\}\([^"]*\)".*/\1/p' UI/core/version.py)"
+# if [ -z "$VERSION" ]; then
+#     echo "FEHLER: VERSION in UI/core/version.py nicht gefunden."
+#     exit 1
+# fi
+VERSION="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' app/Cargo.toml | head -1)"
 if [ -z "$VERSION" ]; then
-    echo "FEHLER: VERSION in UI/core/version.py nicht gefunden."
+    echo "FEHLER: version in app/Cargo.toml nicht gefunden."
     exit 1
 fi
 ARCH="x86_64"
@@ -51,7 +71,9 @@ echo "=== LinuxVR-ViewShot AppImage Builder ==="
 echo "Version: $VERSION"
 echo ""
 
-for f in UI/starter.py UI/main.py UI/core/paths.py UI/assets/$ID.png \
+# for f in UI/starter.py UI/main.py UI/core/paths.py UI/assets/$ID.png \
+#          manifest/linuxvr_viewshot.json.in packaging/$ID.desktop.in CHANGELOG.md; do
+for f in app/assets/$ID.png scripts/fetch_ocr.sh \
          manifest/linuxvr_viewshot.json.in packaging/$ID.desktop.in CHANGELOG.md; do
     if [ ! -e "$f" ]; then
         echo "FEHLER: $f nicht gefunden — bitte aus dem Projekt-Root bauen."
@@ -108,7 +130,10 @@ chmod +x "$RUNTIME"
 
 # 2. OpenXR-Layer bauen
 echo "[1/6] Baue den OpenXR-Layer (Rust)..."
-cargo build --release --locked
+# cargo build --release --locked
+cargo build --release --locked -p linuxvr-viewshot-layer -p linuxvr-viewshot-daemon -p linuxvr-viewshot-app
+APPBIN="target/release/$ID"
+[ -s "$APPBIN" ] || { echo "FEHLER: $APPBIN fehlt nach cargo build."; exit 1; }
 SO="target/release/liblinuxvr_viewshot_layer.so"
 [ -s "$SO" ] || { echo "FEHLER: $SO fehlt nach cargo build."; exit 1; }
 
@@ -121,187 +146,236 @@ if command -v objdump >/dev/null; then
         echo "[Warn] glibc $GLIBC_MAX ist neuer als 2.35 – auf Ubuntu 22.04 / Mint 21 lädt der Layer dann nicht."
     fi
 fi
+if command -v objdump >/dev/null; then
+    APP_GLIBC="$(objdump -T "$APPBIN" target/release/viewshot-daemon | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -1)"
+    echo "[Info] App + Dienst brauchen mindestens glibc $APP_GLIBC"
+fi
 
 # 3. AppDir: App + Layer + Manifest-Vorlage
 echo "[2/6] Erstelle AppDir..."
-mkdir -p "$BUILD_DIR/usr/bin" "$SHARE/UI" "$SHARE/lib" "$SHARE/manifest" \
+# mkdir -p "$BUILD_DIR/usr/bin" "$SHARE/UI" "$SHARE/lib" "$SHARE/manifest" \
+#          "$BUILD_DIR/usr/share/applications" "$BUILD_DIR/usr/share/icons/hicolor/512x512/apps"
+# cp UI/main.py UI/starter.py UI/start.sh "$SHARE/UI/"
+# cp -r UI/core UI/ui UI/assets "$SHARE/UI/"
+mkdir -p "$BUILD_DIR/usr/bin" "$SHARE/bin" "$SHARE/lib" "$SHARE/manifest" \
          "$BUILD_DIR/usr/share/applications" "$BUILD_DIR/usr/share/icons/hicolor/512x512/apps"
-cp UI/main.py UI/starter.py UI/start.sh "$SHARE/UI/"
-cp -r UI/core UI/ui UI/assets "$SHARE/UI/"
+install -m 755 "$APPBIN" "$SHARE/bin/$ID"                         # → install.rs detect(): AppImage-Modus
 install -m 755 "$SO" "$SHARE/lib/liblinuxvr_viewshot_layer.so"   # → paths.APPIMAGE_LAYER
 install -m 755 target/release/viewshot-daemon "$SHARE/lib/viewshot-daemon"  # → daemon.APPIMAGE_BINARY
 cp manifest/linuxvr_viewshot.json.in "$SHARE/manifest/"          # → paths.MANIFEST_TEMPLATE
 cp CHANGELOG.md LICENSE README.md "$SHARE/" 2>/dev/null || true
-find "$SHARE" -name '__pycache__' -type d -exec rm -rf {} + 2>/dev/null || true
-
-# Wrapper: voller Pfad zu starter.py = Platz für den Prozessnamen im Taskmanager
-cat > "$BUILD_DIR/usr/bin/$ID" << 'WRAPPER'
-#!/bin/bash
-HERE="$(dirname "$(readlink -f "$0")")"
-exec "${VIEWSHOT_PYTHON:-python3}" "$HERE/../share/linuxvr-viewshot/UI/starter.py" "$@"
-WRAPPER
-chmod +x "$BUILD_DIR/usr/bin/$ID"
+# find "$SHARE" -name '__pycache__' -type d -exec rm -rf {} + 2>/dev/null || true
+#
+# # Wrapper: voller Pfad zu starter.py = Platz für den Prozessnamen im Taskmanager
+# cat > "$BUILD_DIR/usr/bin/$ID" << 'WRAPPER'
+# #!/bin/bash
+# HERE="$(dirname "$(readlink -f "$0")")"
+# exec "${VIEWSHOT_PYTHON:-python3}" "$HERE/../share/linuxvr-viewshot/UI/starter.py" "$@"
+# WRAPPER
+# chmod +x "$BUILD_DIR/usr/bin/$ID"
+# Befehl im AppDir: Link auf die App (current_exe() zeigt dann auf share/…/bin)
+ln -s "../share/$ID/bin/$ID" "$BUILD_DIR/usr/bin/$ID"
 
 # 4. Icon + Desktop-Datei
 echo "[3/6] Setze Icon und Desktop-Eintrag..."
-cp "UI/assets/$ID.png" "$BUILD_DIR/usr/share/icons/hicolor/512x512/apps/$ID.png"
-cp "UI/assets/$ID.png" "$BUILD_DIR/$ID.png"
+# cp "UI/assets/$ID.png" "$BUILD_DIR/usr/share/icons/hicolor/512x512/apps/$ID.png"
+# cp "UI/assets/$ID.png" "$BUILD_DIR/$ID.png"
+cp "app/assets/$ID.png" "$BUILD_DIR/usr/share/icons/hicolor/512x512/apps/$ID.png"
+cp "app/assets/$ID.png" "$BUILD_DIR/$ID.png"
 sed "s|@START@|$ID|" "packaging/$ID.desktop.in" > "$BUILD_DIR/usr/share/applications/$ID.desktop"
 cp "$BUILD_DIR/usr/share/applications/$ID.desktop" "$BUILD_DIR/$ID.desktop"
 
-# 5. Python-Abhängigkeiten für mehrere Python-Versionen (wie DreamChatbox)
-echo "[4/6] Bundele Python-Abhängigkeiten..."
-PYVERS="${VS_PYVERS:-3.12 3.13 3.14}"
-DEPS=(PyQt6 setproctitle jeepney)
-# Texterkennung + QR-Codes. rapidocr selbst ohne seine Abhängigkeiten: es
-# will opencv-python (mit eigenem Qt5 → beißt sich mit PyQt6), wir nehmen
-# opencv-python-headless.
-OCR_DEPS=(numpy opencv-python-headless onnxruntime pyclipper shapely omegaconf
-          PyYAML requests colorlog six tqdm Pillow)
-PLAT_ARGS=()
-for g in 17 24 27 28 31 34 35; do
-    PLAT_ARGS+=(--platform "manylinux_2_${g}_${ARCH}")
-done
-PLAT_ARGS+=(--platform "manylinux2014_${ARCH}")
-
-if python3 -m pip --version >/dev/null 2>&1; then
-    PIP=(python3 -m pip)
-else
-    PIP=(pip)
-fi
-pipi() {   # pip install – bei "externally managed" (Arch) mit --break-system-packages
-    "${PIP[@]}" install "$@" 2>>"$PIPLOG" || "${PIP[@]}" install --break-system-packages "$@" 2>>"$PIPLOG"
-}
-
-SITE="$BUILD_DIR/usr/lib/python3"
-STAGE="$OUT_DIR/pystage"
-mkdir -p "$SITE"
-DONE_VERS=""
-OCR_VERS=""
-for V in $PYVERS; do
-    echo "      → Python $V"
-    PIPLOG="$OUT_DIR/pip-$V.log"
-    rm -rf "$STAGE"
-    XARGS=(--quiet --no-compile --target="$STAGE" --python-version "$V"
-           --implementation cp --only-binary=:all: "${PLAT_ARGS[@]}")
-    if pipi "${XARGS[@]}" "${DEPS[@]}"; then
-        if [ -z "${VS_NO_OCR:-}" ]; then
-            # OCR getrennt: fehlt z. B. onnxruntime für eine Python-Version,
-            # läuft die App dort trotzdem (nur ohne Texterkennung)
-            if pipi "${XARGS[@]}" "${OCR_DEPS[@]}" \
-               && pipi "${XARGS[@]}" --no-deps rapidocr; then
-                OCR_VERS="$OCR_VERS $V"
-            else
-                echo "[Warn] Texterkennung für Python $V nicht gebundelt (Log: build/pip-$V.log)."
-            fi
-        fi
-        cp -a "$STAGE/." "$SITE/"
-        DONE_VERS="$DONE_VERS $V"
+# # 5. Python-Abhängigkeiten für mehrere Python-Versionen (wie DreamChatbox)
+# echo "[4/6] Bundele Python-Abhängigkeiten..."
+# PYVERS="${VS_PYVERS:-3.12 3.13 3.14}"
+# DEPS=(PyQt6 setproctitle jeepney)
+# # Texterkennung + QR-Codes. rapidocr selbst ohne seine Abhängigkeiten: es
+# # will opencv-python (mit eigenem Qt5 → beißt sich mit PyQt6), wir nehmen
+# # opencv-python-headless.
+# OCR_DEPS=(numpy opencv-python-headless onnxruntime pyclipper shapely omegaconf
+#           PyYAML requests colorlog six tqdm Pillow)
+# PLAT_ARGS=()
+# for g in 17 24 27 28 31 34 35; do
+#     PLAT_ARGS+=(--platform "manylinux_2_${g}_${ARCH}")
+# done
+# PLAT_ARGS+=(--platform "manylinux2014_${ARCH}")
+#
+# if python3 -m pip --version >/dev/null 2>&1; then
+#     PIP=(python3 -m pip)
+# else
+#     PIP=(pip)
+# fi
+# pipi() {   # pip install – bei "externally managed" (Arch) mit --break-system-packages
+#     "${PIP[@]}" install "$@" 2>>"$PIPLOG" || "${PIP[@]}" install --break-system-packages "$@" 2>>"$PIPLOG"
+# }
+#
+# SITE="$BUILD_DIR/usr/lib/python3"
+# STAGE="$OUT_DIR/pystage"
+# mkdir -p "$SITE"
+# DONE_VERS=""
+# OCR_VERS=""
+# for V in $PYVERS; do
+#     echo "      → Python $V"
+#     PIPLOG="$OUT_DIR/pip-$V.log"
+#     rm -rf "$STAGE"
+#     XARGS=(--quiet --no-compile --target="$STAGE" --python-version "$V"
+#            --implementation cp --only-binary=:all: "${PLAT_ARGS[@]}")
+#     if pipi "${XARGS[@]}" "${DEPS[@]}"; then
+#         if [ -z "${VS_NO_OCR:-}" ]; then
+#             # OCR getrennt: fehlt z. B. onnxruntime für eine Python-Version,
+#             # läuft die App dort trotzdem (nur ohne Texterkennung)
+#             if pipi "${XARGS[@]}" "${OCR_DEPS[@]}" \
+#                && pipi "${XARGS[@]}" --no-deps rapidocr; then
+#                 OCR_VERS="$OCR_VERS $V"
+#             else
+#                 echo "[Warn] Texterkennung für Python $V nicht gebundelt (Log: build/pip-$V.log)."
+#             fi
+#         fi
+#         cp -a "$STAGE/." "$SITE/"
+#         DONE_VERS="$DONE_VERS $V"
+#     else
+#         echo "[Warn] Python $V übersprungen — keine passenden Wheels (Log: build/pip-$V.log)."
+#     fi
+# done
+# rm -rf "$STAGE"
+# rm -f "$OUT_DIR"/pip-*.log 2>/dev/null || true
+# DONE_VERS="${DONE_VERS# }"
+# OCR_VERS="${OCR_VERS# }"
+# if [ -z "$DONE_VERS" ]; then
+#     echo "FEHLER: Für keine Python-Version konnten Abhängigkeiten gebundelt werden."
+#     exit 1
+# fi
+#
+# # RapidOCR lädt seine Modelle beim ersten Start IN seinen Paketordner – in
+# # der AppImage ist der schreibgeschützt. Also jetzt schon laden.
+# if [ -n "$OCR_VERS" ]; then
+#     SYSV="$(python3 -c 'import sys;print("%d.%d"%sys.version_info[:2])')"
+#     case " $OCR_VERS " in
+#         *" $SYSV "*)
+#             echo "      → lade OCR-Modelle vorab (Python $SYSV)"
+#             # model_root_dir als TEXT – ein Path-Objekt lehnt neueres omegaconf ab
+#             PYTHONPATH="$SITE" python3 -c "
+# import logging, pathlib; logging.disable(logging.INFO)
+# import rapidocr
+# from rapidocr import RapidOCR
+# models = pathlib.Path(rapidocr.__file__).resolve().parent / 'models'
+# RapidOCR(params={'Global.model_root_dir': str(models)})
+# print('      ✔ OCR-Modelle liegen in der AppImage')" \
+#             || echo "[Warn] OCR-Modelle nicht vorab geladen – die App lädt sie beim ersten Mal nach ~/.cache (Internet nötig)."
+#             ;;
+#         *)
+#             echo "[Warn] python3 dieses Systems ($SYSV) ist nicht unter: $OCR_VERS – OCR-Modelle nicht vorab geladen."
+#             ;;
+#     esac
+# fi
+# find "$SITE" -name '__pycache__' -type d -exec rm -rf {} + 2>/dev/null || true
+#
+# # Alle Python-Versionen landen in EINEM Ordner. Hat pip für zwei Versionen
+# # verschiedene Paket-Versionen genommen (z. B. numpy), liegen .py-Dateien der
+# # einen neben .so-Dateien der anderen → Absturz beim Import. Hier warnen.
+# MIXED="$(find "$SITE" -maxdepth 1 -name '*.dist-info' -printf '%f\n' \
+#     | sed -E 's/-[0-9][^-]*\.dist-info$//' | sort | uniq -d | tr '\n' ' ')"
+# if [ -n "$MIXED" ]; then
+#     echo "[Warn] Gemischte Paket-Versionen: $MIXED– VS_PYVERS einschränken (z. B. \"3.12 3.13\")."
+# fi
+#
+# echo "$DONE_VERS" > "$SHARE/.python-versions"
+# echo "[Info] Gebundelt für Python: $DONE_VERS"
+# [ -z "${VS_NO_OCR:-}" ] && echo "[Info] Texterkennung für Python: ${OCR_VERS:-keine}"
+#
+# # AppRun: passenden Python suchen, fehlende Qt-Bibliotheken im Klartext melden
+# cat > "$BUILD_DIR/AppRun" << 'APPRUN'
+# #!/bin/bash
+# HERE="$(dirname "$(readlink -f "$0")")"
+# export PYTHONPATH="$HERE/usr/lib/python3:$PYTHONPATH"
+# export PATH="$HERE/usr/bin:$PATH"
+#
+# if ! command -v python3 >/dev/null 2>&1; then
+#     echo "LinuxVR-ViewShot: python3 nicht gefunden." >&2
+#     echo "  Debian/Ubuntu/Mint:  sudo apt install python3" >&2
+#     echo "  Fedora:              sudo dnf install python3" >&2
+#     exit 1
+# fi
+#
+# SUPPORTED="$(cat "$HERE/usr/share/linuxvr-viewshot/.python-versions" 2>/dev/null)"
+# pyver() { "$1" -c 'import sys;print("%d.%d"%sys.version_info[:2])' 2>/dev/null; }
+# HAVE="$(pyver python3)"
+# VIEWSHOT_PYTHON="python3"
+# if [ -n "$SUPPORTED" ]; then
+#     case " $SUPPORTED " in
+#         *" $HAVE "*) ;;
+#         *)
+#             VIEWSHOT_PYTHON=""
+#             for V in $(printf '%s\n' $SUPPORTED | sort -rV); do
+#                 if command -v "python$V" >/dev/null 2>&1 \
+#                    && [ "$(pyver "python$V")" = "$V" ]; then
+#                     VIEWSHOT_PYTHON="python$V"
+#                     break
+#                 fi
+#             done
+#             if [ -z "$VIEWSHOT_PYTHON" ]; then
+#                 echo "LinuxVR-ViewShot: diese AppImage läuft mit Python $SUPPORTED," >&2
+#                 echo "  auf diesem System ist python3 = $HAVE." >&2
+#                 echo "  This AppImage needs Python $SUPPORTED (you have $HAVE)." >&2
+#                 exit 1
+#             fi
+#             ;;
+#     esac
+# fi
+# export VIEWSHOT_PYTHON
+#
+# missing=""
+# if command -v ldconfig >/dev/null 2>&1; then
+#     libs="$(ldconfig -p 2>/dev/null)"
+#     case "$libs" in *libxcb-cursor.so.0*) ;; *) missing="$missing libxcb-cursor0";; esac
+#     case "$libs" in *libxkbcommon-x11.so.0*) ;; *) missing="$missing libxkbcommon-x11-0";; esac
+#     case "$libs" in *libEGL.so.1*) ;; *) missing="$missing libegl1";; esac
+# fi
+# if [ -n "$missing" ]; then
+#     echo "LinuxVR-ViewShot: es fehlen Systembibliotheken für Qt6:$missing" >&2
+#     echo "  Debian/Ubuntu/Mint:  sudo apt install$missing" >&2
+#     echo "Versuche trotzdem zu starten ..." >&2
+# fi
+#
+# exec "$HERE/usr/bin/linuxvr-viewshot" "$@"
+# APPRUN
+# chmod +x "$BUILD_DIR/AppRun"
+# 5. Texterkennung ohne Python: onnxruntime + PP-OCRv6-Modelle (daemon/src/ocr.rs findet sie
+#    in usr/share/linuxvr-viewshot; die App kopiert sie beim Einrichten des Dienstes nach ~/.local)
+if [ -z "${VS_NO_OCR:-}" ]; then
+    echo "[4/6] Lade Texterkennung (onnxruntime + OCR-Modelle)..."
+    OCR_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/linuxvr-viewshot-build/ocr"
+    if bash scripts/fetch_ocr.sh "$OCR_CACHE"; then
+        mkdir -p "$SHARE/ocr-models"
+        cp "$OCR_CACHE"/ocr-models/*.onnx "$SHARE/ocr-models/"
+        install -m 755 "$OCR_CACHE"/libonnxruntime.so.* "$SHARE/lib/"
+        echo "[Info] Texterkennung gebundelt: $(ls "$SHARE/lib" | grep onnxruntime)"
     else
-        echo "[Warn] Python $V übersprungen — keine passenden Wheels (Log: build/pip-$V.log)."
+        echo "[Warn] Texterkennung nicht gebundelt – Übersetzung braucht dann onnxruntime vom System."
     fi
-done
-rm -rf "$STAGE"
-rm -f "$OUT_DIR"/pip-*.log 2>/dev/null || true
-DONE_VERS="${DONE_VERS# }"
-OCR_VERS="${OCR_VERS# }"
-if [ -z "$DONE_VERS" ]; then
-    echo "FEHLER: Für keine Python-Version konnten Abhängigkeiten gebundelt werden."
-    exit 1
+else
+    echo "[4/6] VS_NO_OCR=1 – ohne Texterkennung."
 fi
 
-# RapidOCR lädt seine Modelle beim ersten Start IN seinen Paketordner – in
-# der AppImage ist der schreibgeschützt. Also jetzt schon laden.
-if [ -n "$OCR_VERS" ]; then
-    SYSV="$(python3 -c 'import sys;print("%d.%d"%sys.version_info[:2])')"
-    case " $OCR_VERS " in
-        *" $SYSV "*)
-            echo "      → lade OCR-Modelle vorab (Python $SYSV)"
-            # model_root_dir als TEXT – ein Path-Objekt lehnt neueres omegaconf ab
-            PYTHONPATH="$SITE" python3 -c "
-import logging, pathlib; logging.disable(logging.INFO)
-import rapidocr
-from rapidocr import RapidOCR
-models = pathlib.Path(rapidocr.__file__).resolve().parent / 'models'
-RapidOCR(params={'Global.model_root_dir': str(models)})
-print('      ✔ OCR-Modelle liegen in der AppImage')" \
-            || echo "[Warn] OCR-Modelle nicht vorab geladen – die App lädt sie beim ersten Mal nach ~/.cache (Internet nötig)."
-            ;;
-        *)
-            echo "[Warn] python3 dieses Systems ($SYSV) ist nicht unter: $OCR_VERS – OCR-Modelle nicht vorab geladen."
-            ;;
-    esac
-fi
-find "$SITE" -name '__pycache__' -type d -exec rm -rf {} + 2>/dev/null || true
-
-# Alle Python-Versionen landen in EINEM Ordner. Hat pip für zwei Versionen
-# verschiedene Paket-Versionen genommen (z. B. numpy), liegen .py-Dateien der
-# einen neben .so-Dateien der anderen → Absturz beim Import. Hier warnen.
-MIXED="$(find "$SITE" -maxdepth 1 -name '*.dist-info' -printf '%f\n' \
-    | sed -E 's/-[0-9][^-]*\.dist-info$//' | sort | uniq -d | tr '\n' ' ')"
-if [ -n "$MIXED" ]; then
-    echo "[Warn] Gemischte Paket-Versionen: $MIXED– VS_PYVERS einschränken (z. B. \"3.12 3.13\")."
-fi
-
-echo "$DONE_VERS" > "$SHARE/.python-versions"
-echo "[Info] Gebundelt für Python: $DONE_VERS"
-[ -z "${VS_NO_OCR:-}" ] && echo "[Info] Texterkennung für Python: ${OCR_VERS:-keine}"
-
-# AppRun: passenden Python suchen, fehlende Qt-Bibliotheken im Klartext melden
+# AppRun: startet die Rust-App, fehlende Systembibliotheken im Klartext melden
 cat > "$BUILD_DIR/AppRun" << 'APPRUN'
 #!/bin/bash
 HERE="$(dirname "$(readlink -f "$0")")"
-export PYTHONPATH="$HERE/usr/lib/python3:$PYTHONPATH"
 export PATH="$HERE/usr/bin:$PATH"
-
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "LinuxVR-ViewShot: python3 nicht gefunden." >&2
-    echo "  Debian/Ubuntu/Mint:  sudo apt install python3" >&2
-    echo "  Fedora:              sudo dnf install python3" >&2
-    exit 1
-fi
-
-SUPPORTED="$(cat "$HERE/usr/share/linuxvr-viewshot/.python-versions" 2>/dev/null)"
-pyver() { "$1" -c 'import sys;print("%d.%d"%sys.version_info[:2])' 2>/dev/null; }
-HAVE="$(pyver python3)"
-VIEWSHOT_PYTHON="python3"
-if [ -n "$SUPPORTED" ]; then
-    case " $SUPPORTED " in
-        *" $HAVE "*) ;;
-        *)
-            VIEWSHOT_PYTHON=""
-            for V in $(printf '%s\n' $SUPPORTED | sort -rV); do
-                if command -v "python$V" >/dev/null 2>&1 \
-                   && [ "$(pyver "python$V")" = "$V" ]; then
-                    VIEWSHOT_PYTHON="python$V"
-                    break
-                fi
-            done
-            if [ -z "$VIEWSHOT_PYTHON" ]; then
-                echo "LinuxVR-ViewShot: diese AppImage läuft mit Python $SUPPORTED," >&2
-                echo "  auf diesem System ist python3 = $HAVE." >&2
-                echo "  This AppImage needs Python $SUPPORTED (you have $HAVE)." >&2
-                exit 1
-            fi
-            ;;
-    esac
-fi
-export VIEWSHOT_PYTHON
 
 missing=""
 if command -v ldconfig >/dev/null 2>&1; then
     libs="$(ldconfig -p 2>/dev/null)"
-    case "$libs" in *libxcb-cursor.so.0*) ;; *) missing="$missing libxcb-cursor0";; esac
-    case "$libs" in *libxkbcommon-x11.so.0*) ;; *) missing="$missing libxkbcommon-x11-0";; esac
-    case "$libs" in *libEGL.so.1*) ;; *) missing="$missing libegl1";; esac
+    case "$libs" in *libxkbcommon.so.0*) ;; *) missing="$missing libxkbcommon0";; esac
+    case "$libs" in *libfontconfig.so.1*) ;; *) missing="$missing libfontconfig1";; esac
 fi
 if [ -n "$missing" ]; then
-    echo "LinuxVR-ViewShot: es fehlen Systembibliotheken für Qt6:$missing" >&2
+    echo "LinuxVR-ViewShot: es fehlen Systembibliotheken / missing system libraries:$missing" >&2
     echo "  Debian/Ubuntu/Mint:  sudo apt install$missing" >&2
     echo "Versuche trotzdem zu starten ..." >&2
 fi
 
-exec "$HERE/usr/bin/linuxvr-viewshot" "$@"
+exec "$HERE/usr/share/linuxvr-viewshot/bin/linuxvr-viewshot" "$@"
 APPRUN
 chmod +x "$BUILD_DIR/AppRun"
 

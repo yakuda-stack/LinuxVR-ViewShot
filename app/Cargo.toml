@@ -1,0 +1,26 @@
+[package]
+name = "linuxvr-viewshot-app"
+version = "1.2.2"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Desktop app (Slint) – replaces the Python UI step by step"
+
+[[bin]]
+name = "linuxvr-viewshot"
+path = "src/main.rs"
+
+[dependencies]
+linuxvr-viewshot-daemon = { path = "../daemon" }
+# slint = { version = "1.19", features = ["renderer-software"] }
+slint = { version = "1.19", features = ["backend-winit", "renderer-software", "renderer-femtovg"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif"] }
+tiny-skia = "0.11"
+cosmic-text = "0.14"
+chrono = "0.4"
+dirs = "7"
+rfd = "0.15"
+
+[build-dependencies]
+slint-build = "1.19"
+serde_json = "1"

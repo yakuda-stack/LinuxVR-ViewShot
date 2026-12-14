@@ -10,8 +10,10 @@
 #
 # Was passiert / what it does:
 #   1. prüft git, python3 + PyQt6, cargo (zeigt den Befehl für deine Distro)
+#      → seit der Rust-App nur noch git + cargo (kein Python) / since the Rust app: git + cargo only
 #   2. lädt das Projekt nach ~/.local/share/linuxvr-viewshot/app (oder nutzt diesen Ordner)
 #   3. baut den OpenXR-Layer und meldet ihn an (scripts/install-layer.sh)
+#      + baut die App (cargo -p linuxvr-viewshot-app) und lädt die Texterkennung (scripts/fetch_ocr.sh)
 #   4. Startmenü-Eintrag, Icon und Befehl `linuxvr-viewshot`
 # Kein sudo nötig – alles landet in deinem Home-Ordner.
 set -euo pipefail
@@ -40,7 +42,8 @@ SCRIPT_DIR=""
 if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fi
-if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/UI/starter.py" && -f "$SCRIPT_DIR/scripts/install-layer.sh" ]]; then
+# if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/UI/starter.py" && -f "$SCRIPT_DIR/scripts/install-layer.sh" ]]; then
+if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/app/Cargo.toml" && -f "$SCRIPT_DIR/scripts/install-layer.sh" ]]; then
     APP_DIR="$SCRIPT_DIR"
     FROM_CHECKOUT=1
 else
@@ -77,30 +80,48 @@ if [[ -r /etc/os-release ]]; then
     # shellcheck disable=SC1091
     DISTRO="$(. /etc/os-release; echo "${ID:-} ${ID_LIKE:-}")"
 fi
+# install_hint() {
+#     case " $DISTRO " in
+#         *" arch "*|*" cachyos "*|*" endeavouros "*|*" manjaro "*)
+#             echo "sudo pacman -S --needed git python-pyqt6 rust" ;;
+#         *" fedora "*|*" rhel "*|*" nobara "*|*" bazzite "*)
+#             echo "sudo dnf install git python3-pyqt6 cargo" ;;
+#         *" debian "*|*" ubuntu "*|*" pop "*|*" linuxmint "*)
+#             echo "sudo apt install git python3-pyqt6 cargo" ;;
+#         *" opensuse"*|*" suse "*)
+#             echo "sudo zypper install git python3-PyQt6 cargo" ;;
+#         *)
+#             echo "git, python3 + PyQt6, rust/cargo (https://rustup.rs)" ;;
+#     esac
+# }
 install_hint() {
     case " $DISTRO " in
         *" arch "*|*" cachyos "*|*" endeavouros "*|*" manjaro "*)
-            echo "sudo pacman -S --needed git python-pyqt6 rust" ;;
+            echo "sudo pacman -S --needed git rust base-devel" ;;
         *" fedora "*|*" rhel "*|*" nobara "*|*" bazzite "*)
-            echo "sudo dnf install git python3-pyqt6 cargo" ;;
+            echo "sudo dnf install git cargo gcc fontconfig-devel" ;;
         *" debian "*|*" ubuntu "*|*" pop "*|*" linuxmint "*)
-            echo "sudo apt install git python3-pyqt6 cargo" ;;
+            echo "sudo apt install git cargo build-essential pkg-config libfontconfig-dev" ;;
         *" opensuse"*|*" suse "*)
-            echo "sudo zypper install git python3-PyQt6 cargo" ;;
+            echo "sudo zypper install git cargo gcc fontconfig-devel" ;;
         *)
-            echo "git, python3 + PyQt6, rust/cargo (https://rustup.rs)" ;;
+            echo "git, rust/cargo (https://rustup.rs), gcc, pkg-config, fontconfig (dev)" ;;
     esac
 }
 
 missing=()
 command -v git >/dev/null || [[ "$FROM_CHECKOUT" == 1 ]] || missing+=("git")
-command -v python3 >/dev/null || missing+=("python3")
-if command -v python3 >/dev/null && ! python3 -c "import PyQt6.QtWidgets" 2>/dev/null; then
-    missing+=("PyQt6")
-fi
+# command -v python3 >/dev/null || missing+=("python3")
+# if command -v python3 >/dev/null && ! python3 -c "import PyQt6.QtWidgets" 2>/dev/null; then
+#     missing+=("PyQt6")
+# fi
 # rustup legt cargo oft nach ~/.cargo/bin – das fehlt in manchen Shells im PATH
 [[ -d "$HOME/.cargo/bin" ]] && PATH="$HOME/.cargo/bin:$PATH"
 command -v cargo >/dev/null || missing+=("cargo")
+command -v pkg-config >/dev/null || missing+=("pkg-config")
+if command -v pkg-config >/dev/null && ! pkg-config --exists fontconfig 2>/dev/null; then
+    missing+=("fontconfig (dev)")
+fi
 
 if (( ${#missing[@]} )); then
     echo "${R}✘${N} Fehlt / missing: ${missing[*]}"
@@ -108,16 +129,23 @@ if (( ${#missing[@]} )); then
     echo "  Danach diesen Befehl nochmal ausführen / then run this again."
     exit 1
 fi
-ok "git, python3, PyQt6, cargo"
+# ok "git, python3, PyQt6, cargo"
+ok "git, cargo"
+CARGO_VER="$(cargo --version 2>/dev/null | awk '{print $2}')"
+if [[ -n "$CARGO_VER" && "$(printf '%s\n1.95.0\n' "$CARGO_VER" | sort -V | head -1)" != "1.95.0" ]]; then
+    echo "${R}✘${N} cargo $CARGO_VER ist zu alt – die App braucht Rust ≥ 1.95 / too old, the app needs Rust ≥ 1.95"
+    echo "  ${B}curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh${N}  (https://rustup.rs)"
+    exit 1
+fi
 
 # optional: Texterkennung (Übersetzung) / text recognition (translation)
-if python3 -c "import rapidocr, onnxruntime" 2>/dev/null; then
-    ok "RapidOCR (Übersetzung / translation)"
-else
-    warn "Optional – Texterkennung für die Übersetzung fehlt / text recognition for translation missing:"
-    echo "    pip install --user rapidocr onnxruntime"
-    echo "    (Arch: sudo pacman -S python-onnxruntime-cpu && pip install --user --break-system-packages rapidocr)"
-fi
+# if python3 -c "import rapidocr, onnxruntime" 2>/dev/null; then
+#     ok "RapidOCR (Übersetzung / translation)"
+# else
+#     warn "Optional – Texterkennung für die Übersetzung fehlt / text recognition for translation missing:"
+#     echo "    pip install --user rapidocr onnxruntime"
+#     echo "    (Arch: sudo pacman -S python-onnxruntime-cpu && pip install --user --break-system-packages rapidocr)"
+# fi
 
 # ───────────────────────── Projekt holen / get the project ─────────────────────────
 if [[ "$FROM_CHECKOUT" == 1 ]]; then
@@ -137,13 +165,40 @@ ok "Projekt / project: $APP_DIR"
 step "Baue den OpenXR-Layer (1–2 Minuten) / building the OpenXR layer (1–2 minutes)"
 bash "$APP_DIR/scripts/install-layer.sh"
 
+# ───────────────────────── App bauen / build the app ─────────────────────────
+step "Baue die App (2–5 Minuten) / building the app (2–5 minutes)"
+(cd "$APP_DIR" && cargo build --release --locked -p linuxvr-viewshot-app) || fail "cargo build (App / app) fehlgeschlagen / failed"
+APP_BIN="$APP_DIR/target/release/$APP_ID"
+[[ -x "$APP_BIN" ]] || fail "$APP_BIN fehlt / missing"
+ok "App: $APP_BIN"
+
+# ───────────────────────── Texterkennung / text recognition ─────────────────────────
+OCR_DIR="$HOME/.local/lib/linuxvr-viewshot"
+if [[ -n "${VIEWSHOT_NO_OCR:-}" ]]; then
+    warn "VIEWSHOT_NO_OCR=1 – ohne Texterkennung / without text recognition"
+else
+    step "Lade die Texterkennung / downloading text recognition (≈ 35 MB)"
+    OCR_ARGS=()
+    if ls /usr/lib/libonnxruntime.so* /usr/lib64/libonnxruntime.so* /usr/lib/x86_64-linux-gnu/libonnxruntime.so* >/dev/null 2>&1; then
+        OCR_ARGS=(--models-only)
+    fi
+    if bash "$APP_DIR/scripts/fetch_ocr.sh" "$OCR_DIR" "${OCR_ARGS[@]}"; then
+        ok "Texterkennung / text recognition: $OCR_DIR"
+    else
+        warn "Texterkennung nicht geladen – Übersetzung ohne Text aus dem Foto / text recognition not downloaded"
+    fi
+fi
+
 # ───────────────────────── Startmenü / app menu ─────────────────────────
 step "Startmenü, Icon und Befehl / app menu, icon and command"
-chmod +x "$APP_DIR/UI/start.sh"
-install -Dm644 "$APP_DIR/UI/assets/$APP_ID.png" "$ICON_FILE"
+# chmod +x "$APP_DIR/UI/start.sh"
+# install -Dm644 "$APP_DIR/UI/assets/$APP_ID.png" "$ICON_FILE"
+install -Dm644 "$APP_DIR/app/assets/$APP_ID.png" "$ICON_FILE"
 mkdir -p "$BIN_DIR" "$(dirname "$DESKTOP_FILE")"
-ln -sf "$APP_DIR/UI/start.sh" "$BIN_DIR/$APP_ID"
-sed "s|@START@|$APP_DIR/UI/start.sh|" "$APP_DIR/packaging/$APP_ID.desktop.in" > "$DESKTOP_FILE"
+# ln -sf "$APP_DIR/UI/start.sh" "$BIN_DIR/$APP_ID"
+# sed "s|@START@|$APP_DIR/UI/start.sh|" "$APP_DIR/packaging/$APP_ID.desktop.in" > "$DESKTOP_FILE"
+ln -sf "$APP_BIN" "$BIN_DIR/$APP_ID"
+sed "s|@START@|$APP_BIN|" "$APP_DIR/packaging/$APP_ID.desktop.in" > "$DESKTOP_FILE"
 command -v update-desktop-database >/dev/null && update-desktop-database "$DATA/applications" 2>/dev/null || true
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q "$DATA/icons/hicolor" 2>/dev/null || true
 ok "Startmenü / app menu: LinuxVR-ViewShot"

@@ -1,0 +1,42 @@
+{
+  "daemon_running_now": {
+    "de": "● Läuft gerade",
+    "en": "● Running right now",
+    "fr": "● En cours d'exécution"
+  },
+  "daemon_log": {
+    "de": "Dienst-Log",
+    "en": "Service log",
+    "fr": "Journal du service"
+  },
+  "renderer": {
+    "de": "Darstellung",
+    "en": "Rendering",
+    "fr": "Rendu"
+  },
+  "renderer_hint": {
+    "de": "Software läuft überall. GPU (OpenGL) ist flüssiger, braucht aber passende Grafiktreiber.",
+    "en": "Software works everywhere. GPU (OpenGL) is smoother but needs working graphics drivers.",
+    "fr": "Le logiciel fonctionne partout. Le GPU (OpenGL) est plus fluide mais nécessite des pilotes graphiques adaptés."
+  },
+  "renderer_software": {
+    "de": "Software",
+    "en": "Software",
+    "fr": "Logiciel"
+  },
+  "renderer_gpu": {
+    "de": "GPU",
+    "en": "GPU",
+    "fr": "GPU"
+  },
+  "renderer_restart": {
+    "de": "Wird nach Neustart aktiv",
+    "en": "Takes effect after restart",
+    "fr": "Actif après redémarrage"
+  },
+  "tr_custom_python_missing": {
+    "de": "python3 fehlt: Eine .py-Datei braucht Python 3 (Arch: sudo pacman -S python).",
+    "en": "python3 is missing: a .py file needs Python 3 (Arch: sudo pacman -S python).",
+    "fr": "python3 manque : un fichier .py a besoin de Python 3 (Arch : sudo pacman -S python)."
+  }
+}

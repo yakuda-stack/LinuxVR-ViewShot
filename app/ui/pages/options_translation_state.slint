@@ -1,0 +1,106 @@
+export struct TrFavorite {
+    label: string,
+    checked: bool,
+    index: int,
+}
+
+export struct TrTask {
+    label: string,
+    services: [string],
+    service-index: int,
+    has-model: bool,
+    models: [string],
+    model-index: int,
+    status: string,
+}
+
+export global OptionsTranslationState {
+    in-out property <[TrFavorite]> favorites-left;
+    in-out property <[TrFavorite]> favorites-right;
+    in-out property <int> route-index;
+    in-out property <bool> route-enabled: true;
+    in-out property <string> route-hint;
+    in-out property <bool> show-classify;
+    in-out property <int> classify-index;
+    in-out property <[string]> main-methods;
+    in-out property <int> main-index;
+    in-out property <bool> main-has-model;
+    in-out property <[string]> main-models;
+    in-out property <int> main-model-index;
+    in-out property <[TrTask]> tasks;
+    in-out property <[string]> sources;
+    in-out property <int> source-index;
+    in-out property <[string]> targets;
+    in-out property <int> target-index;
+    in-out property <string> privacy;
+    in-out property <bool> auto-translate;
+    in-out property <bool> ocr-ok;
+    in-out property <string> ocr-hint;
+    in-out property <[string]> settings-methods;
+    in-out property <int> settings-index;
+    in-out property <string> block;
+    in-out property <bool> block-cli;
+    in-out property <string> google-key;
+    in-out property <string> deepl-key;
+    in-out property <string> libre-url;
+    in-out property <string> libre-default-url;
+    in-out property <bool> libre-installed;
+    in-out property <string> libre-status;
+    in-out property <int> libre-status-kind;
+    in-out property <bool> libre-use-visible;
+    in-out property <int> online-server-index;
+    in-out property <string> libre-online-url;
+    in-out property <string> libre-online-key;
+    in-out property <string> custom-snippet;
+    in-out property <bool> custom-python-missing;
+    in-out property <string> llm-status;
+    in-out property <bool> llm-status-ok;
+    in-out property <bool> llm-install-visible;
+    in-out property <bool> llm-install-busy;
+    in-out property <bool> llm-reinstall;
+    in-out property <bool> llm-login-visible;
+    in-out property <bool> llm-login-unknown;
+    in-out property <[string]> block-models;
+    in-out property <int> block-model-index;
+    in-out property <bool> retry-on;
+    in-out property <int> retry-secs: 60;
+    in-out property <string> retry-hint;
+    in-out property <string> vision-status;
+    in-out property <int> vision-status-kind;
+    in-out property <bool> vision-install-visible;
+    in-out property <int> keep-index: 2;
+    in-out property <string> vision-url;
+    in-out property <string> vision-default-url;
+    in-out property <string> llm-custom-cmd;
+    in-out property <string> custom-example;
+    in-out property <bool> testing;
+    in-out property <string> test-result;
+    in-out property <int> test-kind;
+    callback refresh();
+    callback favorite-toggled(int, bool);
+    callback route-chosen(int);
+    callback classify-chosen(int);
+    callback main-chosen(int);
+    callback task-chosen(int, int);
+    callback model-chosen(string, int);
+    callback model-typed(string, string);
+    callback source-chosen(int);
+    callback target-chosen(int);
+    callback auto-toggled(bool);
+    callback settings-chosen(int);
+    callback text-edited(string, string);
+    callback libre-check();
+    callback libre-use();
+    callback online-server-chosen(int);
+    callback reset-snippet();
+    callback custom-cmd-done();
+    callback llm-install();
+    callback llm-login();
+    callback retry-toggled(bool);
+    callback retry-secs-edited(int);
+    callback vision-check();
+    callback vision-install();
+    callback vision-pull();
+    callback keep-chosen(int);
+    callback test();
+}

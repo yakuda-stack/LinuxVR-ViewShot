@@ -1,0 +1,253 @@
+import { Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Texts } from "texts.slint";
+import { NavButton, LinkButton, SendButton, TabButton } from "widgets.slint";
+import { Tour } from "tour.slint";
+import { Prompt, PromptOverlay } from "prompt.slint";
+import { FeedbackState, FeedbackOverlay } from "pages/options_general_feedback.slint";
+import { MainPage, MainState } from "pages/main.slint";
+import { PopWindow } from "pages/main_popout.slint";
+import { GalleryPage, GalleryState } from "pages/gallery.slint";
+import { ConverterPage, ConverterState } from "pages/converter.slint";
+import { EditorPage, EditorState, EditorTrimState, EditorMemeState } from "pages/editor.slint";
+import { OptionsPage, OptionsState, OptionsGeneralState, OptionsShotState, OptionsVrState, OptionsTranslationState } from "pages/options.slint";
+
+// export { PopWindow, Prompt }
+export { PopWindow, Prompt, FeedbackState }
+export { Theme, Texts, Tour, MainState, GalleryState, ConverterState, EditorState, EditorTrimState, EditorMemeState, OptionsState, OptionsGeneralState, OptionsShotState, OptionsVrState, OptionsTranslationState }
+
+export global Nav {
+    in-out property <int> page: 0;
+    callback switched(int);
+}
+
+export component AppWindow inherits Window {
+    in property <image> logo;
+    in property <string> version;
+    title: "LinuxVR-ViewShot";
+    icon: logo;
+    preferred-width: 1200px;
+    preferred-height: 780px;
+    min-width: 760px;
+    min-height: 520px;
+    background: Theme.window;
+    default-font-size: Theme.font;
+
+    public function apply-theme() {
+        if Theme.mode == "light" {
+            Palette.color-scheme = ColorScheme.light;
+        } else if Theme.mode == "dark" {
+            Palette.color-scheme = ColorScheme.dark;
+        } else {
+            Palette.color-scheme = Theme.system-dark ? ColorScheme.dark : ColorScheme.light;
+        }
+    }
+
+    HorizontalLayout {
+        Rectangle {
+            width: 240px;
+            background: Theme.sidebar;
+            VerticalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                padding-top: 20px;
+                padding-bottom: 12px;
+                spacing: 10px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    padding-bottom: 12px;
+                    Image {
+                        source: root.logo;
+                        width: 52px;
+                        height: 52px;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Text {
+                            text: "LinuxVR";
+                            font-size: 20px;
+                            font-weight: 700;
+                            color: Theme.strong;
+                        }
+                        Text {
+                            text: "ViewShot";
+                            font-size: 20px;
+                            font-weight: 700;
+                            color: Theme.accent;
+                        }
+                    }
+                }
+                for entry[i] in [
+                    { key: "nav_main" },
+                    { key: "nav_gallery" },
+                    { key: "nav_convert" },
+                    { key: "nav_editor" },
+                    { key: "nav_options" },
+                ]: NavButton {
+                    text: Texts.t(entry.key);
+                    checked: Nav.page == i;
+                    clicked => {
+                        Nav.page = i;
+                        Nav.switched(i);
+                    }
+                }
+                Rectangle { }
+                Text {
+                    text: "v" + root.version;
+                    font-size: 12px;
+                    color: Theme.dim;
+                }
+            }
+        }
+        Rectangle {
+            if Nav.page == 0: MainPage { }
+            if Nav.page == 1: GalleryPage { }
+            if Nav.page == 2: ConverterPage { }
+            if Nav.page == 3: EditorPage { }
+            if Nav.page == 4: OptionsPage { }
+        }
+    }
+
+    if Tour.active: Rectangle {
+        property <bool> centered: Tour.target == "";
+        width: 420px;
+        height: tour-box.preferred-height;
+        x: centered ? (root.width - self.width) / 2 : root.width - self.width - 24px;
+        y: centered ? (root.height - self.height) / 2 : root.height - self.height - 24px;
+        background: #242933;
+        border-radius: 12px;
+        border-width: 2px;
+        border-color: #ebcb8b;
+        drop-shadow-blur: 18px;
+        drop-shadow-color: #00000080;
+        TouchArea { }
+        tour-box := VerticalLayout {
+            padding: 18px;
+            spacing: 10px;
+            Text {
+                text: Tour.step;
+                color: #ebcb8b;
+                font-size: 12px;
+                font-weight: 700;
+            }
+            Text {
+                text: Tour.title;
+                color: #eceff4;
+                font-size: 17px;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+            if Tour.first: Image {
+                source: root.logo;
+                height: 96px;
+                image-fit: contain;
+            }
+            if Tour.languages: HorizontalLayout {
+                spacing: 8px;
+                for entry in [{ code: "de", name: "Deutsch" }, { code: "en", name: "English" }, { code: "fr", name: "Français" }]: TabButton {
+                    min-width: 100px;
+                    text: entry.name;
+                    checked: Texts.lang == entry.code;
+                    clicked => {
+                        Tour.pick-language(entry.code);
+                    }
+                }
+            }
+            Text {
+                text: Tour.text;
+                color: #d8dee9;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                if !Tour.last: Rectangle {
+                    min-width: skip-label.preferred-width + 8px;
+                    skip-label := Text {
+                        text: Tour.skip-text;
+                        color: skip-area.has-hover ? #bf616a : #7b88a1;
+                        vertical-alignment: center;
+                    }
+                    skip-area := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            Tour.stop();
+                        }
+                    }
+                }
+                Rectangle { }
+                if !Tour.first: LinkButton {
+                    text: "←  " + Tour.back-text;
+                    clicked => {
+                        Tour.back();
+                    }
+                }
+                Rectangle {
+                    min-height: 34px;
+                    min-width: next-label.preferred-width + 32px;
+                    border-radius: 8px;
+                    background: next-area.has-hover ? #f0d9a8 : #ebcb8b;
+                    next-label := Text {
+                        text: Tour.next-text;
+                        color: #2e3440;
+                        font-weight: 700;
+                    }
+                    next-area := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            Tour.next();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if Tour.offer: Rectangle {
+        background: #00000099;
+        TouchArea { }
+        Rectangle {
+            width: 480px;
+            height: offer-box.preferred-height;
+            background: Theme.card;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.border;
+            offer-box := VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                Text {
+                    text: Tour.offer-title;
+                    font-size: 19px;
+                    font-weight: 600;
+                    color: Theme.strong;
+                }
+                Text {
+                    text: Tour.offer-text;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    LinkButton {
+                        text: Tour.offer-no;
+                        clicked => {
+                            Tour.decline-offer();
+                        }
+                    }
+                    SendButton {
+                        text: Tour.offer-yes;
+                        clicked => {
+                            Tour.accept-offer();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if FeedbackState.open: FeedbackOverlay { }
+
+    if Prompt.open: PromptOverlay { }
+}

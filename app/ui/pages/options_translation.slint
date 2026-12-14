@@ -1,0 +1,191 @@
+import { ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+// import { Card, Dim, CheckBox } from "../widgets.slint";
+import { OptCard as Card, Dim, CheckBox } from "../widgets.slint";
+import { OptionsTranslationState, TrFavorite } from "options_translation_state.slint";
+import { FormRow, Indented, ModelPicker, StatusText } from "options_translation_widgets.slint";
+import { TrSettingsCard } from "options_translation_blocks.slint";
+
+export { OptionsTranslationState }
+
+component FavoriteColumn inherits VerticalLayout {
+    in property <[TrFavorite]> items;
+    spacing: 4px;
+    alignment: start;
+    horizontal-stretch: 1;
+    for fav in root.items: CheckBox {
+        text: fav.label;
+        checked: fav.checked;
+        toggled => {
+            OptionsTranslationState.favorite-toggled(fav.index, self.checked);
+        }
+    }
+}
+
+component FavoritesCard inherits Card {
+    title: "⭐  " + Texts.t("tr_favorites");
+    Dim {
+        text: Texts.t("tr_favorites_hint");
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        FavoriteColumn {
+            items: OptionsTranslationState.favorites-left;
+        }
+        FavoriteColumn {
+            items: OptionsTranslationState.favorites-right;
+        }
+    }
+}
+
+component TaskRows inherits VerticalLayout {
+    spacing: 10px;
+    for task[i] in OptionsTranslationState.tasks: VerticalLayout {
+        spacing: 4px;
+        FormRow {
+            label: task.label;
+            ComboBox {
+                horizontal-stretch: 1;
+                model: task.services;
+                current-index: task.service-index;
+                selected => {
+                    OptionsTranslationState.task-chosen(i, self.current-index);
+                }
+            }
+            if task.has-model: ModelPicker {
+                width: 300px;
+                model: task.models;
+                current-index: task.model-index;
+                chosen(index) => {
+                    OptionsTranslationState.model-chosen("task" + i, index);
+                }
+                typed(text) => {
+                    OptionsTranslationState.model-typed("task" + i, text);
+                }
+            }
+        }
+        if task.status != "": Indented {
+            Dim {
+                text: task.status;
+            }
+        }
+    }
+}
+
+component ServiceCard inherits Card {
+    title: Texts.t("tr_service");
+    tour-id: "translation";
+    Dim {
+        text: Texts.t("tr_service_hint");
+    }
+    Dim {
+        text: Texts.t("tr_only_configured");
+    }
+    VerticalLayout {
+        spacing: 10px;
+        FormRow {
+            label: Texts.t("tr_route");
+            ComboBox {
+                horizontal-stretch: 1;
+                enabled: OptionsTranslationState.route-enabled;
+                model: [Texts.t("tr_route_auto"), Texts.t("tr_route_manual")];
+                current-index <=> OptionsTranslationState.route-index;
+                selected => {
+                    OptionsTranslationState.route-chosen(self.current-index);
+                }
+            }
+        }
+        Indented {
+            Dim {
+                text: Texts.t(OptionsTranslationState.route-hint);
+            }
+        }
+        if OptionsTranslationState.show-classify: FormRow {
+            label: Texts.t("tr_classify");
+            ComboBox {
+                horizontal-stretch: 1;
+                model: [Texts.t("tr_classify_rules"), Texts.t("tr_classify_ai")];
+                current-index <=> OptionsTranslationState.classify-index;
+                selected => {
+                    OptionsTranslationState.classify-chosen(self.current-index);
+                }
+            }
+        }
+        if OptionsTranslationState.show-classify: Indented {
+            Dim {
+                text: Texts.t("tr_classify_hint");
+            }
+        }
+        FormRow {
+            label: Texts.t("tr_main");
+            ComboBox {
+                horizontal-stretch: 1;
+                model: OptionsTranslationState.main-methods;
+                current-index <=> OptionsTranslationState.main-index;
+                selected => {
+                    OptionsTranslationState.main-chosen(self.current-index);
+                }
+            }
+            if OptionsTranslationState.main-has-model: ModelPicker {
+                width: 300px;
+                model: OptionsTranslationState.main-models;
+                current-index <=> OptionsTranslationState.main-model-index;
+                chosen(index) => {
+                    OptionsTranslationState.model-chosen("main", index);
+                }
+                typed(text) => {
+                    OptionsTranslationState.model-typed("main", text);
+                }
+            }
+        }
+        TaskRows { }
+        FormRow {
+            label: Texts.t("tr_source");
+            ComboBox {
+                horizontal-stretch: 1;
+                model: OptionsTranslationState.sources;
+                current-index <=> OptionsTranslationState.source-index;
+                selected => {
+                    OptionsTranslationState.source-chosen(self.current-index);
+                }
+            }
+        }
+        FormRow {
+            label: Texts.t("tr_target");
+            ComboBox {
+                horizontal-stretch: 1;
+                model: OptionsTranslationState.targets;
+                current-index <=> OptionsTranslationState.target-index;
+                selected => {
+                    OptionsTranslationState.target-chosen(self.current-index);
+                }
+            }
+        }
+    }
+    Dim {
+        text: OptionsTranslationState.privacy;
+    }
+    CheckBox {
+        text: Texts.t("tr_auto");
+        checked <=> OptionsTranslationState.auto-translate;
+        toggled => {
+            OptionsTranslationState.auto-toggled(self.checked);
+        }
+    }
+    StatusText {
+        kind: OptionsTranslationState.ocr-ok ? 1 : 2;
+        text: OptionsTranslationState.ocr-ok ? Texts.t("ocr_ok") : Texts.t1("ocr_missing", "cmd", OptionsTranslationState.ocr-hint);
+    }
+}
+
+export component OptionsTranslation inherits VerticalLayout {
+    // spacing: 16px;
+    spacing: 12px;
+    init => {
+        OptionsTranslationState.refresh();
+    }
+    FavoritesCard { }
+    ServiceCard { }
+    TrSettingsCard { }
+}

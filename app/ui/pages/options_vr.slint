@@ -1,0 +1,274 @@
+// import { ComboBox, LineEdit } from "std-widgets.slint";
+import { ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+// import { Card, Dim, LinkButton, CheckBox } from "../widgets.slint";
+import { OptCard as Card, Dim, LinkButton, CheckBox, RoundEdit as LineEdit } from "../widgets.slint";
+// import { RowLabel, SliderRow, Swatch } from "options_shot_vr_widgets.slint";
+import { RowLabel, SliderRow, Swatch, ColorPicker } from "options_shot_vr_widgets.slint";
+
+export global OptionsVrState {
+    in-out property <bool> panel: true;
+    in-out property <int> panel-anchor;
+    in-out property <float> panel-opacity: 10;
+    in-out property <float> panel-size: 32;
+    in-out property <bool> panel-size-known;
+    in-out property <bool> panel-edit;
+    in-out property <bool> panel-button: true;
+    in-out property <bool> panel-open-on-shot: true;
+    in-out property <float> button-size: 3;
+    in-out property <bool> button-size-known;
+    in-out property <color> button-color: #5b8dc9;
+    in-out property <string> button-hex: "#5b8dc9";
+    in-out property <[color]> palette;
+    in-out property <bool> picker-open;
+    in-out property <float> picker-hue;
+    in-out property <float> picker-sat;
+    in-out property <float> picker-val;
+    in-out property <string> picker-hex;
+    in-out property <float> live-interval: 3;
+    in-out property <bool> overlay;
+    callback changed-bool(string, bool);
+    callback changed-int(string, int);
+    callback changed-choice(string, int);
+    callback panel-size-changed(int);
+    callback button-size-changed(int);
+    callback panel-reset();
+    callback pick-color(int);
+    callback hex-entered(string);
+    callback picker-start();
+    callback picker-changed(float, float, float);
+    callback picker-hex-entered(string);
+    callback picker-ok();
+}
+
+component PanelCard inherits Card {
+    title: "🪟  " + Texts.t("panel_card");
+    tour-id: "vr";
+    property <bool> on: OptionsVrState.panel;
+    Dim {
+        text: Texts.t("panel_hint");
+    }
+    CheckBox {
+        text: Texts.t("panel_on");
+        checked <=> OptionsVrState.panel;
+        toggled => {
+            OptionsVrState.changed-bool("panel", self.checked);
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        RowLabel {
+            text: Texts.t("panel_anchor");
+            color: on ? Theme.text : Theme.dim;
+        }
+        ComboBox {
+            horizontal-stretch: 1;
+            enabled: on;
+            model: [
+                Texts.t("panel_anchor_left"),
+                Texts.t("panel_anchor_right"),
+                Texts.t("panel_anchor_head"),
+                Texts.t("panel_anchor_world")
+            ];
+            current-index <=> OptionsVrState.panel-anchor;
+            selected => {
+                OptionsVrState.changed-choice("panel_anchor", self.current-index);
+            }
+        }
+    }
+    SliderRow {
+        left: Texts.t("panel_opacity");
+        right: round(OptionsVrState.panel-opacity) * 10 + " %";
+        right-width: 60px;
+        enabled: on;
+        minimum: 3;
+        maximum: 10;
+        value <=> OptionsVrState.panel-opacity;
+        changed(v) => {
+            OptionsVrState.changed-int("panel_opacity", round(v) * 10);
+        }
+    }
+    SliderRow {
+        left: Texts.t("panel_size");
+        right: OptionsVrState.panel-size-known ? round(OptionsVrState.panel-size) + " cm" : "";
+        right-width: 60px;
+        enabled: on;
+        minimum: 15;
+        maximum: 80;
+        value <=> OptionsVrState.panel-size;
+        changed(v) => {
+            OptionsVrState.panel-size-changed(round(v));
+        }
+    }
+    if !OptionsVrState.panel-size-known: Dim {
+        text: Texts.t("panel_size_later");
+    }
+    CheckBox {
+        text: Texts.t("panel_edit_mode");
+        enabled: on;
+        checked <=> OptionsVrState.panel-edit;
+        toggled => {
+            OptionsVrState.changed-bool("panel_edit", self.checked);
+        }
+    }
+    Dim {
+        text: Texts.t("panel_edit_hint");
+    }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: "⟲  " + Texts.t("panel_reset");
+            enabled: on;
+            clicked => {
+                OptionsVrState.panel-reset();
+            }
+        }
+    }
+    CheckBox {
+        text: Texts.t("panel_button");
+        enabled: on;
+        checked <=> OptionsVrState.panel-button;
+        toggled => {
+            OptionsVrState.changed-bool("panel_button", self.checked);
+        }
+    }
+    Dim {
+        text: Texts.t("panel_button_hint");
+    }
+    CheckBox {
+        text: Texts.t("panel_open_on_shot");
+        enabled: on;
+        checked <=> OptionsVrState.panel-open-on-shot;
+        toggled => {
+            OptionsVrState.changed-bool("panel_open_on_shot", self.checked);
+        }
+    }
+    SliderRow {
+        left: Texts.t("panel_button_size");
+        right: OptionsVrState.button-size-known ? round(OptionsVrState.button-size) + " cm" : "";
+        right-width: 60px;
+        enabled: on;
+        minimum: 2;
+        maximum: 20;
+        value <=> OptionsVrState.button-size;
+        changed(v) => {
+            OptionsVrState.button-size-changed(round(v));
+        }
+    }
+    if !OptionsVrState.button-size-known: Dim {
+        text: Texts.t("panel_size_later");
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        RowLabel {
+            text: Texts.t("panel_button_color");
+            color: on ? Theme.text : Theme.dim;
+        }
+        Rectangle {
+            width: 26px;
+            height: 26px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 13px;
+            border-width: 2px;
+            border-color: #2b3240;
+            background: OptionsVrState.button-color;
+        }
+        Rectangle {
+            width: 12px;
+        }
+        for c[i] in OptionsVrState.palette: Swatch {
+            y: (parent.height - self.height) / 2;
+            fill: c;
+            enabled: on;
+            selected: c == OptionsVrState.button-color;
+            clicked => {
+                OptionsVrState.pick-color(i);
+            }
+        }
+        LineEdit {
+            width: 120px;
+            horizontal-stretch: 0;
+            enabled: on;
+            placeholder-text: "#5b8dc9";
+            text <=> OptionsVrState.button-hex;
+            accepted(t) => {
+                OptionsVrState.hex-entered(t);
+            }
+        }
+        LinkButton {
+            text: "🎨  " + Texts.t("panel_button_custom");
+            enabled: on;
+            clicked => {
+                OptionsVrState.picker-start();
+            }
+        }
+    }
+    if OptionsVrState.picker-open && on: HorizontalLayout {
+        alignment: start;
+        ColorPicker {
+            hue <=> OptionsVrState.picker-hue;
+            sat <=> OptionsVrState.picker-sat;
+            val <=> OptionsVrState.picker-val;
+            hex <=> OptionsVrState.picker-hex;
+            ok-text: Texts.t("ok");
+            cancel-text: Texts.t("cancel");
+            changed => {
+                OptionsVrState.picker-changed(self.hue, self.sat, self.val);
+            }
+            hex-accepted(t) => {
+                OptionsVrState.picker-hex-entered(t);
+            }
+            ok => {
+                OptionsVrState.picker-ok();
+            }
+            cancel => {
+                OptionsVrState.picker-open = false;
+            }
+        }
+    }
+}
+
+component LensCard inherits Card {
+    title: "🔁  " + Texts.t("live_card");
+    Dim {
+        text: Texts.t("live_hint");
+    }
+    SliderRow {
+        left: Texts.t("live_every");
+        right: Texts.t1("live_seconds", "s", round(OptionsVrState.live-interval));
+        right-width: 60px;
+        minimum: 1;
+        maximum: 10;
+        value <=> OptionsVrState.live-interval;
+        changed(v) => {
+            OptionsVrState.changed-int("live_interval_s", round(v));
+        }
+    }
+    Dim {
+        text: Texts.t("live_note");
+    }
+}
+
+component OverlayCard inherits Card {
+    title: "🥽  " + Texts.t("overlay_card");
+    Dim {
+        text: Texts.t("overlay_hint");
+    }
+    CheckBox {
+        text: Texts.t("overlay_on");
+        checked <=> OptionsVrState.overlay;
+        toggled => {
+            OptionsVrState.changed-bool("overlay", self.checked);
+        }
+    }
+}
+
+export component OptionsVr inherits VerticalLayout {
+    // spacing: 16px;
+    spacing: 12px;
+    PanelCard { }
+    LensCard { }
+    OverlayCard { }
+}

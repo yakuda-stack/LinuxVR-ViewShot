@@ -1,0 +1,378 @@
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { EditorTrimState, TrimClip } from "editor_trim_state.slint";
+import { MenuItem } from "gallery_widgets.slint";
+
+component StepArrow inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled;
+    callback clicked();
+    border-radius: 3px;
+    background: area.has-hover && enabled ? Theme.button-hover : transparent;
+    Text {
+        text: root.text;
+        font-size: 8px;
+        color: enabled ? Theme.text : Theme.dim;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+export component TimeField inherits Rectangle {
+    in property <string> value-text;
+    in property <bool> enabled;
+    callback typed(string);
+    callback step(int);
+    width: 120px;
+    height: 34px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.border;
+    background: Theme.field;
+    changed value-text => {
+        if !input.has-focus {
+            input.text = root.value-text;
+        }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 3px;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        spacing: 4px;
+        input := TextInput {
+            text: root.value-text;
+            enabled: root.enabled;
+            color: root.enabled ? Theme.text : Theme.dim;
+            vertical-alignment: center;
+            single-line: true;
+            edited => {
+                root.typed(self.text);
+            }
+            accepted => {
+                self.text = root.value-text;
+            }
+            changed has-focus => {
+                if !self.has-focus {
+                    self.text = root.value-text;
+                }
+            }
+        }
+        Text {
+            text: "s";
+            color: Theme.dim;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            width: 20px;
+            StepArrow {
+                text: "▲";
+                enabled: root.enabled;
+                clicked => {
+                    root.step(1);
+                }
+            }
+            StepArrow {
+                text: "▼";
+                enabled: root.enabled;
+                clicked => {
+                    root.step(-1);
+                }
+            }
+        }
+    }
+}
+
+export component TrimTimeline inherits Rectangle {
+    property <length> hw: 14px;
+    property <length> ax: hw;
+    property <length> ay: 6px;
+    property <length> aw: max(1px, root.width - 2 * hw);
+    property <length> ah: max(1px, root.height - 12px);
+    property <float> len: EditorTrimState.length;
+    property <length> xs: x-of(EditorTrimState.start);
+    property <length> xe: x-of(EditorTrimState.end);
+    property <string> drag;
+    property <length> grab;
+    property <float> strip-w: EditorTrimState.strip.width;
+    property <float> strip-h: EditorTrimState.strip.height;
+    property <int> count: max(1, EditorTrimState.strip-count);
+    property <length> slot-w: aw / count;
+    property <float> tile-w: strip-w / count;
+    property <float> cut: min(tile-w, slot-w / ah * strip-h);
+    height: 74px;
+    border-radius: 8px;
+    background: Theme.preview;
+
+    pure function x-of(t: float) -> length {
+        return ax + aw * (len > 0 ? t / len : 0);
+    }
+    pure function t-of(x: length) -> float {
+        return len > 0 ? clamp((x - ax) / aw * len, 0, len) : 0;
+    }
+    pure function handle-at(x: length) -> string {
+        if len <= 0 {
+            return "";
+        }
+        if xs - hw - 10px <= x && x <= xs + 10px && xe - 10px <= x && x <= xe + hw + 10px {
+            return abs(x - (xs - hw / 2)) < abs(x - (xe + hw / 2)) ? "start" : "end";
+        }
+        if xs - hw - 10px <= x && x <= xs + 10px {
+            return "start";
+        }
+        if xe - 10px <= x && x <= xe + hw + 10px {
+            return "end";
+        }
+        return "";
+    }
+
+    if !EditorTrimState.has-strip: Rectangle {
+        x: ax;
+        y: ay;
+        width: aw;
+        height: ah;
+        background: #1a2333;
+    }
+    for i in (EditorTrimState.has-strip ? count : 0): Image {
+        x: ax + i * slot-w;
+        y: ay;
+        width: slot-w;
+        height: ah;
+        source: EditorTrimState.strip;
+        image-fit: fill;
+        source-clip-x: i * tile-w + (tile-w - cut) / 2;
+        source-clip-y: 0;
+        source-clip-width: cut;
+        source-clip-height: strip-h;
+    }
+    if len > 0: Rectangle {
+        Rectangle {
+            x: ax;
+            y: ay;
+            width: max(0px, xs - ax);
+            height: ah;
+            background: #000000aa;
+        }
+        Rectangle {
+            x: xe;
+            y: ay;
+            width: max(0px, ax + aw - xe);
+            height: ah;
+            background: #000000aa;
+        }
+        Rectangle {
+            x: xs;
+            y: ay - 1.5px;
+            width: max(0px, xe - xs);
+            height: 3px;
+            background: Theme.accent;
+        }
+        Rectangle {
+            x: xs;
+            y: ay + ah - 1.5px;
+            width: max(0px, xe - xs);
+            height: 3px;
+            background: Theme.accent;
+        }
+        for hx in [xs - hw, xe]: Rectangle {
+            x: hx;
+            y: ay - 3px;
+            width: hw;
+            height: ah + 6px;
+            border-radius: 4px;
+            background: Theme.accent;
+            Rectangle {
+                x: parent.width / 2 - 3.25px;
+                width: 1.5px;
+                height: 16px;
+                background: #ffffff;
+            }
+            Rectangle {
+                x: parent.width / 2 + 1.75px;
+                width: 1.5px;
+                height: 16px;
+                background: #ffffff;
+            }
+        }
+        if EditorTrimState.playhead >= 0: Rectangle {
+            x: x-of(EditorTrimState.playhead) - 1px;
+            y: ay - 4px;
+            width: 2px;
+            height: ah + 8px;
+            background: #ffffff;
+        }
+    }
+    TouchArea {
+        enabled: len > 0;
+        mouse-cursor: root.drag == "start" || root.drag == "end" || root.handle-at(self.mouse-x) != "" ? ew-resize : pointer;
+        pointer-event(ev) => {
+            if ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down {
+                root.drag = root.handle-at(self.mouse-x);
+                if root.drag == "" {
+                    root.drag = "scrub";
+                    EditorTrimState.scrub(root.t-of(self.mouse-x));
+                } else {
+                    root.grab = (root.drag == "start" ? root.xs : root.xe) - self.mouse-x;
+                }
+            }
+            if ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel {
+                root.drag = "";
+            }
+        }
+        moved => {
+            if root.drag == "start" || root.drag == "end" {
+                EditorTrimState.set-time(root.drag, root.t-of(self.mouse-x + root.grab));
+            } else if root.drag == "scrub" {
+                EditorTrimState.scrub(root.t-of(self.mouse-x));
+            }
+        }
+    }
+}
+
+component ClipBox inherits Rectangle {
+    in property <TrimClip> item;
+    in property <bool> selected;
+    property <int> count: max(1, EditorTrimState.strip-count);
+    property <float> strip-w: item.strip.width;
+    property <float> strip-h: max(1, item.strip.height);
+    property <float> tile-w: strip-w / count;
+    property <length> slot-w: max(1px, root.height * tile-w / strip-h);
+    property <int> slots: max(1, round(root.width / slot-w));
+    border-radius: 6px;
+    clip: true;
+    background: #1a2333;
+    for k in (item.has-strip ? slots : 0): Image {
+        x: k * root.width / slots;
+        y: 0;
+        width: root.width / slots;
+        height: root.height;
+        source: item.strip;
+        image-fit: fill;
+        source-clip-x: min(count - 1, floor(k * count / slots)) * tile-w;
+        source-clip-y: 0;
+        source-clip-width: tile-w;
+        source-clip-height: strip-h;
+    }
+    Rectangle {
+        y: root.height - 20px;
+        height: 20px;
+        background: #000000a0;
+        Text {
+            x: 4px;
+            width: parent.width - 8px;
+            text: item.label;
+            font-size: 11px;
+            color: #ffffff;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+    }
+    Rectangle {
+        border-radius: 6px;
+        border-width: selected ? 3px : 1px;
+        border-color: selected ? Theme.accent : #2c313c;
+    }
+}
+
+export component ClipRow inherits Rectangle {
+    property <bool> menu-wanted: EditorTrimState.add-menu-open;
+    height: 70px;
+    clip: true;
+    border-radius: 8px;
+    background: Theme.preview;
+    init => {
+        EditorTrimState.row-resized(self.width / 1px);
+    }
+    changed menu-wanted => {
+        if menu-wanted {
+            add-menu.show();
+        } else {
+            add-menu.close();
+        }
+    }
+    changed width => {
+        EditorTrimState.row-resized(self.width / 1px);
+    }
+    for clip[i] in EditorTrimState.clips: ClipBox {
+        x: clip.x * 1px;
+        y: 6px;
+        width: clip.w * 1px;
+        height: root.height - 12px;
+        item: clip;
+        selected: i == EditorTrimState.current;
+        TouchArea {
+            mouse-cursor: self.pressed ? grabbing : pointer;
+            pointer-event(ev) => {
+                if ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down {
+                    EditorTrimState.clip-pressed(i, clip.x + self.mouse-x / 1px);
+                }
+            }
+            moved => {
+                if self.pressed {
+                    EditorTrimState.clip-dragged(clip.x + self.mouse-x / 1px);
+                }
+            }
+        }
+    }
+    Rectangle {
+        x: EditorTrimState.add-x * 1px;
+        y: 6px;
+        width: 64px;
+        height: root.height - 12px;
+        border-radius: 6px;
+        border-width: 1.5px;
+        border-color: add-area.has-hover ? Theme.accent : #5b6a82;
+        Text {
+            text: "＋";
+            font-size: 26px;
+            color: #aeb4bf;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        add-area := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                // EditorTrimState.add-clips();
+                add-menu.show();
+            }
+        }
+    }
+    add-menu := PopupWindow {
+        x: EditorTrimState.add-x * 1px;
+        y: root.height - 4px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.card;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: #00000060;
+            VerticalLayout {
+                padding: 4px;
+                MenuItem {
+                    text: Texts.t("edit_from_gallery");
+                    clicked => {
+                        add-menu.close();
+                        EditorTrimState.add-gallery();
+                    }
+                }
+                MenuItem {
+                    text: Texts.t("edit_from_files");
+                    clicked => {
+                        add-menu.close();
+                        EditorTrimState.add-clips();
+                    }
+                }
+            }
+        }
+    }
+}

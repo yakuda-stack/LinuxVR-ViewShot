@@ -10,6 +10,10 @@ use std::net::UdpSocket;
 use std::path::PathBuf;
 
 pub const OSC_ADDRESS: &str = "/viewshot/translation";
+pub const VRCHAT_ADDRESS: &str = "/chatbox/input";
+pub const VRCHAT_HOST: &str = "127.0.0.1";
+pub const VRCHAT_PORT: u16 = 9000;
+pub const VRCHAT_MAX: usize = 144;
 const MAX_ARG_BYTES: usize = 16000;
 
 /// OSC-String: UTF-8 + 0-Bytes bis zum nächsten Vielfachen von 4 (mindestens eins)
@@ -30,6 +34,28 @@ pub fn osc_message(address: &str, args: &[&str]) -> Vec<u8> {
         osc_string(&mut out, a);
     }
     out
+}
+
+pub fn chatbox_text(text: &str) -> String {
+    let text = text.trim();
+    if text.chars().count() <= VRCHAT_MAX {
+        return text.to_string();
+    }
+    let mut short: String = text.chars().take(VRCHAT_MAX - 1).collect();
+    short.push('…');
+    short
+}
+
+pub fn chatbox_message(text: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    osc_string(&mut out, VRCHAT_ADDRESS);
+    osc_string(&mut out, ",sTF");
+    osc_string(&mut out, &chatbox_text(text));
+    out
+}
+
+pub fn send_vrchat(text: &str) -> std::io::Result<()> {
+    UdpSocket::bind(("0.0.0.0", 0)).and_then(|s| s.send_to(&chatbox_message(text), (VRCHAT_HOST, VRCHAT_PORT))).map(|_| ())
 }
 
 pub fn file_path(cfg: &Cfg) -> PathBuf {
@@ -87,6 +113,11 @@ pub fn publish(cfg: &Cfg, translated: &str, original: &str, source: &str) {
             crate::log::line(&format!("OSC an {host}:{port} fehlgeschlagen: {e}"));
         }
     }
+    if cfg.b("out_vrchat") {
+        if let Err(e) = send_vrchat(translated) {
+            crate::log::line(&format!("VRChat-Chatbox ({VRCHAT_HOST}:{VRCHAT_PORT}) fehlgeschlagen: {e}"));
+        }
+    }
     if cfg.b("out_file") {
         let path = file_path(cfg);
         if let Err(e) = write_file(&path, translated, original, source) {
@@ -98,6 +129,16 @@ pub fn publish(cfg: &Cfg, translated: &str, original: &str, source: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chatbox_message_like_vrchat_wants() {
+        let m = chatbox_message(" Hallo ");
+        assert_eq!(m, b"/chatbox/input\0\0,sTF\0\0\0\0Hallo\0\0\0".to_vec());
+        let long = "a".repeat(200);
+        let t = chatbox_text(&long);
+        assert_eq!(t.chars().count(), VRCHAT_MAX);
+        assert!(t.ends_with('…'));
+    }
 
     #[test]
     fn osc_strings_are_padded() {

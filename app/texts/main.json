@@ -1,0 +1,17 @@
+{
+  "main_stream_missing": {
+    "de": "🎥 Desktop-GIF und 🖥 Fenster-Setup gibt es in der Rust-Version noch nicht (brauchen PipeWire / Desktop-Portal).",
+    "en": "🎥 Desktop GIF and 🖥 window setup are not available in the Rust version yet (they need PipeWire / the desktop portal).",
+    "fr": "🎥 Le GIF du bureau et 🖥 le réglage de la fenêtre ne sont pas encore disponibles dans la version Rust (ils nécessitent PipeWire / le portail du bureau)."
+  },
+  "main_waiting_service": {
+    "de": "⏳ Der Hintergrund-Dienst übersetzt das Foto …",
+    "en": "⏳ The background service is translating the photo …",
+    "fr": "⏳ Le service en arrière-plan traduit la photo …"
+  },
+  "main_stream_no_helper": {
+    "de": "🎥 Desktop-GIF braucht den Hintergrund-Dienst (viewshot-daemon --stream-rec) – nicht gefunden. Einmal bauen (cargo build) oder den Dienst auf der Main-Seite einrichten.",
+    "en": "🎥 Desktop GIF needs the background service (viewshot-daemon --stream-rec) – not found. Build it once (cargo build) or set up the service on the main page.",
+    "fr": "🎥 Le GIF du bureau a besoin du service en arrière-plan (viewshot-daemon --stream-rec) – introuvable. Compile-le une fois (cargo build) ou installe le service sur la page principale."
+  }
+}

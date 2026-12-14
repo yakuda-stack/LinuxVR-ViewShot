@@ -1,0 +1,244 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { Body, Dim, LinkButton, SendButton, TabButton, CheckBox } from "../widgets.slint";
+import { GalleryState } from "gallery_state.slint";
+import { BarButton, Overlay } from "gallery_widgets.slint";
+
+component Title inherits Text {
+    font-size: 19px;
+    font-weight: 600;
+    color: Theme.strong;
+    wrap: word-wrap;
+}
+
+component InfoLine inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    spacing: 6px;
+    alignment: start;
+    Text {
+        text: root.label + ":";
+        color: Theme.text;
+        font-weight: 700;
+    }
+    Text {
+        text: root.value;
+        color: Theme.text;
+    }
+}
+
+export component InfoDialog inherits Overlay {
+    InfoLine {
+        label: Texts.t("info_taken");
+        value: GalleryState.info-taken;
+    }
+    InfoLine {
+        label: Texts.t("info_resolution");
+        value: GalleryState.info-resolution;
+    }
+    InfoLine {
+        label: Texts.t("info_size");
+        value: GalleryState.info-size;
+    }
+    Dim {
+        text: GalleryState.info-path;
+        font-size: Theme.font;
+    }
+    Title {
+        text: Texts.t("tags_title");
+    }
+    Dim {
+        text: Texts.t("tags_hint");
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        TabButton {
+            min-width: 0;
+            text: "📝  " + Texts.t("tag_text");
+            checked: GalleryState.info-text;
+            clicked => {
+                GalleryState.info-toggle("text");
+            }
+        }
+        TabButton {
+            min-width: 0;
+            text: "🔳  " + Texts.t("tag_qr");
+            checked: GalleryState.info-qr;
+            clicked => {
+                GalleryState.info-toggle("qr");
+            }
+        }
+        TabButton {
+            min-width: 0;
+            text: "🖼  " + Texts.t("tag_image");
+            checked: GalleryState.info-image;
+            clicked => {
+                GalleryState.info-toggle("image");
+            }
+        }
+    }
+    Dim {
+        text: !GalleryState.info-known ? "⏳  " + Texts.t("tags_pending") : GalleryState.info-manual ? Texts.t("tags_manual") : Texts.t("tags_auto");
+    }
+    HorizontalLayout {
+        LinkButton {
+            min-height: 40px;
+            text: "↻  " + Texts.t("tags_redo");
+            clicked => {
+                GalleryState.info-redo();
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        SendButton {
+            min-height: 40px;
+            text: Texts.t("close");
+            clicked => {
+                GalleryState.info-close();
+            }
+        }
+    }
+}
+
+export component ConfirmDialog inherits Overlay {
+    card-width: 480px;
+    Title {
+        text: GalleryState.confirm-title;
+    }
+    Body {
+        text: GalleryState.confirm-text;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        if GalleryState.confirm-kind == "compress": BarButton {
+            text: Texts.t("gif_compress");
+            clicked => {
+                GalleryState.confirm-answer(1);
+            }
+        }
+        if GalleryState.confirm-kind == "compress": SendButton {
+            min-height: 40px;
+            text: Texts.t("gif_compress_backup");
+            clicked => {
+                GalleryState.confirm-answer(2);
+            }
+        }
+        if GalleryState.confirm-kind == "compress": BarButton {
+            text: Texts.t("cancel");
+            clicked => {
+                GalleryState.confirm-answer(0);
+            }
+        }
+        if GalleryState.confirm-kind != "compress": BarButton {
+            text: Texts.t("yes");
+            danger: true;
+            clicked => {
+                GalleryState.confirm-answer(1);
+            }
+        }
+        if GalleryState.confirm-kind != "compress": SendButton {
+            min-height: 40px;
+            text: Texts.t("no");
+            clicked => {
+                GalleryState.confirm-answer(0);
+            }
+        }
+    }
+}
+
+component FolderCard inherits Rectangle {
+    in property <int> number;
+    in property <int> index;
+    in property <string> path;
+    in property <bool> subfolders;
+    in property <bool> main;
+    background: Theme.window;
+    border-radius: 10px;
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 6px;
+        Text {
+            text: root.number + ":  " + root.path;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            if root.main: Dim {
+                text: Texts.t("gallery_main_folder");
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            CheckBox {
+                text: Texts.t("gallery_subfolders");
+                checked: root.subfolders;
+                toggled => {
+                    GalleryState.folder-sub(root.index, self.checked);
+                }
+            }
+            if !root.main: Rectangle {
+                horizontal-stretch: 1;
+            }
+            if !root.main: LinkButton {
+                text: Texts.t("gallery_change_folder");
+                clicked => {
+                    GalleryState.folder-change(root.index);
+                }
+            }
+            if !root.main: BarButton {
+                min-height: 34px;
+                text: "✕  " + Texts.t("gallery_remove_folder");
+                danger: true;
+                clicked => {
+                    GalleryState.folder-remove(root.index);
+                }
+            }
+        }
+    }
+}
+
+export component FoldersDialog inherits Overlay {
+    card-width: 680px;
+    Title {
+        text: "⚙  " + Texts.t("gallery_folders");
+    }
+    Dim {
+        text: Texts.t("gallery_folders_hint");
+    }
+    ScrollView {
+        min-height: min(GalleryState.folders.length * 90px, 360px);
+        VerticalLayout {
+            spacing: 8px;
+            for folder[i] in GalleryState.folders: FolderCard {
+                number: i + 1;
+                index: folder.main ? -1 : i - 1;
+                path: folder.path;
+                subfolders: folder.subfolders;
+                main: folder.main;
+            }
+        }
+    }
+    HorizontalLayout {
+        LinkButton {
+            text: "＋  " + Texts.t("gallery_add_folder");
+            clicked => {
+                GalleryState.folder-add();
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        SendButton {
+            text: Texts.t("close");
+            clicked => {
+                GalleryState.folders-close();
+            }
+        }
+    }
+}

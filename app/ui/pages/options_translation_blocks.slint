@@ -1,0 +1,368 @@
+// import { ComboBox, LineEdit, SpinBox, TextEdit } from "std-widgets.slint";
+import { ComboBox, SpinBox, TextEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+// import { Body, Card, Dim, LinkButton, SendButton, CheckBox } from "../widgets.slint";
+import { Body, OptCard as Card, Dim, LinkButton, SendButton, CheckBox, RoundEdit as LineEdit } from "../widgets.slint";
+import { OptionsTranslationState } from "options_translation_state.slint";
+import { FormRow, Indented, ModelPicker, StatusText } from "options_translation_widgets.slint";
+
+component KeyField inherits LineEdit {
+    in property <string> key;
+    input-type: password;
+    edited(text) => {
+        OptionsTranslationState.text-edited(root.key, text);
+    }
+}
+
+component BlockModel inherits VerticalLayout {
+    spacing: 6px;
+    Body {
+        text: Texts.t("tr_model");
+    }
+    ModelPicker {
+        model: OptionsTranslationState.block-models;
+        current-index <=> OptionsTranslationState.block-model-index;
+        chosen(index) => {
+            OptionsTranslationState.model-chosen("block", index);
+        }
+        typed(text) => {
+            OptionsTranslationState.model-typed("block", text);
+        }
+    }
+}
+
+component LibreBlock inherits VerticalLayout {
+    spacing: 8px;
+    Dim {
+        text: Texts.t("tr_libre_info");
+    }
+    StatusText {
+        kind: OptionsTranslationState.libre-installed ? 1 : 3;
+        text: OptionsTranslationState.libre-installed ? Texts.t("tr_libre_found") : Texts.t("tr_libre_not_installed");
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        StatusText {
+            horizontal-stretch: 1;
+            kind: OptionsTranslationState.libre-status-kind;
+            text: OptionsTranslationState.libre-status;
+        }
+        if OptionsTranslationState.libre-use-visible: LinkButton {
+            text: Texts.t("use_this");
+            clicked => {
+                OptionsTranslationState.libre-use();
+            }
+        }
+        LinkButton {
+            text: "↻  " + Texts.t("check_again");
+            clicked => {
+                OptionsTranslationState.libre-check();
+            }
+        }
+    }
+    Body {
+        text: Texts.t("server");
+    }
+    LineEdit {
+        text <=> OptionsTranslationState.libre-url;
+        placeholder-text: OptionsTranslationState.libre-default-url;
+        edited(text) => {
+            OptionsTranslationState.text-edited("tr_libre_url", text);
+        }
+        accepted => {
+            OptionsTranslationState.libre-check();
+        }
+    }
+}
+
+component LibreOnlineBlock inherits VerticalLayout {
+    spacing: 8px;
+    Dim {
+        text: Texts.t("tr_online_info");
+    }
+    Body {
+        text: Texts.t("server");
+    }
+    ComboBox {
+        model: ["https://de.libretranslate.com  (preset, API key required)", "https://libretranslate.com  (official, API key required)", "Custom server …"];
+        current-index <=> OptionsTranslationState.online-server-index;
+        selected => {
+            OptionsTranslationState.online-server-chosen(self.current-index);
+        }
+    }
+    if OptionsTranslationState.online-server-index == 2: LineEdit {
+        text <=> OptionsTranslationState.libre-online-url;
+        placeholder-text: "https://…";
+        edited(text) => {
+            OptionsTranslationState.text-edited("tr_libre_online_url", text);
+        }
+    }
+    Body {
+        text: Texts.t("api_key_optional");
+    }
+    KeyField {
+        key: "tr_libre_online_key";
+        text <=> OptionsTranslationState.libre-online-key;
+    }
+}
+
+component CustomBlock inherits VerticalLayout {
+    spacing: 8px;
+    Dim {
+        text: Texts.t("tr_custom_info");
+    }
+    TextEdit {
+        height: 130px;
+        font-size: 12px;
+        text <=> OptionsTranslationState.custom-snippet;
+        edited(text) => {
+            OptionsTranslationState.text-edited("tr_custom_snippet", text);
+        }
+    }
+    if OptionsTranslationState.custom-python-missing: Text {
+        text: "⚠  " + Texts.t("tr_custom_python_missing");
+        color: Theme.warn;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: "↺  " + Texts.t("tr_reset_example");
+            clicked => {
+                OptionsTranslationState.reset-snippet();
+            }
+        }
+    }
+}
+
+component CliBlock inherits VerticalLayout {
+    spacing: 8px;
+    Dim {
+        text: Texts.t("tr_llm_info");
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        StatusText {
+            horizontal-stretch: 1;
+            kind: OptionsTranslationState.llm-status-ok ? 1 : 2;
+            text: OptionsTranslationState.llm-status;
+        }
+        if OptionsTranslationState.llm-install-visible: SendButton {
+            min-height: 40px;
+            enabled: !OptionsTranslationState.llm-install-busy;
+            text: OptionsTranslationState.llm-install-busy ? "⏳  " + Texts.t("pkg_installing") : "📦  " + Texts.t(OptionsTranslationState.llm-reinstall ? "tr_llm_reinstall" : "tr_llm_install");
+            clicked => {
+                OptionsTranslationState.llm-install();
+            }
+        }
+        if OptionsTranslationState.llm-login-visible && !OptionsTranslationState.llm-login-unknown: SendButton {
+            min-height: 40px;
+            text: "🔑  " + Texts.t("tr_llm_login_btn");
+            clicked => {
+                OptionsTranslationState.llm-login();
+            }
+        }
+        if OptionsTranslationState.llm-login-visible && OptionsTranslationState.llm-login-unknown: LinkButton {
+            min-height: 40px;
+            text: "🔑  " + Texts.t("tr_llm_login_btn");
+            clicked => {
+                OptionsTranslationState.llm-login();
+            }
+        }
+    }
+    BlockModel { }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        CheckBox {
+            text: Texts.t("tr_retry");
+            checked <=> OptionsTranslationState.retry-on;
+            toggled => {
+                OptionsTranslationState.retry-toggled(self.checked);
+            }
+        }
+        SpinBox {
+            width: 110px;
+            enabled: OptionsTranslationState.retry-on;
+            minimum: 5;
+            maximum: 600;
+            step-size: 5;
+            value <=> OptionsTranslationState.retry-secs;
+            edited(value) => {
+                OptionsTranslationState.retry-secs-edited(value);
+            }
+        }
+        Body {
+            text: "s";
+            vertical-alignment: center;
+        }
+    }
+    Dim {
+        text: OptionsTranslationState.retry-hint;
+    }
+}
+
+component VisionBlock inherits VerticalLayout {
+    spacing: 8px;
+    Dim {
+        text: Texts.t("tr_vision_info");
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        StatusText {
+            horizontal-stretch: 1;
+            kind: OptionsTranslationState.vision-status-kind;
+            text: OptionsTranslationState.vision-status;
+        }
+        LinkButton {
+            text: "🔄  " + Texts.t("tr_vision_check");
+            clicked => {
+                OptionsTranslationState.vision-check();
+            }
+        }
+        if OptionsTranslationState.vision-install-visible: SendButton {
+            min-height: 40px;
+            text: "📦  " + Texts.t("tr_vision_install");
+            clicked => {
+                OptionsTranslationState.vision-install();
+            }
+        }
+        SendButton {
+            min-height: 40px;
+            text: "📥  " + Texts.t("tr_vision_pull");
+            clicked => {
+                OptionsTranslationState.vision-pull();
+            }
+        }
+    }
+    BlockModel { }
+    FormRow {
+        label: Texts.t("tr_vision_keep");
+        ComboBox {
+            horizontal-stretch: 1;
+            model: [
+                Texts.t("tr_vision_keep_0"),
+                Texts.t("tr_vision_keep_30s"),
+                Texts.t("tr_vision_keep_2m"),
+                Texts.t("tr_vision_keep_5m"),
+                Texts.t("tr_vision_keep_10m"),
+                Texts.t("tr_vision_keep_30m"),
+                Texts.t("tr_vision_keep_forever1"),
+            ];
+            current-index <=> OptionsTranslationState.keep-index;
+            selected => {
+                OptionsTranslationState.keep-chosen(self.current-index);
+            }
+        }
+    }
+    Indented {
+        Dim {
+            text: Texts.t("tr_vision_keep_hint");
+        }
+    }
+    FormRow {
+        label: Texts.t("tr_vision_url");
+        LineEdit {
+            horizontal-stretch: 1;
+            text <=> OptionsTranslationState.vision-url;
+            placeholder-text: OptionsTranslationState.vision-default-url;
+            edited(text) => {
+                OptionsTranslationState.text-edited("tr_vision_url", text);
+            }
+            accepted => {
+                OptionsTranslationState.vision-check();
+            }
+        }
+    }
+}
+
+component LlmCustomBlock inherits VerticalLayout {
+    spacing: 8px;
+    Dim {
+        text: Texts.t("tr_llm_custom_info");
+    }
+    LineEdit {
+        text <=> OptionsTranslationState.llm-custom-cmd;
+        placeholder-text: OptionsTranslationState.custom-example;
+        edited(text) => {
+            OptionsTranslationState.text-edited("tr_llm_custom_cmd", text);
+        }
+        accepted => {
+            OptionsTranslationState.custom-cmd-done();
+        }
+        changed has-focus => {
+            if !self.has-focus {
+                OptionsTranslationState.custom-cmd-done();
+            }
+        }
+    }
+    BlockModel { }
+}
+
+export component TrSettingsCard inherits Card {
+    title: Texts.t("settings_folder");
+    FormRow {
+        label: Texts.t("tr_settings_for");
+        ComboBox {
+            horizontal-stretch: 1;
+            model: OptionsTranslationState.settings-methods;
+            current-index <=> OptionsTranslationState.settings-index;
+            selected => {
+                OptionsTranslationState.settings-chosen(self.current-index);
+            }
+        }
+    }
+    if OptionsTranslationState.block == "lingva": Dim {
+        text: Texts.t("tr_lingva_info");
+    }
+    if OptionsTranslationState.block == "google": VerticalLayout {
+        spacing: 8px;
+        Dim {
+            text: Texts.t("tr_google_info");
+        }
+        Body {
+            text: Texts.t("api_key_optional");
+        }
+        KeyField {
+            key: "tr_google_key";
+            placeholder-text: "AIza…";
+            text <=> OptionsTranslationState.google-key;
+        }
+    }
+    if OptionsTranslationState.block == "libre": LibreBlock { }
+    if OptionsTranslationState.block == "libre_online": LibreOnlineBlock { }
+    if OptionsTranslationState.block == "deepl": VerticalLayout {
+        spacing: 8px;
+        Dim {
+            text: Texts.t("tr_deepl_info");
+        }
+        Body {
+            text: Texts.t("api_key");
+        }
+        KeyField {
+            key: "tr_deepl_key";
+            placeholder-text: "xxxxxxxx-xxxx-…:fx";
+            text <=> OptionsTranslationState.deepl-key;
+        }
+    }
+    if OptionsTranslationState.block == "custom": CustomBlock { }
+    if OptionsTranslationState.block-cli: CliBlock { }
+    if OptionsTranslationState.block == "llm_vision": VisionBlock { }
+    if OptionsTranslationState.block == "llm_custom": LlmCustomBlock { }
+    HorizontalLayout {
+        spacing: 12px;
+        SendButton {
+            enabled: !OptionsTranslationState.testing;
+            text: "🧪  " + Texts.t("tr_test");
+            clicked => {
+                OptionsTranslationState.test();
+            }
+        }
+        StatusText {
+            horizontal-stretch: 1;
+            kind: OptionsTranslationState.test-kind;
+            text: OptionsTranslationState.test-result;
+        }
+    }
+}

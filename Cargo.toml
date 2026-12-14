@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["layer", "daemon"]
+members = ["layer", "daemon", "app"]
+default-members = ["layer", "daemon"]
 
 [profile.release]
 opt-level = 3

@@ -1,0 +1,516 @@
+// import { ComboBox, LineEdit, StandardListView } from "std-widgets.slint";
+import { ComboBox, StandardListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+// import { Card, Dim, LinkButton, SendButton, CheckBox } from "../widgets.slint";
+import { OptCard as Card, Dim, LinkButton, SendButton, CheckBox, RoundEdit as LineEdit } from "../widgets.slint";
+import { Radio, RowLabel, SliderRow, ValueText, InfoBox } from "options_shot_vr_widgets.slint";
+
+export global OptionsShotState {
+    in-out property <bool> rec-video;
+    in-out property <bool> gif-hold: true;
+    in-out property <float> gif-max: 15;
+    in-out property <float> gif-fps: 10;
+    in-out property <float> video-fps: 24;
+    in-out property <bool> gif-endless;
+    in-out property <bool> video-split: true;
+    in-out property <int> gif-stabilize;
+    in-out property <bool> pin-lock: true;
+    in-out property <bool> gif-crop: true;
+    in-out property <bool> hud: true;
+    in-out property <int> hud-pos;
+    in-out property <bool> hud-edit;
+    in-out property <int> hud-dx;
+    in-out property <int> hud-dy;
+    in-out property <int> gesture-mode: 1;
+    in-out property <int> detect-mode;
+    in-out property <int> shutter: 1;
+    in-out property <int> mode-button;
+    in-out property <string> icon-position: "bottom_left";
+    in-out property <string> aspect: "free";
+    in-out property <float> frame-inset: 7;
+    in-out property <float> eye-mix: 50;
+    in-out property <[StandardListViewItem]> excluded;
+    in-out property <int> excluded-row: -1;
+    in-out property <string> new-app;
+    in-out property <bool> desktop-shot;
+    in-out property <string> desktop-key: "Alt+Y";
+    in-out property <bool> desktop-bound;
+    in-out property <string> desktop-status;
+    in-out property <string> desktop-message;
+    callback changed-bool(string, bool);
+    callback changed-int(string, int);
+    callback changed-choice(string, int);
+    callback changed-text(string, string);
+    callback hud-nudge(int, int);
+    callback add-excluded();
+    callback remove-excluded();
+    callback desktop-toggled(bool);
+    callback desktop-info();
+    callback desktop-change();
+    pure callback eye-text(int, string) -> string;
+}
+
+component GifCard inherits Card {
+    title: "🎞  " + Texts.t("gif_card");
+    tour-id: "shot";
+    Dim {
+        text: Texts.t("gif_hint");
+    }
+    CheckBox {
+        text: Texts.t("gif_on");
+        checked <=> OptionsShotState.gif-hold;
+        toggled => {
+            OptionsShotState.changed-bool("gif_hold", self.checked);
+        }
+    }
+    HorizontalLayout {
+        spacing: 18px;
+        alignment: start;
+        RowLabel {
+            text: Texts.t("rec_format");
+        }
+        Radio {
+            text: "🎞 GIF";
+            checked: !OptionsShotState.rec-video;
+            clicked => {
+                OptionsShotState.rec-video = false;
+                OptionsShotState.changed-bool("rec_video", false);
+            }
+        }
+        Radio {
+            text: "🎬 VID";
+            checked: OptionsShotState.rec-video;
+            clicked => {
+                OptionsShotState.rec-video = true;
+                OptionsShotState.changed-bool("rec_video", true);
+            }
+        }
+    }
+    SliderRow {
+        left: Texts.t("gif_max");
+        right: Texts.t1("live_seconds", "s", round(OptionsShotState.gif-max));
+        right-width: 60px;
+        minimum: 1;
+        maximum: 15;
+        value <=> OptionsShotState.gif-max;
+        changed(v) => {
+            OptionsShotState.changed-int("gif_max_s", round(v));
+        }
+    }
+    if !OptionsShotState.rec-video: SliderRow {
+        left: "🎞  " + Texts.t("conv_fps");
+        right: round(OptionsShotState.gif-fps);
+        right-width: 60px;
+        minimum: 5;
+        maximum: 15;
+        value <=> OptionsShotState.gif-fps;
+        changed(v) => {
+            OptionsShotState.changed-int("gif_fps", round(v));
+        }
+    }
+    if OptionsShotState.rec-video: SliderRow {
+        left: "🎬  " + Texts.t("conv_fps");
+        right: round(OptionsShotState.video-fps);
+        right-width: 60px;
+        minimum: 10;
+        maximum: 30;
+        value <=> OptionsShotState.video-fps;
+        changed(v) => {
+            OptionsShotState.changed-int("video_fps", round(v));
+        }
+    }
+    CheckBox {
+        text: "♾  " + Texts.t("gif_endless");
+        checked <=> OptionsShotState.gif-endless;
+        toggled => {
+            OptionsShotState.changed-bool("gif_endless", self.checked);
+        }
+    }
+    Dim {
+        text: Texts.t("gif_endless_hint");
+    }
+    CheckBox {
+        text: Texts.t("gif_video_split");
+        enabled: OptionsShotState.gif-endless;
+        checked <=> OptionsShotState.video-split;
+        toggled => {
+            OptionsShotState.changed-bool("video_split", self.checked);
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        RowLabel {
+            text: "🎯  " + Texts.t("gif_stab");
+        }
+        ComboBox {
+            min-width: 260px;
+            model: [Texts.t("gif_stab_off"), Texts.t("gif_stab_smooth"), Texts.t("gif_stab_lock")];
+            current-index <=> OptionsShotState.gif-stabilize;
+            selected => {
+                OptionsShotState.changed-choice("gif_stabilize", self.current-index);
+            }
+        }
+    }
+    Dim {
+        text: Texts.t("gif_stab_hint");
+    }
+    CheckBox {
+        text: "📌  " + Texts.t("gif_pin_lock");
+        checked <=> OptionsShotState.pin-lock;
+        toggled => {
+            OptionsShotState.changed-bool("pin_lock", self.checked);
+        }
+    }
+    CheckBox {
+        text: "✂  " + Texts.t("gif_crop");
+        checked <=> OptionsShotState.gif-crop;
+        toggled => {
+            OptionsShotState.changed-bool("gif_crop", self.checked);
+        }
+    }
+    Dim {
+        text: Texts.t("gif_note");
+    }
+}
+
+component HudCard inherits Card {
+    title: "⏺  " + Texts.t("hud_card");
+    CheckBox {
+        text: Texts.t("vr_hud_on");
+        checked <=> OptionsShotState.hud;
+        toggled => {
+            OptionsShotState.changed-bool("hud", self.checked);
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        ComboBox {
+            min-width: 220px;
+            model: [
+                Texts.t("hud_pos_top_right"),
+                Texts.t("hud_pos_bottom_right"),
+                Texts.t("hud_pos_bottom_left"),
+                Texts.t("hud_pos_top_center")
+            ];
+            current-index <=> OptionsShotState.hud-pos;
+            selected => {
+                OptionsShotState.changed-choice("hud_pos", self.current-index);
+            }
+        }
+        for b in [
+            { text: "◀", dx: -1, dy: 0 },
+            { text: "▲", dx: 0, dy: 1 },
+            { text: "▼", dx: 0, dy: -1 },
+            { text: "▶", dx: 1, dy: 0 },
+            { text: "⟲", dx: 0, dy: 0 },
+        ]: LinkButton {
+            width: 44px;
+            text: b.text;
+            clicked => {
+                OptionsShotState.hud-nudge(b.dx, b.dy);
+            }
+        }
+        RowLabel {
+            text: "↔ " + OptionsShotState.hud-dx + " cm   ↕ " + OptionsShotState.hud-dy + " cm";
+            color: Theme.dim;
+        }
+    }
+    CheckBox {
+        text: Texts.t("vr_hud_edit");
+        checked <=> OptionsShotState.hud-edit;
+        toggled => {
+            OptionsShotState.changed-bool("hud_edit", self.checked);
+        }
+    }
+    Dim {
+        text: Texts.t("vr_hud_hint");
+    }
+}
+
+component ButtonsCard inherits Card {
+    title: Texts.t("buttons_title");
+    Dim {
+        text: Texts.t("buttons_hint");
+    }
+    GridLayout {
+        spacing-horizontal: 12px;
+        spacing-vertical: 8px;
+        Row {
+            RowLabel {
+                text: Texts.t("gesture_mode");
+            }
+            ComboBox {
+                horizontal-stretch: 1;
+                model: [Texts.t("gesture_on"), Texts.t("gesture_auto"), Texts.t("gesture_off")];
+                current-index <=> OptionsShotState.gesture-mode;
+                selected => {
+                    OptionsShotState.changed-choice("gesture_mode", self.current-index);
+                }
+            }
+        }
+        Row {
+            RowLabel {
+                text: Texts.t("detect_mode");
+            }
+            ComboBox {
+                model: [Texts.t("detect_auto"), Texts.t("detect_manual")];
+                current-index <=> OptionsShotState.detect-mode;
+                selected => {
+                    OptionsShotState.changed-choice("detect_mode", self.current-index);
+                }
+            }
+        }
+        Row {
+            RowLabel {
+                text: Texts.t("shutter");
+            }
+            ComboBox {
+                model: [Texts.t("combo_left"), Texts.t("combo_right"), Texts.t("combo_both")];
+                current-index <=> OptionsShotState.shutter;
+                selected => {
+                    OptionsShotState.changed-choice("shutter", self.current-index);
+                }
+            }
+        }
+        Row {
+            RowLabel {
+                text: Texts.t("mode_button");
+            }
+            ComboBox {
+                model: [Texts.t("combo_left"), Texts.t("combo_right"), Texts.t("combo_both")];
+                current-index <=> OptionsShotState.mode-button;
+                selected => {
+                    OptionsShotState.changed-choice("mode_button", self.current-index);
+                }
+            }
+        }
+    }
+    Dim {
+        text: Texts.t("gesture_hint");
+    }
+    Dim {
+        text: OptionsShotState.detect-mode == 1 ? Texts.t("buttons_manual_note") : Texts.t("buttons_auto_note");
+    }
+}
+
+component IconCard inherits Card {
+    title: Texts.t("icon_position");
+    Dim {
+        text: Texts.t("icon_position_hint");
+    }
+    GridLayout {
+        spacing-horizontal: 16px;
+        spacing-vertical: 8px;
+        Row {
+            for key in ["top_left", "top_right"]: Radio {
+                text: Texts.t(key);
+                checked: OptionsShotState.icon-position == key;
+                clicked => {
+                    OptionsShotState.changed-text("icon_position", key);
+                }
+            }
+        }
+        Row {
+            for key in ["bottom_left", "bottom_right"]: Radio {
+                text: Texts.t(key);
+                checked: OptionsShotState.icon-position == key;
+                clicked => {
+                    OptionsShotState.changed-text("icon_position", key);
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: "↺  " + Texts.t("reset");
+            clicked => {
+                OptionsShotState.changed-text("icon_position", "bottom_left");
+            }
+        }
+    }
+}
+
+component AspectCard inherits Card {
+    title: "📐  " + Texts.t("aspect_card");
+    Dim {
+        text: Texts.t("aspect_hint");
+    }
+    HorizontalLayout {
+        spacing: 24px;
+        alignment: start;
+        for a in [
+            { value: "free", text: Texts.t("aspect_free") },
+            { value: "1:1", text: "1:1" },
+            { value: "16:9", text: "16:9" },
+        ]: Radio {
+            text: a.text;
+            checked: OptionsShotState.aspect == a.value;
+            clicked => {
+                OptionsShotState.changed-text("aspect", a.value);
+            }
+        }
+    }
+}
+
+component FrameCard inherits Card {
+    title: Texts.t("frame_size");
+    Dim {
+        text: Texts.t("frame_size_hint");
+    }
+    SliderRow {
+        left: Texts.t("frame_bigger");
+        right: Texts.t("frame_smaller");
+        minimum: 0;
+        maximum: 15;
+        value <=> OptionsShotState.frame-inset;
+        changed(v) => {
+            OptionsShotState.changed-int("frame_inset_cm", round(v));
+        }
+    }
+    ValueText {
+        text: Texts.t1("frame_value", "cm", round(OptionsShotState.frame-inset));
+    }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: "↺  " + Texts.t("reset");
+            clicked => {
+                OptionsShotState.frame-inset = 7;
+                OptionsShotState.changed-int("frame_inset_cm", 7);
+            }
+        }
+    }
+}
+
+component EyeCard inherits Card {
+    title: Texts.t("eye");
+    Dim {
+        text: Texts.t("eye_hint");
+    }
+    SliderRow {
+        left: "👁 " + Texts.t("left");
+        right: Texts.t("right") + " 👁";
+        minimum: 0;
+        maximum: 100;
+        step: 5;
+        value <=> OptionsShotState.eye-mix;
+        changed(v) => {
+            OptionsShotState.changed-int("eye_mix", round(v));
+        }
+    }
+    ValueText {
+        text: OptionsShotState.eye-text(round(OptionsShotState.eye-mix), Texts.lang);
+    }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: "↺  " + Texts.t("reset");
+            clicked => {
+                OptionsShotState.eye-mix = 50;
+                OptionsShotState.changed-int("eye_mix", 50);
+            }
+        }
+    }
+}
+
+component ExcludedCard inherits Card {
+    title: Texts.t("excluded");
+    Dim {
+        text: Texts.t("excluded_hint");
+    }
+    StandardListView {
+        height: 110px;
+        model: OptionsShotState.excluded;
+        current-item <=> OptionsShotState.excluded-row;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit {
+            horizontal-stretch: 1;
+            placeholder-text: Texts.t("excluded_placeholder");
+            text <=> OptionsShotState.new-app;
+            accepted => {
+                OptionsShotState.add-excluded();
+            }
+        }
+        SendButton {
+            text: "＋  " + Texts.t("add");
+            clicked => {
+                OptionsShotState.add-excluded();
+            }
+        }
+        LinkButton {
+            text: "🗑  " + Texts.t("remove");
+            enabled: OptionsShotState.excluded-row >= 0;
+            clicked => {
+                OptionsShotState.remove-excluded();
+            }
+        }
+    }
+    Dim {
+        text: Texts.t("excluded_restart");
+    }
+}
+
+component DesktopShotCard inherits Card {
+    title: "🖥  " + Texts.t("desktop_shot_card");
+    Dim {
+        text: Texts.t("desktop_shot_hint");
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        CheckBox {
+            text: Texts.t("desktop_shot_on");
+            checked <=> OptionsShotState.desktop-shot;
+            toggled => {
+                OptionsShotState.desktop-toggled(self.checked);
+            }
+        }
+        LinkButton {
+            text: "ⓘ";
+            tip: Texts.t("info");
+            clicked => {
+                OptionsShotState.desktop-info();
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        RowLabel {
+            horizontal-stretch: 1;
+            text: Texts.t1("desktop_shot_key", "shortcut", OptionsShotState.desktop-key);
+        }
+        LinkButton {
+            text: Texts.t("desktop_shot_change");
+            enabled: OptionsShotState.desktop-bound;
+            clicked => {
+                OptionsShotState.desktop-change();
+            }
+        }
+    }
+    if OptionsShotState.desktop-message != "": InfoBox {
+        text: OptionsShotState.desktop-message;
+    }
+    if OptionsShotState.desktop-status != "": Dim {
+        text: OptionsShotState.desktop-status;
+    }
+}
+
+export component OptionsShot inherits VerticalLayout {
+    // spacing: 16px;
+    spacing: 12px;
+    GifCard { }
+    HudCard { }
+    ButtonsCard { }
+    IconCard { }
+    AspectCard { }
+    FrameCard { }
+    EyeCard { }
+    ExcludedCard { }
+    DesktopShotCard { }
+}

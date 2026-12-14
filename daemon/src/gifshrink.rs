@@ -13,7 +13,7 @@
 
 use image::AnimationDecoder;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Discord (ohne Nitro) nimmt bis 10 MB – etwas Luft lassen
 pub const DEFAULT_MAX: u64 = 9_500_000;
@@ -157,6 +157,63 @@ pub fn shrink(input: &Path, max: u64) -> Result<(Encoded, f32), String> {
     Err(format!("passt nicht unter {:.1} MB", max as f64 / 1e6))
 }
 
+pub const LIMIT: u64 = 10_000_000;
+
+pub struct Compressed {
+    pub old: u64,
+    pub new: u64,
+    pub w: u32,
+    pub h: u32,
+    pub frames: usize,
+    pub fps: f32,
+    pub backup: Option<PathBuf>,
+}
+
+pub fn small_enough(photo: &Path) -> bool {
+    std::fs::metadata(photo).map(|m| m.len() <= LIMIT).unwrap_or(false)
+}
+
+pub fn make_backup_in(photo: &Path, folder: &Path) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(folder)?;
+    let name = photo.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let stem = photo.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let ext = photo.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let mut target = folder.join(&name);
+    let mut n = 1;
+    while target.exists() {
+        target = folder.join(format!("{stem}_{n}{ext}"));
+        n += 1;
+    }
+    std::fs::copy(photo, &target)?;
+    if let Ok(modified) = std::fs::metadata(photo).and_then(|m| m.modified()) {
+        std::fs::File::options().write(true).open(&target)?.set_modified(modified)?;
+    }
+    Ok(target)
+}
+
+pub fn make_backup(photo: &Path) -> std::io::Result<PathBuf> {
+    make_backup_in(photo, &crate::paths::backup_dir())
+}
+
+pub fn compress(photo: &Path, keep_backup: bool, target: u64) -> Result<Compressed, String> {
+    let meta = std::fs::metadata(photo).map_err(|e| e.to_string())?;
+    let ((data, (w, h), frames), fps) = shrink(photo, target)?;
+    let backup = if keep_backup { Some(make_backup(photo).map_err(|e| e.to_string())?) } else { None };
+    let name = photo.file_name().unwrap_or_default().to_string_lossy();
+    let tmp = photo.with_file_name(format!(".{name}.part"));
+    let written = std::fs::write(&tmp, &data).and_then(|_| std::fs::rename(&tmp, photo));
+    if written.is_err() {
+        std::fs::remove_file(&tmp).ok();
+    }
+    written.map_err(|e| e.to_string())?;
+    if let Ok(modified) = meta.modified() {
+        if let Ok(f) = std::fs::File::options().write(true).open(photo) {
+            f.set_modified(modified).ok();
+        }
+    }
+    Ok(Compressed { old: meta.len(), new: data.len() as u64, w, h, frames, fps: (fps * 10.0).round() / 10.0, backup })
+}
+
 /// `viewshot-daemon gif-shrink EIN AUS [MAX_BYTES]` – Exit 0 = fertig, 1 = Fehler
 pub fn main(args: &[String]) -> i32 {
     let (Some(input), Some(output)) = (args.first(), args.get(1)) else {
@@ -215,6 +272,45 @@ mod tests {
         assert!(n >= 2 && w <= 400);
         // ist ein lesbares GIF
         image::load_from_memory(&data).unwrap();
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn compress_keeps_name_and_time_backup_gets_free_name() {
+        let dir = std::env::temp_dir().join(format!("viewshot_compress_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("clip.gif");
+        {
+            let mut f = std::fs::File::create(&src).unwrap();
+            let mut enc = gif::Encoder::new(&mut f, 360, 240, &[]).unwrap();
+            let mut seed = 7u32;
+            for _ in 0..20 {
+                let mut px: Vec<u8> = (0..360 * 240 * 4)
+                    .map(|i| {
+                        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+                        if i % 4 == 3 { 255 } else { (seed >> 16) as u8 }
+                    })
+                    .collect();
+                let mut fr = gif::Frame::from_rgba_speed(360, 240, &mut px, 30);
+                fr.delay = 10;
+                enc.write_frame(&fr).unwrap();
+            }
+        }
+        let old_time = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+        std::fs::File::options().write(true).open(&src).unwrap().set_modified(old_time).unwrap();
+        let backups = dir.join("backup");
+        let first = make_backup_in(&src, &backups).unwrap();
+        let second = make_backup_in(&src, &backups).unwrap();
+        assert_eq!(first, backups.join("clip.gif"));
+        assert_eq!(second, backups.join("clip_1.gif"));
+        assert_eq!(std::fs::metadata(&first).unwrap().modified().unwrap(), old_time);
+        let before = std::fs::metadata(&src).unwrap().len();
+        let res = compress(&src, false, before / 3).unwrap();
+        assert_eq!(res.old, before);
+        assert!(res.new <= before / 3 && res.backup.is_none());
+        assert_eq!(std::fs::metadata(&src).unwrap().len(), res.new);
+        assert_eq!(std::fs::metadata(&src).unwrap().modified().unwrap(), old_time);
+        assert!(!dir.join(".clip.gif.part").exists());
         std::fs::remove_dir_all(&dir).ok();
     }
 }

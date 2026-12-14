@@ -1,0 +1,287 @@
+import { ComboBox, TextEdit, LineEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { Dim, LinkButton, SendButton, TipBox } from "../widgets.slint";
+import { IconButton, LinkText } from "main_parts.slint";
+import { MainState } from "main_state.slint";
+
+component FieldLabel inherits Text {
+    color: Theme.text;
+    vertical-alignment: center;
+    min-width: 70px;
+}
+
+export component TranslationPanel inherits Rectangle {
+    VerticalLayout {
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: "🌐  " + Texts.t("translation");
+                font-size: 17px;
+                font-weight: 600;
+                color: Theme.strong;
+                vertical-alignment: center;
+            }
+            LinkButton {
+                text: MainState.rec-label;
+                tip: Texts.t("rec_mode_tip");
+                min-width: 88px;
+                height: 36px;
+                clicked => {
+                    MainState.toggle-rec();
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            IconButton {
+                text: "⧉";
+                height: 36px;
+                tip: Texts.t(MainState.tr-popped ? "tr_dock" : "tr_popout");
+                clicked => {
+                    MainState.toggle-popout();
+                }
+            }
+            IconButton {
+                text: "↻";
+                tip: Texts.t("tr_refresh");
+                height: 36px;
+                enabled: MainState.refresh-enabled;
+                clicked => {
+                    MainState.refresh();
+                }
+            }
+            SendButton {
+                text: Texts.t("translate_btn");
+                enabled: MainState.translate-enabled;
+                clicked => {
+                    MainState.translate();
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            // LinkButton {
+            if !MainState.stream-busy: LinkButton {
+                text: MainState.stream-label;
+                tip: Texts.t("stream_tip");
+                // enabled: false;
+                height: 36px;
+                clicked => {
+                    MainState.stream-toggle();
+                }
+            }
+            if MainState.stream-busy: SendButton {
+                text: MainState.stream-label;
+                tip: Texts.t("stream_tip");
+                height: 36px;
+                clicked => {
+                    MainState.stream-toggle();
+                }
+            }
+            ComboBox {
+                model: MainState.stream-limits;
+                current-index <=> MainState.stream-limit-index;
+                selected => {
+                    MainState.stream-limit-changed(self.current-index);
+                }
+                Tooltip {
+                    TipBox {
+                        text: Texts.t("stream_limit");
+                    }
+                }
+            }
+            IconButton {
+                text: "🪟";
+                tip: Texts.t("stream_rechoose");
+                height: 36px;
+                // enabled: false;
+                enabled: !MainState.stream-busy;
+                clicked => {
+                    MainState.stream-forget();
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+        }
+        Dim {
+            text: MainState.stream-msg;
+        }
+        GridLayout {
+            spacing-horizontal: 8px;
+            spacing-vertical: 6px;
+            Row {
+                FieldLabel {
+                    text: Texts.t("tr_from");
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    ComboBox {
+                        horizontal-stretch: 1;
+                        model: MainState.src-langs;
+                        current-index <=> MainState.src-index;
+                        selected => {
+                            MainState.src-changed(self.current-index);
+                        }
+                    }
+                    Text {
+                        text: "→";
+                        font-size: 17px;
+                        color: Theme.strong;
+                        vertical-alignment: center;
+                    }
+                    ComboBox {
+                        horizontal-stretch: 1;
+                        model: MainState.dst-langs;
+                        current-index <=> MainState.dst-index;
+                        selected => {
+                            MainState.dst-changed(self.current-index);
+                        }
+                    }
+                }
+            }
+            Row {
+                FieldLabel {
+                    text: Texts.t("tr_via");
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    ComboBox {
+                        horizontal-stretch: 1;
+                        model: MainState.methods;
+                        current-index <=> MainState.method-index;
+                        selected => {
+                            MainState.method-changed(self.current-index);
+                        }
+                    }
+                    if MainState.model-visible && !MainState.model-editing: ComboBox {
+                        min-width: 150px;
+                        model: MainState.models;
+                        current-index <=> MainState.model-index;
+                        selected => {
+                            MainState.model-changed(self.current-index);
+                        }
+                        Tooltip {
+                            TipBox {
+                                text: Texts.t("tr_model");
+                            }
+                        }
+                    }
+                    if MainState.model-visible && MainState.model-editing: LineEdit {
+                        min-width: 150px;
+                        placeholder-text: Texts.t("tr_model_other");
+                        accepted(text) => {
+                            MainState.model-typed(text);
+                        }
+                    }
+                }
+            }
+            Row {
+                FieldLabel {
+                    text: Texts.t("tr_task");
+                }
+                ComboBox {
+                    model: MainState.modes;
+                    current-index <=> MainState.mode-index;
+                    selected => {
+                        MainState.mode-changed(self.current-index);
+                    }
+                }
+            }
+            Row {
+                FieldLabel {
+                    text: Texts.t("tr_last_ai");
+                }
+                Dim {
+                    text: MainState.last-ai;
+                    font-size: Theme.font;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Dim {
+                horizontal-stretch: 1;
+                text: MainState.status;
+                font-size: 13px;
+                vertical-alignment: bottom;
+            }
+            LinkButton {
+                text: "📋  " + Texts.t("copy");
+                tip: Texts.t("tr_copy_tip");
+                enabled: MainState.copy-enabled;
+                height: 36px;
+                clicked => {
+                    MainState.copy();
+                }
+            }
+        }
+        TextEdit {
+            min-height: 130px;
+            vertical-stretch: 3;
+            read-only: true;
+            wrap: word-wrap;
+            font-size: 16px;
+            text: MainState.text;
+        }
+        for code[i] in MainState.qr: HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: "🔳  " + Texts.t("qr_in_text") + ":";
+                font-weight: 700;
+                color: Theme.text;
+            }
+            if code.link: LinkText {
+                horizontal-stretch: 1;
+                text: code.text;
+                clicked => {
+                    MainState.open-qr(i);
+                }
+            }
+            if !code.link: Text {
+                horizontal-stretch: 1;
+                text: code.text;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            LinkText {
+                text: "📋 " + Texts.t("copy");
+                clicked => {
+                    MainState.copy-qr(i);
+                }
+            }
+        }
+        if MainState.ocr-visible: HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                text: (MainState.ocr-expanded ? "▾  " : "▸  ") + Texts.t("recognized");
+                height: 32px;
+                clicked => {
+                    MainState.toggle-ocr();
+                }
+            }
+        }
+        if MainState.ocr-visible && MainState.ocr-expanded: TextEdit {
+            min-height: 90px;
+            vertical-stretch: 2;
+            wrap: word-wrap;
+            placeholder-text: Texts.t("ocr_edit_hint");
+            text: MainState.ocr-text;
+            edited(text) => {
+                MainState.ocr-edited(text);
+            }
+        }
+        if MainState.ocr-visible && MainState.ocr-expanded && MainState.ocr-dirty: HorizontalLayout {
+            alignment: end;
+            SendButton {
+                text: "🌐  " + Texts.t("ocr_retranslate");
+                clicked => {
+                    MainState.retranslate();
+                }
+            }
+        }
+    }
+}

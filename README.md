@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="UI/assets/linuxvr-viewshot.png" width="128" alt="LinuxVR-ViewShot icon">
+  <img src="app/assets/linuxvr-viewshot.png" width="128" alt="LinuxVR-ViewShot icon">
 </p>
 
 <h1 align="center">LinuxVR-ViewShot</h1>
@@ -32,20 +32,19 @@
 ```bash
 yay -S linuxvr-viewshot
 ```
-Open **LinuxVR-ViewShot** once – the welcome window installs the VR layer + background service for you. Updates: `yay -Syu`.
+Open **LinuxVR-ViewShot** once – the welcome window installs the VR layer + background service for you. Updates: `yay -Syu`. No Python needed – the app is written in Rust; for text recognition (translation) also install `onnxruntime-cpu`.
 
 **Other distros – script** (no sudo, everything goes into your home folder):
 ```bash
 curl -fsSL https://raw.githubusercontent.com/yakuda-stack/LinuxVR-ViewShot/main/install.sh | bash
 ```
 - Checks the dependencies and prints the install command for your distro if something is missing
-- Builds the OpenXR layer, adds **LinuxVR-ViewShot** to your app menu and the command `linuxvr-viewshot`
+- Builds the OpenXR layer and the app (Rust), downloads text recognition (onnxruntime + OCR models, `VIEWSHOT_NO_OCR=1` skips it), adds **LinuxVR-ViewShot** to your app menu and the command `linuxvr-viewshot`
 - **Update:** run the same line again
 
-**AppImage** (any distro, no Rust needed): download it from [Releases](https://github.com/yakuda-stack/LinuxVR-ViewShot/releases), `chmod +x`, start it and press **Install**
+**AppImage** (any distro, no Rust or Python needed, text recognition included): download it from [Releases](https://github.com/yakuda-stack/LinuxVR-ViewShot/releases), `chmod +x`, start it and press **Install**
 
-**Script needs:** `git`, `python3` + **PyQt6**, **rust/cargo 1.88 or newer** – Arch: `sudo pacman -S --needed git python-pyqt6 rust` (Debian/Ubuntu/Mint ship an older Rust → use [rustup](https://rustup.rs) or the AppImage)
-**Optional:** text recognition for the translation – `pip install --user rapidocr onnxruntime`
+**Script needs:** `git`, **rust/cargo 1.95 or newer**, a C compiler, `pkg-config` + fontconfig headers – Arch: `sudo pacman -S --needed git rust base-devel` (Debian/Ubuntu/Mint ship an older Rust → use [rustup](https://rustup.rs) or the AppImage). No Python anymore
 
 After installing, **restart your VR game** so the layer gets loaded.
 
@@ -91,6 +90,7 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 - 🌍 **Language** (*Options → General*): three buttons with flags – 🇩🇪 Deutsch · 🇬🇧 English · 🇫🇷 Français – instead of a dropdown
 - 🎨 **Design** (*Options → General*): 🌙 Dark · ☀ Light · 💻 System (follows the desktop)
 - 🧭 **Tour** (*Options → General → Start tour*, offered once on the first start): golden ⓘ and a card explain every page step by step
+- 💬 **Feedback / bug report** (*Options → General → 💬 Send feedback / report a bug*): wish, feedback, bug or other – optional name/contact, system info (you see exactly what is sent) and logs. Nothing is sent without your consent tick; a relay delivers it to the developer's Discord, hides the webhook and doesn't pass on your IP
 - 🪟 **Translation panel in VR:** a window with the photo and numbers ①②③ on the text lines, the translations 1, 2, 3 below (long text: ▼ / ▲ pages) – service (+ mode 🤖 automatic / ✋ manual), task and languages by laser (point + trigger, round laser dot) – these sit in a **side panel on the right** that folds away with **›** (then only a slim *Settings* strip is left, tap = open again, the photo gets wider). The side panel also has **frame gesture** (On / 🔫 Auto / Off) and **🥽 Overlay** on/off. **🖼 ▲** at the top hides the photo so the translation gets the whole panel (**🖼 ▼** = photo back).
 - ⚙ **Settings page in the VR panel:** like a VRChat world menu – categories on the left (**📸 Shot:** GIF recording, detection & buttons, icon position, aspect ratio, frame size, eye, exceptions · **🥽 VR:** panel – size per page, opacity, attach to hand/head/world, ✥ move, ⟲ reset · 🔘 button · 🔁 Lens · 🥽 overlay · **🌐 Translation:** mode 🤖 automatic / ✋ manual + decision ⚡ rules / 🧠 main AI + translate new photos · services – main, translate, explain context, answer question, each with its model · languages), tap one → its options on the right. Tap **📸 Shot** / **🥽 VR** / **🌐 Translation** to fold their categories away. Same order as in the desktop options. Favourites and API keys stay in the desktop app
 - 💾 **Free graphics memory after …** (local image LLM): when the Ollama model leaves VRAM after the last request – right away · 30 s · 2 / 5 / 10 / 30 min · never – in *Options → Translation* and in VR (⚙ → 🌐 Translation → 💾). Shorter = your VR game gets the memory back sooner
@@ -116,16 +116,16 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 - 🏷 **Last AI** under *Task* (main page + VR panel): which AI (and model/task) wrote the answer shown – stays until the next answer
 - ⚙ **Without the app** (Options → General): background service `viewshot-daemon` (Rust, same OCR models, same services, same cache) – starts with every VR game or only with selected ones (systemd socket, woken by the layer), quits when the game ends; while the app is open it steps aside and the app does everything as before
 - 📋 **Copy** button right above the translation · *Recognised text* folds away (▸, folded by default)
-- 📤 **Output** (Options → General, each on/off): 📡 **OSC** – every new translation as `/viewshot/translation` (translation, original, source) to e.g. `127.0.0.1:9025`, so an OSC-DreamChatbox plugin can put it into the chatbox · 📄 **file** `translation.json` with the same info (+ `id` that changes with every translation, `time`) – also from the background service
+- 📤 **Output** (Options → General, each on/off): 📡 **OSC** – every new translation as `/viewshot/translation` (translation, original, source) to e.g. `127.0.0.1:9025`, so an OSC-DreamChatbox plugin can put it into the chatbox · 💬 **VRChat chatbox** – straight into your own chatbox (`/chatbox/input`, port 9000, max. 144 characters), no extra chat program needed · 📄 **file** `translation.json` with the same info (+ `id` that changes with every translation, `time`) – also from the background service
 - ↻ **Send again** (fresh answer); stuck AI requests are re-sent automatically (optional, per AI)
 - 🕘 **History** (optional): past translations, tap to show them again, ⧉ opens it in its own window, auto-delete: only keep the last 5–120 (default 30) · ✏ fix the **recognised text** yourself and translate it again
 - ⧉ **Pop out** the translation into its own window (in VR: its own panel)
 - 🔳 **QR codes** in a photo appear as **clickable links** right in the translation (📋 copy)
 - ⬆ **Version & update:** the main page shows the app version top right, an arrow appears when a new release exists (asks GitHub once at start, only for the version number) · a note appears if the installed layer doesn't match the app
-- 🖥 **Desktop screenshot with a key** (Options → Shot, KDE Plasma, optional): like a snipping tool – default **Alt + Y**, mark an area with the mouse or the WayVR laser, confirm with a double click or Enter · KDE asks for permission when you turn it on, *Change shortcut* opens the KDE dialog · works while the app is open · pictures go to `desktop/` in the photo folder and the gallery · needs `python-jeepney` and `spectacle` (ticking the box helps you install them)
+- 🖥 **Desktop screenshot with a key** (Options → Shot, KDE Plasma, optional): like a snipping tool – default **Alt + Y**, mark an area with the mouse or the WayVR laser, confirm with a double click or Enter · KDE asks for permission when you turn it on, *Change shortcut* opens the KDE dialog · works while the app is open · pictures go to `desktop/` in the photo folder and the gallery · needs `spectacle` (ticking the box helps you install it)
 - 🌐 **VR side panel, sorted:** service, languages, task and *Last AI* are always visible (*translate new photos* is in ⚙ → 🌐 Translation); **Decision**, **Frame gesture** and **Desktop GIF** fold with the **▸ / ▾** box (state is remembered, also with the app closed)
 - 🪟 **One size for all VR pages:** Translation, Gallery and Settings share width and height (⚙ → 🪟 Panel sets all at once). ⚙ **Settings scroll** (▲ ▼ and a bar – tap the bar to jump), one heading open at a time
-- 🎥 **Desktop GIF (stream camera):** button in the 🌐 side panel in VR and on the main page – records what the game window shows (e.g. the VRChat stream camera pointed at you) after a **3 s countdown**, hands free for gestures; the frame gesture is paused meanwhile and the VR panel isn't in the picture. Length via one **⏱ Timer** button (opens a list in VR): **5 / 10 / 15 s** (⏹ stops early) or **✋** until ⏹ (max. 15 s). 🎞 GIF / 🎬 VID applies, GIFs use the Converter settings and land in `gif_vid/`. The first time your desktop asks which window (pick **VRChat**, not the whole screen), then it remembers – or do it once via **🖥 window setup** on the main page (🪟 asks again). Works with the app open or only the background service running (open the app once after updating). Needs `python-jeepney`, `gst-plugin-pipewire`, `ffmpeg` and the screen portal of your desktop (`xdg-desktop-portal-kde` / `-gnome` / `-hyprland` …). Tested on KDE Plasma; other desktops with a ScreenCast portal and PipeWire should work but are untested (wlroots/Sway portals can only record a whole monitor)
+- 🎥 **Desktop GIF (stream camera):** button in the 🌐 side panel in VR and on the main page – records what the game window shows (e.g. the VRChat stream camera pointed at you) after a **3 s countdown**, hands free for gestures; the frame gesture is paused meanwhile and the VR panel isn't in the picture. Length via one **⏱ Timer** button (opens a list in VR): **5 / 10 / 15 s** (⏹ stops early) or **✋** until ⏹ (max. 15 s). 🎞 GIF / 🎬 VID applies, GIFs use the Converter settings and land in `gif_vid/`. The first time your desktop asks which window (pick **VRChat**, not the whole screen), then it remembers – or do it once via **🖥 window setup** on the main page (🪟 asks again). Works with the app open or only the background service running (the service records by itself now, no Python needed there). Needs `gst-plugin-pipewire`, `ffmpeg` and the screen portal of your desktop (`xdg-desktop-portal-kde` / `-gnome` / `-hyprland` …). Tested on KDE Plasma; other desktops with a ScreenCast portal and PipeWire should work but are untested (wlroots/Sway portals can only record a whole monitor)
 - ⏺ **Recording display in VR** (on by default): a small line in your view while recording – `● 0:04 / 0:10`, with ♾ `▶▶ 3` before the next piece. For frame GIFs/videos and the 🎥 desktop GIF. Top right / bottom right / bottom left / top centre, *Edit position* shows a preview in VR, move it with ◀ ▲ ▼ ▶ (⚙ → 📸 Shot → ⏺ in VR or *Options → Shot*)
 - 🖼 **Gallery:** equal tiles with size slider, large view with ‹ ›, **Copy · Share · Upload & copy link** ([directupload.eu](https://www.directupload.eu/), incl. delete link) **· Info · Delete** (trash)
 - 📁 **Gallery folders** (⚙ in the gallery): photo folder + more folders (e.g. `~/Pictures/VRChat`), each with *include subfolders* – desktop and VR gallery, month dividers. Only ViewShot photos are translated
@@ -195,8 +195,10 @@ daemon/           ⚙ background service viewshot-daemon (Rust) – translates +
   src/tr/           translators, AI CLIs, Ollama, auto/manual routing, translations.json cache
   src/panel.rs      🪟 panel drawn in Rust (tiny-skia + cosmic-text), clicks via UDP
   src/app.rs        main loop: new photo / Lens → OCR → translate; steps aside while the app is open
-  contract.json     texts, defaults, cache keys, prompts from the app (scripts/make_daemon_contract.py)
-UI/               desktop app (PyQt6)
+  contract.json     texts, defaults, cache keys, prompts from the app
+app/              🦀 desktop app in Rust + Slint – the app that AUR, AppImage and install.sh ship (docs/rust-port.md)
+  src/launch.rs     app_command.json for the service, Wayland app id
+  texts/            texts DE/EN/FR (base.json + one file per page)
   start.sh          start (sets the process name, see starter.py)
   core/             paths, config, EN/DE/FR texts, OCR, translation, tags, output (OSC / file),
                     overlay.py (draws the VR translation image), vision.py (Ollama image LLM)
@@ -211,9 +213,8 @@ UI/               desktop app (PyQt6)
   ui/pages/editor_timeline.py  🎞 timeline with handles for ✂ Trim
 manifest/         OpenXR layer manifest template
 packaging/        .desktop template, aur/PKGBUILD (+ README-AUR.md)
-scripts/          install-layer.sh, build_appimage.sh, bump_version.py, make_daemon_contract.py
-tests/            pytest + smoke test (python3 -m pytest -q, python3 tests/smoke.py)
-.github/workflows/ runs cargo test + clippy + pytest + smoke test on every push
+scripts/          install-layer.sh, build_appimage.sh, fetch_ocr.sh (OCR models + onnxruntime), bump_version.py
+.github/workflows/ runs cargo test + clippy on every push
 assets/           README screenshots
 ```
 

@@ -1,0 +1,16 @@
+mod app;
+mod launch;
+mod pages;
+mod prompt;
+mod renderer;
+#[cfg(test)]
+mod shots;
+mod texts;
+mod theme;
+mod tour;
+mod ui;
+mod welcome;
+
+fn main() {
+    app::run();
+}

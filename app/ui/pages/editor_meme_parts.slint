@@ -1,0 +1,495 @@
+// import { SpinBox, LineEdit, TextEdit, ScrollView } from "std-widgets.slint";
+import { SpinBox, LineEdit, TextEdit, ScrollView, ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { Dim, Body, LinkButton, SendButton, TabButton, CheckBox } from "../widgets.slint";
+import { EditorMemeState, MemeSwatch } from "editor_meme_state.slint";
+
+export component MiniButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 34px;
+    height: 28px;
+    border-radius: 6px;
+    background: area.has-hover && enabled ? Theme.button-hover : Theme.button;
+    border-width: 1px;
+    border-color: area.has-hover && enabled ? Theme.accent : Theme.border;
+    Text {
+        text: root.text;
+        color: enabled ? Theme.text : Theme.dim;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+export component SizeBox inherits HorizontalLayout {
+    in-out property <int> value;
+    callback edited(int);
+    spacing: 4px;
+    horizontal-stretch: 0;
+    Text {
+        horizontal-stretch: 0;
+        text: "Aa";
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    SpinBox {
+        width: 128px;
+        horizontal-stretch: 0;
+        minimum: 3;
+        maximum: 40;
+        value <=> root.value;
+        edited(v) => {
+            root.edited(v);
+        }
+    }
+    Text {
+        horizontal-stretch: 0;
+        text: "%";
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+}
+
+component Swatches inherits HorizontalLayout {
+    in property <color> current;
+    in property <bool> enabled: true;
+    callback picked(string);
+    spacing: 4px;
+    for s in EditorMemeState.swatches: Rectangle {
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+        background: s.c;
+        border-width: s.c == root.current ? 2px : 1px;
+        border-color: s.c == root.current ? Theme.accent : Theme.border;
+        opacity: root.enabled ? 1 : 0.4;
+        TouchArea {
+            mouse-cursor: root.enabled ? pointer : default;
+            clicked => {
+                if root.enabled {
+                    root.picked(s.hex);
+                }
+            }
+        }
+    }
+}
+
+component ColorRow inherits VerticalLayout {
+    in property <string> label;
+    in property <color> current;
+    in property <bool> enabled: true;
+    callback picked(string);
+    spacing: 6px;
+    HorizontalLayout {
+        spacing: 8px;
+        Rectangle {
+            width: 16px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 3px;
+            background: root.current;
+            border-width: 1px;
+            border-color: Theme.border;
+        }
+        Body {
+            text: root.label;
+            color: root.enabled ? Theme.text : Theme.dim;
+            vertical-alignment: center;
+        }
+        LinkButton {
+            text: Texts.t("edit_meme_auto");
+            enabled: root.enabled;
+            clicked => {
+                root.picked("");
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Swatches {
+            current: root.current;
+            enabled: root.enabled;
+            picked(hex) => {
+                root.picked(hex);
+            }
+        }
+        LineEdit {
+            width: 110px;
+            enabled: root.enabled;
+            placeholder-text: "#aarrggbb";
+            accepted(text) => {
+                root.picked(text);
+            }
+        }
+    }
+}
+
+export component Gear inherits Rectangle {
+    in property <string> target;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: area.has-hover ? Theme.button-hover : Theme.button;
+    border-width: 1px;
+    border-color: area.has-hover ? Theme.accent : Theme.border;
+    Text {
+        text: "⚙";
+        font-size: 16px;
+        color: Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            EditorMemeState.open-style(root.target);
+            popup.show();
+        }
+    }
+    popup := PopupWindow {
+        x: root.width - 400px;
+        y: root.height + 4px;
+        width: 400px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.card;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: #00000060;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+                CheckBox {
+                    text: Texts.t("edit_meme_outline");
+                    checked: EditorMemeState.st-outline;
+                    toggled => {
+                        EditorMemeState.style-outline(self.checked);
+                    }
+                }
+                ColorRow {
+                    label: Texts.t("edit_meme_color");
+                    current: EditorMemeState.st-fill;
+                    picked(hex) => {
+                        EditorMemeState.style-fill(hex);
+                    }
+                }
+                ColorRow {
+                    label: Texts.t("edit_meme_edge_color");
+                    current: EditorMemeState.st-edge;
+                    enabled: EditorMemeState.st-outline;
+                    picked(hex) => {
+                        EditorMemeState.style-edge(hex);
+                    }
+                }
+                Dim {
+                    text: Texts.t("edit_meme_edge_color_tip");
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Body {
+                        text: Texts.t("edit_meme_edge_width");
+                        color: EditorMemeState.st-outline ? Theme.text : Theme.dim;
+                        vertical-alignment: center;
+                        min-width: 80px;
+                    }
+                    SpinBox {
+                        enabled: EditorMemeState.st-outline;
+                        minimum: 0;
+                        maximum: 30;
+                        value: EditorMemeState.st-width;
+                        edited(v) => {
+                            EditorMemeState.style-width(v);
+                        }
+                    }
+                    Text {
+                        text: "%";
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Body {
+                        text: Texts.t("edit_meme_edge_soft");
+                        color: EditorMemeState.st-outline ? Theme.text : Theme.dim;
+                        vertical-alignment: center;
+                        min-width: 80px;
+                    }
+                    SpinBox {
+                        enabled: EditorMemeState.st-outline;
+                        minimum: 0;
+                        maximum: 60;
+                        value: EditorMemeState.st-soft;
+                        edited(v) => {
+                            EditorMemeState.style-soft(v);
+                        }
+                    }
+                    Text {
+                        text: "%";
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+                }
+                LinkButton {
+                    text: "🗑  " + Texts.t("edit_remove");
+                    enabled: EditorMemeState.st-can-remove;
+                    clicked => {
+                        popup.close();
+                        EditorMemeState.style-remove();
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component EditPopup inherits PopupWindow {
+    width: 460px;
+    close-policy: close-on-click-outside;
+    Rectangle {
+        background: Theme.card;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000060;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            Text {
+                text: Texts.t("edit_meme_edit_text");
+                font-size: 16px;
+                font-weight: 600;
+                color: Theme.strong;
+            }
+            field := TextEdit {
+                height: 110px;
+                text: EditorMemeState.edit-text;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                LinkButton {
+                    text: Texts.t("cancel");
+                    clicked => {
+                        root.close();
+                    }
+                }
+                SendButton {
+                    text: "✔  " + Texts.t("ok");
+                    clicked => {
+                        EditorMemeState.edit-done(field.text);
+                        root.close();
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component PickerPopup inherits PopupWindow {
+    width: 860px;
+    height: 560px;
+    close-policy: close-on-click-outside;
+    property <int> columns: max(1, floor((self.width - 60px) / 184px));
+    Rectangle {
+        background: Theme.card;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #00000080;
+        VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            Text {
+                text: Texts.t("pick_media_title");
+                font-size: 18px;
+                font-weight: 600;
+                color: Theme.strong;
+            }
+            Dim {
+                text: Texts.t("pick_media_hint");
+            }
+            if EditorMemeState.pick-mixed: HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for key in ["all", "pics", "gifs"]: TabButton {
+                    text: Texts.t("pick_filter_" + key);
+                    checked: EditorMemeState.pick-filter == key;
+                    min-height: 34px;
+                    clicked => {
+                        EditorMemeState.set-pick-filter(key);
+                    }
+                }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                Rectangle {
+                    width: root.columns * 184px;
+                    height: ceil(EditorMemeState.picks.length / root.columns) * 204px;
+                    for pick[i] in EditorMemeState.picks: Rectangle {
+                        x: mod(i, root.columns) * 184px;
+                        y: floor(i / root.columns) * 204px;
+                        width: 176px;
+                        height: 196px;
+                        border-radius: 8px;
+                        background: tile.has-hover ? Theme.button-hover : Theme.button;
+                        Image {
+                            x: 8px;
+                            y: 8px;
+                            width: 160px;
+                            height: 160px;
+                            source: pick.thumb;
+                            image-fit: contain;
+                        }
+                        Text {
+                            x: 8px;
+                            y: 170px;
+                            width: 160px;
+                            text: pick.name;
+                            color: Theme.text;
+                            font-size: 12px;
+                            overflow: elide;
+                            horizontal-alignment: center;
+                        }
+                        tile := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.close();
+                                EditorMemeState.choose(pick.path);
+                            }
+                        }
+                    }
+                }
+            }
+            if EditorMemeState.picks.length == 0 && !EditorMemeState.picks-loading: Body {
+                text: Texts.t("no_photo");
+                horizontal-alignment: center;
+            }
+            HorizontalLayout {
+                alignment: end;
+                LinkButton {
+                    text: Texts.t("cancel");
+                    clicked => {
+                        root.close();
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component FontPicker inherits Rectangle {
+    in property <[string]> model;
+    in-out property <int> current-index;
+    callback selected(string);
+    property <string> current: root.current-index >= 0 && root.current-index < root.model.length ? root.model[root.current-index] : "";
+    property <length> row-h: 32px;
+    min-width: 160px;
+    height: 32px;
+    border-radius: 6px;
+    background: area.has-hover ? Theme.button-hover : Theme.field;
+    border-width: 1px;
+    border-color: area.has-hover ? Theme.accent : Theme.border;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.current;
+            font-family: root.current;
+            font-size: 15px;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Path {
+            horizontal-stretch: 0;
+            width: 10px;
+            height: 6px;
+            y: (parent.height - self.height) / 2;
+            commands: "M 0 0 L 5 5 L 10 0";
+            stroke: Theme.text;
+            stroke-width: 1px;
+            fill: transparent;
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            if root.model.length > 0 {
+                popup.show();
+            }
+        }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: root.width;
+        height: min(300px, root.model.length * root.row-h + 10px);
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.card;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: #00000060;
+            clip: true;
+            list := ListView {
+                x: 5px;
+                y: 5px;
+                width: parent.width - 10px;
+                height: parent.height - 10px;
+                init => {
+                    self.content-y = -max(0px, min(root.current-index * root.row-h - (self.height - root.row-h) / 2, root.model.length * root.row-h - self.height));
+                }
+                for name[i] in root.model: Rectangle {
+                    height: root.row-h;
+                    Rectangle {
+                        x: 0;
+                        y: 1px;
+                        width: parent.width;
+                        height: parent.height - 2px;
+                        border-radius: 6px;
+                        background: i == root.current-index ? Theme.nav-checked : item.has-hover ? Theme.button-hover : transparent;
+                    }
+                    Text {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        height: parent.height;
+                        text: name;
+                        font-family: name;
+                        font-size: 15px;
+                        color: i == root.current-index ? Theme.strong : Theme.text;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    item := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.current-index = i;
+                            popup.close();
+                            root.selected(name);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

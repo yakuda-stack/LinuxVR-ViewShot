@@ -16,3 +16,6 @@ venv/
 .vscode/
 *.swp
 .DS_Store
+
+# Starter für diese Arbeitskopie (eigene Pfade)
+LinuxVR-ViewShot.desktop

@@ -1,0 +1,120 @@
+import { Theme } from "../theme.slint";
+import { TipBox } from "../widgets.slint";
+
+export component IconButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <length> font-size: 20px;
+    in property <string> tip;
+    callback clicked();
+    width: 52px;
+    height: 40px;
+    border-radius: 8px;
+    background: area.has-hover && enabled ? Theme.button-hover : Theme.button;
+    border-width: 1px;
+    border-color: area.has-hover && enabled ? Theme.accent : Theme.border;
+    Text {
+        text: root.text;
+        font-size: root.font-size;
+        color: enabled ? Theme.text : Theme.dim;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+    if root.tip != "": Tooltip {
+        TipBox {
+            text: root.tip;
+        }
+    }
+}
+
+export component DangerButton inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    min-height: 40px;
+    min-width: label.preferred-width + 32px;
+    border-radius: 8px;
+    background: area.has-hover ? Theme.bad : Theme.button;
+    border-width: 1px;
+    border-color: Theme.bad;
+    label := Text {
+        text: root.text;
+        color: area.has-hover ? #ffffff : Theme.bad;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component WarnDot inherits Rectangle {
+    callback clicked();
+    width: 26px;
+    height: 26px;
+    border-radius: 13px;
+    background: Theme.warn;
+    Text {
+        text: "!";
+        color: #161a22;
+        font-weight: 700;
+        font-size: 16px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component LinkText inherits Text {
+    callback clicked();
+    color: Theme.accent;
+    wrap: word-wrap;
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component Overlay inherits Rectangle {
+    in property <length> box-width: 560px;
+    in property <length> box-height: 0px;
+    callback dismissed();
+    background: #000000a0;
+    TouchArea {
+        clicked => {
+            root.dismissed();
+        }
+    }
+    Rectangle {
+        width: min(root.box-width, root.width - 40px);
+        height: root.box-height > 0 ? min(root.box-height, root.height - 40px) : self.preferred-height;
+        background: Theme.card;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.border;
+        TouchArea { }
+        VerticalLayout {
+            padding: 22px;
+            spacing: 12px;
+            @children
+        }
+    }
+}

@@ -3,14 +3,19 @@
 Paket: https://aur.archlinux.org/packages/linuxvr-viewshot (nach dem ersten Push)
 Installation für Nutzer: `yay -S linuxvr-viewshot` (oder paru).
 
-Das PKGBUILD baut den OpenXR-Layer aus dem GitHub-Tag (Rust, `cargo build --frozen`):
+Das PKGBUILD baut Layer, Hintergrund-Dienst und App aus dem GitHub-Tag – alles Rust,
+**kein Python mehr** (`cargo build --frozen --release -p linuxvr-viewshot-layer -p linuxvr-viewshot-daemon -p linuxvr-viewshot-app`):
 
 | Was | Wohin |
 |---|---|
 | Layer (fertig gebaut) | `/usr/lib/linuxvr-viewshot/liblinuxvr_viewshot_layer.so` |
+| Hintergrund-Dienst | `/usr/lib/linuxvr-viewshot/viewshot-daemon` (die App kopiert ihn nach `~/.local/lib/linuxvr-viewshot`) |
 | Manifest-**Vorlage** | `/usr/share/linuxvr-viewshot/manifest/linuxvr_viewshot.json.in` |
-| App | `/usr/share/linuxvr-viewshot/UI/` + Befehl `/usr/bin/linuxvr-viewshot` |
+| App (Rust/Slint) | `/usr/bin/linuxvr-viewshot` (bis v1.2.1: Python-App in `/usr/share/linuxvr-viewshot/UI/`) |
+| OCR-Modelle (PP-OCRv6) | `/usr/share/linuxvr-viewshot/ocr-models/*.onnx` (eigene `source`-Einträge mit sha256) |
 | Startmenü + Icon | `/usr/share/applications/…`, `/usr/share/icons/hicolor/512x512/apps/…` |
+
+Texterkennung braucht zusätzlich `onnxruntime-cpu` (optdepends, wird per dlopen geladen).
 
 ⚠️ **Kein systemweites Manifest in `/usr/share/openxr`!** Steam-/Proton-Spiele (VRChat)
 laufen im Steam-Container (pressure-vessel) – dort ist `/usr` nicht das `/usr` des Systems,
@@ -48,7 +53,7 @@ das und zeigt „⚠ alte systemweite Kopie – Paket aktualisieren“.
 ## Update-Ablauf (neue Version) – Release-Launcher, Projekt „LinuxVR-ViewShot“
 
 1. **1 · Version:** Version eintragen → „Version setzen“
-   (setzt `UI/core/version.py`, `layer/Cargo.toml`, `Cargo.lock`, `packaging/aur/PKGBUILD`, pkgrel=1)
+   (setzt `layer/Cargo.toml`, `daemon/Cargo.toml`, `app/Cargo.toml`, `Cargo.lock`, `packaging/aur/PKGBUILD`, pkgrel=1)
 2. `CHANGELOG.md` oben einen Block `## [vX.Y.Z] – Datum` schreiben
 3. **2 · Testen:** „Alle Tests nacheinander“ (pytest, Smoke-Test, Rust-Tests, shellcheck, Desktop-Datei)
 4. **3 · GitHub:** Verbotene Dateien? → Commit + Push → Tag setzen + Push
@@ -76,5 +81,6 @@ git add PKGBUILD linuxvr-viewshot.install .SRCINFO && git commit -m "Update to v
 - Ins AUR-Repo **nur** PKGBUILD + linuxvr-viewshot.install + .SRCINFO (+ .gitignore) – nie Quellcode, nie `src/`, `pkg/`, `*.pkg.tar.zst`.
 - Branch: Projekt = `main`, AUR = `master`.
 - `namcap PKGBUILD` und `namcap *.pkg.tar.zst` zeigen typische Paketfehler (`sudo pacman -S namcap`).
+- `updpkgsums` ersetzt **alle** Prüfsummen – die drei OCR-Modelle bleiben gleich, solange `_ocr` auf `v3.10.0` zeigt.
 - Nach dem Push dauert `yay -Ss linuxvr-viewshot` manchmal Stunden (Suchindex);
   `yay -S linuxvr-viewshot` klappt sofort.

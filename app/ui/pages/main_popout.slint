@@ -1,0 +1,43 @@
+import { Palette } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { MainState } from "main_state.slint";
+import { TranslationPanel } from "main_translation.slint";
+import { HistoryList } from "main.slint";
+
+export component PopWindow inherits Window {
+    in property <string> kind: "translation";
+    in property <image> logo;
+    title: "LinuxVR-ViewShot – " + Texts.t(root.kind == "history" ? "history" : "translation");
+    icon: root.logo;
+    preferred-width: root.kind == "history" ? 520px : 560px;
+    preferred-height: root.kind == "history" ? 560px : 640px;
+    min-width: 380px;
+    min-height: 320px;
+    background: Theme.card;
+    default-font-size: Theme.font;
+
+    public function apply-theme() {
+        if Theme.mode == "light" {
+            Palette.color-scheme = ColorScheme.light;
+        } else if Theme.mode == "dark" {
+            Palette.color-scheme = ColorScheme.dark;
+        } else {
+            Palette.color-scheme = Theme.system-dark ? ColorScheme.dark : ColorScheme.light;
+        }
+    }
+
+    if root.kind == "translation": VerticalLayout {
+        padding: 16px;
+        TranslationPanel {
+            vertical-stretch: 1;
+        }
+    }
+    if root.kind == "history": HistoryList {
+        x: 16px;
+        y: 16px;
+        width: root.width - 32px;
+        height: root.height - 32px;
+        list-height: max(190px, root.height - 90px);
+    }
+}

@@ -1,0 +1,61 @@
+export struct TrimClip {
+    label: string,
+    strip: image,
+    has-strip: bool,
+    x: float,
+    w: float,
+}
+
+export global EditorTrimState {
+    in-out property <string> status;
+    in-out property <string> file-label;
+    in-out property <bool> has-src;
+    in-out property <bool> ready;
+    in-out property <image> preview;
+    in-out property <float> length;
+    in-out property <float> start;
+    in-out property <float> end;
+    in-out property <string> start-text;
+    in-out property <string> end-text;
+    in-out property <float> playhead: -1;
+    in-out property <image> strip;
+    in-out property <bool> has-strip;
+    in-out property <int> strip-count: 12;
+    in-out property <bool> playing;
+    in-out property <bool> play-busy;
+    in-out property <[TrimClip]> clips;
+    in-out property <int> current: -1;
+    in-out property <bool> add-menu-open;
+    in-out property <float> add-x: 6;
+    in-out property <bool> multi;
+    in-out property <int> out-index;
+    in-out property <bool> shrink: true;
+    in-out property <bool> shrink-visible;
+    in-out property <string> shrink-mb: "10";
+    in-out property <string> total-text;
+    in-out property <int> limit: 60;
+    in-out property <bool> too-long;
+    in-out property <string> info;
+    in-out property <bool> can-start;
+    in-out property <bool> can-left;
+    in-out property <bool> can-right;
+    in-out property <bool> can-remove;
+    in-out property <int> gif-max: 60;
+    in-out property <int> video-max-min: 5;
+    pure callback fmt2(string, string, string, string, string, string) -> string;
+    callback set-time(string, float);
+    callback type-time(string, string);
+    callback step-time(string, int);
+    callback scrub(float);
+    callback toggle-play();
+    callback clip-pressed(int, float);
+    callback clip-dragged(float);
+    callback row-resized(float);
+    callback add-clips();
+    callback add-gallery();
+    callback move-clip(int);
+    callback remove-clip();
+    callback out-changed();
+    callback start-job();
+    callback open-folder();
+}

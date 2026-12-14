@@ -1,9 +1,13 @@
 [package]
 name = "linuxvr-viewshot-daemon"
-version = "1.2.1"
+version = "1.2.2"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Background service: OCR + translation + VR panel without the desktop app"
+
+[lib]
+name = "viewshot_core"
+path = "src/lib.rs"
 
 [[bin]]
 name = "viewshot-daemon"
@@ -26,3 +30,6 @@ rqrr = "0.10"
 tiny-skia = "0.11"
 cosmic-text = "0.14"
 gif = "0.14"  # 🗜 gif-shrink (dieselbe Version wie in image)
+zbus = "5"
+futures-lite = "2"
+async-io = "2"

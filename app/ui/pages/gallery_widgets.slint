@@ -1,0 +1,267 @@
+import { Theme } from "../theme.slint";
+import { GalleryTile } from "gallery_state.slint";
+
+export global GalleryLook {
+    out property <color> tile: #14161c;
+    out property <color> tile-bg: Theme.dark ? #1f232c : #dde1e8;
+    out property <color> photo-border: Theme.dark ? #2c313c : #c9cfd9;
+    out property <length> tile-gap: 6px;
+    out property <length> header-height: 46px;
+}
+
+export component BarButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    in property <bool> danger;
+    callback clicked();
+    min-height: 40px;
+    min-width: label.preferred-width + 20px;
+    border-radius: 8px;
+    background: checked ? Theme.accent : danger && area.has-hover && enabled ? Theme.bad : Theme.button;
+    border-width: 1px;
+    border-color: checked ? Theme.accent : danger && area.has-hover && enabled ? Theme.bad : area.has-hover && enabled ? Theme.accent : Theme.border;
+    label := Text {
+        text: root.text;
+        color: checked || (danger && area.has-hover && enabled) ? #ffffff : enabled ? Theme.nav-text : Theme.dim;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+export component ActionButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> danger;
+    callback clicked();
+    min-height: 48px;
+    min-width: label.preferred-width + 22px;
+    border-radius: 10px;
+    background: danger && area.has-hover && enabled ? Theme.bad : area.has-hover && enabled ? Theme.button-hover : Theme.button;
+    border-width: 1px;
+    border-color: danger && area.has-hover && enabled ? Theme.bad : area.has-hover && enabled ? Theme.accent : Theme.border;
+    label := Text {
+        text: root.text;
+        font-size: 14px;
+        font-weight: 600;
+        color: danger && area.has-hover && enabled ? #ffffff : enabled ? Theme.text : Theme.dim;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+export component ArrowButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 52px;
+    border-radius: 10px;
+    background: area.has-hover && enabled ? Theme.button : Theme.card;
+    border-width: 1px;
+    border-color: area.has-hover && enabled ? Theme.accent : GalleryLook.photo-border;
+    Text {
+        text: root.text;
+        font-size: 48px;
+        color: !enabled ? GalleryLook.photo-border : area.has-hover ? Theme.strong : Theme.nav-text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+export component PlayBadge inherits Rectangle {
+    in property <length> size;
+    width: max(24px, size / 3);
+    height: self.width;
+    border-radius: self.width / 2;
+    background: #00000096;
+    Text {
+        text: "▶";
+        color: #ffffff;
+        font-size: root.width * 0.45;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component Tile inherits Rectangle {
+    in property <GalleryTile> tile;
+    in property <length> size;
+    in property <bool> selecting;
+    in property <bool> selected;
+    callback clicked();
+    width: size + 20px;
+    height: size + 36px;
+    border-radius: 8px;
+    // background: area.has-hover ? Theme.button : transparent;
+    background: transparent;
+    border-width: area.has-hover || selected ? 2px : 0px;
+    border-color: Theme.accent;
+    Rectangle {
+        x: 10px;
+        y: 6px;
+        width: root.size;
+        height: root.size;
+        // background: GalleryLook.tile;
+        background: GalleryLook.tile-bg;
+        border-radius: 6px;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.tile.image;
+            image-fit: contain;
+        }
+        if root.tile.video: PlayBadge {
+            size: root.size;
+        }
+        if root.selecting && root.tile.checked: Rectangle {
+            border-width: 8px;
+            border-color: Theme.bad;
+            Rectangle {
+                x: 10px;
+                y: 10px;
+                width: max(34px, root.size / 5);
+                height: self.width;
+                border-radius: self.width / 2;
+                background: Theme.bad;
+                Text {
+                    text: "✓";
+                    color: #ffffff;
+                    font-weight: 700;
+                    font-size: parent.width * 0.6;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    Text {
+        x: 6px;
+        y: root.size + 12px;
+        width: root.width - 12px;
+        text: root.tile.label;
+        color: Theme.text;
+        font-size: 12px;
+        overflow: elide;
+        horizontal-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component MonthHeader inherits Rectangle {
+    in property <string> text;
+    height: GalleryLook.header-height;
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 4px;
+        padding-top: 10px;
+        padding-bottom: 2px;
+        spacing: 14px;
+        Rectangle {
+            horizontal-stretch: 1;
+            Rectangle {
+                height: 1px;
+                background: Theme.border;
+            }
+        }
+        Text {
+            text: root.text;
+            font-size: 19px;
+            font-weight: 600;
+            color: Theme.strong;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            Rectangle {
+                height: 1px;
+                background: Theme.border;
+            }
+        }
+    }
+}
+
+export component Toast inherits Text {
+    color: Theme.ok;
+    font-weight: 700;
+    font-size: 16px;
+    min-height: 24px;
+    horizontal-alignment: center;
+    wrap: word-wrap;
+}
+
+export component Overlay inherits Rectangle {
+    in property <length> card-width: 560px;
+    background: #000000a0;
+    TouchArea { }
+    Rectangle {
+        width: min(root.card-width, root.width - 40px);
+        height: min(layout.preferred-height, root.height - 40px);
+        background: Theme.card;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.border;
+        layout := VerticalLayout {
+            padding-left: 22px;
+            padding-right: 22px;
+            padding-top: 20px;
+            padding-bottom: 18px;
+            spacing: 12px;
+            @children
+        }
+    }
+}
+
+export component MenuItem inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 42px;
+    min-width: label.preferred-width + 44px;
+    background: area.has-hover && enabled ? Theme.nav-checked : transparent;
+    label := Text {
+        x: 22px;
+        text: root.text;
+        font-size: 15px;
+        color: enabled ? Theme.text : Theme.dim;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}

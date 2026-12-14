@@ -39,7 +39,8 @@ mv -f "$LIB_DIR/viewshot-daemon.new" "$LIB_DIR/viewshot-daemon"
 systemctl --user try-restart linuxvr-viewshot-daemon.service 2>/dev/null || true
 sed "s|@LIBRARY_PATH@|$LIB|" manifest/linuxvr_viewshot.json.in > "$MANIFEST"
 # Version merken – eine AppImage erkennt daran, ob dieser Layer zu ihr passt
-sed -n 's/^VERSION *= *"v\{0,1\}\([^"]*\)".*/\1/p' UI/core/version.py > "$LIB_DIR/VERSION"
+# sed -n 's/^VERSION *= *"v\{0,1\}\([^"]*\)".*/\1/p' UI/core/version.py > "$LIB_DIR/VERSION"
+sed -n 's/^version *= *"\([^"]*\)".*/\1/p' daemon/Cargo.toml | head -1 > "$LIB_DIR/VERSION"
 
 PICS="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/LinuxVR-ViewShot"
 mkdir -p "$PICS"

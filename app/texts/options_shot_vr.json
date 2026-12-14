@@ -1,0 +1,13 @@
+{
+  "rec_format": {"de": "Aufnahme als", "en": "Record as", "fr": "Enregistrer en"},
+  "desktop_shot_no_portal": {
+    "de": "Das globale Tastenkürzel braucht das KDE-Portal (D-Bus) – das kann die Rust-App noch nicht. Die Einstellung ist gespeichert.",
+    "en": "The global shortcut needs the KDE portal (D-Bus) – the Rust app can't do that yet. The setting is saved.",
+    "fr": "Le raccourci global a besoin du portail KDE (D-Bus) – l'application Rust ne le gère pas encore. Le réglage est enregistré."
+  },
+  "panel_button_custom": {
+    "de": "Eigene Farbe",
+    "en": "Custom colour",
+    "fr": "Couleur personnalisée"
+  }
+}

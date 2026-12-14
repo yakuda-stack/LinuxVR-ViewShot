@@ -3,6 +3,7 @@
 //! gleicher Cache (translations.json) mit gleichem Schlüssel – die App zeigt
 //! also später an, was der Dienst übersetzt hat, ohne neu zu fragen.
 
+pub mod custom;
 pub mod llm;
 pub mod rules;
 pub mod services;
@@ -48,6 +49,7 @@ pub fn is_configured(method: &str, cfg: &Cfg) -> bool {
         }
         services::LIBRE_ONLINE => cfg.b("tr_libre_online_key") || cfg.b("tr_libre_online_url"),
         services::DEEPL => cfg.b("tr_deepl_key"),
+        services::CUSTOM => custom::is_configured(cfg.0.get("tr_custom_snippet").and_then(Value::as_str).unwrap_or(custom::LIBRE_EXAMPLE)),
         // eigener Übersetzer = Python-Schnipsel → geht nur mit offener App
         llm::LLM_CUSTOM => !cfg.s("tr_llm_custom_cmd").trim().is_empty(),
         llm::VISION => llm::installed(method) || !cfg.s("tr_vision_url").trim().is_empty(),

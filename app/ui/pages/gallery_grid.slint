@@ -1,0 +1,188 @@
+import { ListView, Slider } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { PageTitle, Dim, Body, LinkButton } from "../widgets.slint";
+import { GalleryState } from "gallery_state.slint";
+import { GalleryLook, BarButton, Tile, MonthHeader, Toast, MenuItem } from "gallery_widgets.slint";
+
+component Head inherits HorizontalLayout {
+    spacing: 12px;
+    PageTitle {
+        text: Texts.t("nav_gallery");
+        vertical-alignment: center;
+    }
+    Rectangle {
+        horizontal-stretch: 1;
+    }
+    Body {
+        text: "🔍 " + Texts.t("tile_size");
+        vertical-alignment: center;
+        wrap: no-wrap;
+    }
+    Slider {
+        width: 260px;
+        minimum: 120;
+        maximum: 400;
+        step: 20;
+        value: GalleryState.thumb;
+        changed(v) => {
+            GalleryState.size-moved(v);
+        }
+    }
+    LinkButton {
+        text: Texts.t("refresh");
+        clicked => {
+            GalleryState.refresh();
+        }
+    }
+    LinkButton {
+        text: "⚙";
+        tip: Texts.t("gallery_settings");
+        clicked => {
+            GalleryState.open-folders();
+        }
+    }
+}
+
+component TypeButton inherits Rectangle {
+    min-width: button.min-width;
+    min-height: button.min-height;
+    button := BarButton {
+        text: "🏷  " + Texts.t("set_type") + " (" + GalleryState.checked-count + ")  ▾";
+        enabled: GalleryState.checked-count > 0;
+        clicked => {
+            tag-menu.show();
+        }
+    }
+    tag-menu := PopupWindow {
+        y: root.height + 4px;
+        Rectangle {
+            background: Theme.card;
+            border-width: 1px;
+            border-color: Theme.border;
+            VerticalLayout {
+                padding: 4px;
+                for tag in [
+                    { key: "text", icon: "📝" },
+                    { key: "qr", icon: "🔳" },
+                    { key: "image", icon: "🖼" },
+                ]: MenuItem {
+                    text: tag.icon + "  " + Texts.t("tag_" + tag.key);
+                    clicked => {
+                        tag-menu.close();
+                        GalleryState.set-type-checked(tag.key);
+                    }
+                }
+            }
+        }
+    }
+}
+
+component FilterBar inherits HorizontalLayout {
+    spacing: 6px;
+    for f in [
+        { key: "", text: Texts.t("filter_all") },
+        { key: "text", text: "📝  " + Texts.t("tag_text") },
+        { key: "qr", text: "🔳  " + Texts.t("tag_qr") },
+        { key: "image", text: "🖼  " + Texts.t("tag_image") },
+        { key: "gif_vid", text: "🎞  " + Texts.t("tag_gif_vid") },
+    ]: BarButton {
+        text: f.text;
+        checked: GalleryState.filter == f.key;
+        clicked => {
+            GalleryState.set-filter(f.key);
+        }
+    }
+    Rectangle {
+        horizontal-stretch: 1;
+    }
+    if !GalleryState.selecting: BarButton {
+        text: "☑  " + Texts.t("select");
+        clicked => {
+            GalleryState.set-selecting(true);
+        }
+    }
+    if GalleryState.selecting: Body {
+        text: Texts.t1("selected_count", "n", GalleryState.checked-count);
+        vertical-alignment: center;
+        wrap: no-wrap;
+    }
+    if GalleryState.selecting: BarButton {
+        text: Texts.t("select_all");
+        clicked => {
+            GalleryState.check-all();
+        }
+    }
+    if GalleryState.selecting: TypeButton { }
+    if GalleryState.selecting: BarButton {
+        text: "🗑  " + Texts.t("delete") + " (" + GalleryState.checked-count + ")";
+        danger: true;
+        enabled: GalleryState.checked-count > 0;
+        clicked => {
+            GalleryState.delete-checked();
+        }
+    }
+    if GalleryState.selecting: BarButton {
+        text: Texts.t("cancel");
+        clicked => {
+            GalleryState.set-selecting(false);
+        }
+    }
+}
+
+component Rows inherits Rectangle {
+    property <length> tile-width: (GalleryState.thumb + 20) * 1px;
+    property <int> cols: max(1, floor((list.width - 20px + GalleryLook.tile-gap) / (tile-width + GalleryLook.tile-gap)));
+    changed cols => {
+        GalleryState.set-columns(cols);
+    }
+    init => {
+        GalleryState.set-columns(cols);
+    }
+    list := ListView {
+        for row[ri] in GalleryState.rows: Rectangle {
+            property <int> me: ri;
+            changed me => {
+                GalleryState.row-shown(me);
+            }
+            init => {
+                GalleryState.row-shown(me);
+            }
+            height: row.header ? GalleryLook.header-height : (GalleryState.thumb + 36) * 1px + GalleryLook.tile-gap;
+            if row.header: MonthHeader {
+                width: parent.width;
+                text: row.year + " " + Texts.t("month_" + row.month);
+            }
+            if !row.header: HorizontalLayout {
+                alignment: start;
+                spacing: GalleryLook.tile-gap;
+                padding-bottom: GalleryLook.tile-gap;
+                for tile in row.tiles: Tile {
+                    tile: tile;
+                    size: GalleryState.thumb * 1px;
+                    selecting: GalleryState.selecting;
+                    selected: !GalleryState.selecting && tile.index == GalleryState.last-tile;
+                    clicked => {
+                        GalleryState.last-tile = tile.index;
+                        GalleryState.tile-clicked(tile.index);
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component GalleryGrid inherits VerticalLayout {
+    spacing: 16px;
+    Head { }
+    Dim {
+        text: Texts.t("gallery_hint");
+    }
+    FilterBar { }
+    Rows {
+        vertical-stretch: 1;
+    }
+    Toast {
+        text: GalleryState.toast;
+    }
+}

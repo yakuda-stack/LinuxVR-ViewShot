@@ -15,6 +15,12 @@ impl Fonts {
     }
 }
 
+impl Default for Fonts {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub fn rgba(hex: u32, alpha: u8) -> tiny_skia::Color {
     tiny_skia::Color::from_rgba8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8, alpha)
 }

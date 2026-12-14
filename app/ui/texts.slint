@@ -1,0 +1,11 @@
+export global Texts {
+    in-out property <string> lang: "de";
+    pure callback lookup(string, string) -> string;
+    pure callback format(string, string, string, string) -> string;
+    public pure function t(key: string) -> string {
+        return lookup(key, lang);
+    }
+    public pure function t1(key: string, name: string, value: string) -> string {
+        return format(key, lang, name, value);
+    }
+}

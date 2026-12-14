@@ -1,0 +1,334 @@
+import { ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+// import { Body, Card, Dim, LinkButton, CheckBox } from "../widgets.slint";
+import { Body, OptCard as Card, Dim, LinkButton, CheckBox } from "../widgets.slint";
+import { OptionsGeneralState } from "options_general_state.slint";
+import { OutputCard, DaemonCard, FoldersCard } from "options_general_cards.slint";
+import { FeedbackState } from "options_general_feedback.slint";
+
+export { OptionsGeneralState }
+
+component Flag inherits Rectangle {
+    in property <string> code;
+    width: 30px;
+    height: 20px;
+    clip: true;
+    background: code == "en" ? #012169 : transparent;
+    if root.code == "de": VerticalLayout {
+        Rectangle {
+            background: #000000;
+        }
+        Rectangle {
+            background: #dd0000;
+        }
+        Rectangle {
+            background: #ffce00;
+        }
+    }
+    if root.code == "fr": HorizontalLayout {
+        Rectangle {
+            background: #002395;
+        }
+        Rectangle {
+            background: #ffffff;
+        }
+        Rectangle {
+            background: #ed2939;
+        }
+    }
+    if root.code == "en": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 30;
+        viewbox-height: 20;
+        commands: "M 0 0 L 30 20 M 0 20 L 30 0";
+        stroke: #ffffff;
+        stroke-width: 4.4px;
+    }
+    if root.code == "en": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 30;
+        viewbox-height: 20;
+        commands: "M 0 0 L 30 20 M 0 20 L 30 0";
+        stroke: #c8102e;
+        stroke-width: 1.6px;
+    }
+    if root.code == "en": Rectangle {
+        x: parent.width / 2 - 3.6px;
+        width: 7.2px;
+        background: #ffffff;
+    }
+    if root.code == "en": Rectangle {
+        y: parent.height / 2 - 3.6px;
+        height: 7.2px;
+        background: #ffffff;
+    }
+    if root.code == "en": Rectangle {
+        x: parent.width / 2 - 2px;
+        width: 4px;
+        background: #c8102e;
+    }
+    if root.code == "en": Rectangle {
+        y: parent.height / 2 - 2px;
+        height: 4px;
+        background: #c8102e;
+    }
+}
+
+component FlagButton inherits Rectangle {
+    in property <string> code;
+    in property <string> text;
+    in property <bool> checked;
+    callback clicked();
+    // min-height: 44px;
+    // min-width: max(150px, row.preferred-width + 32px);
+    min-height: 34px;
+    min-width: max(124px, row.preferred-width + 28px);
+    border-radius: 8px;
+    background: checked ? Theme.accent : Theme.button;
+    border-width: 1px;
+    border-color: checked || area.has-hover ? Theme.accent : Theme.border;
+    row := HorizontalLayout {
+        alignment: center;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Flag {
+                code: root.code;
+            }
+        }
+        Text {
+            text: root.text;
+            color: root.checked ? #ffffff : Theme.nav-text;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component ChoiceButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    callback clicked();
+    // min-height: 44px;
+    // min-width: max(150px, label.preferred-width + 32px);
+    min-height: 34px;
+    min-width: max(124px, label.preferred-width + 28px);
+    border-radius: 8px;
+    background: checked ? Theme.accent : Theme.button;
+    border-width: 1px;
+    border-color: checked || area.has-hover ? Theme.accent : Theme.border;
+    label := Text {
+        text: root.text;
+        color: root.checked ? #ffffff : Theme.nav-text;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component CommunityCard inherits Card {
+    title: Texts.t("community");
+    tour-id: "general";
+    Dim {
+        text: Texts.t("community_hint");
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        LinkButton {
+            text: "💬  Discord";
+            clicked => {
+                OptionsGeneralState.open-link("discord");
+            }
+        }
+        LinkButton {
+            text: "☕  " + Texts.t("kofi");
+            clicked => {
+                OptionsGeneralState.open-link("kofi");
+            }
+        }
+        LinkButton {
+            text: "👥  VRChat Group";
+            clicked => {
+                OptionsGeneralState.open-link("vrchat");
+            }
+        }
+        LinkButton {
+            text: "🐙  GitHub";
+            clicked => {
+                OptionsGeneralState.open-link("github");
+            }
+        }
+        LinkButton {
+            text: "🧭  " + Texts.t("tour_btn");
+            tip: Texts.t("tour_btn_tip");
+            clicked => {
+                OptionsGeneralState.start-tour();
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: Texts.t("feedback_btn");
+            clicked => {
+                FeedbackState.show();
+            }
+        }
+    }
+}
+
+component LanguageCard inherits Card {
+    title: Texts.t("language");
+    tour-id: "general";
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        for lang in [{ code: "de", name: "Deutsch" }, { code: "en", name: "English" }, { code: "fr", name: "Français" }]: FlagButton {
+            code: lang.code;
+            text: lang.name;
+            checked: Texts.lang == lang.code;
+            clicked => {
+                OptionsGeneralState.pick-language(lang.code);
+            }
+        }
+    }
+}
+
+component ThemeCard inherits Card {
+    title: Texts.t("theme");
+    tour-id: "general";
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        for mode in ["dark", "light", "system"]: ChoiceButton {
+            text: Texts.t("theme_" + mode);
+            checked: Theme.mode == mode;
+            clicked => {
+                OptionsGeneralState.pick-theme(mode);
+            }
+        }
+    }
+}
+
+component RendererCard inherits Card {
+    title: Texts.t("renderer");
+    Dim {
+        text: Texts.t("renderer_hint");
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        for mode in ["software", "gpu"]: ChoiceButton {
+            text: Texts.t("renderer_" + mode);
+            checked: OptionsGeneralState.renderer == mode;
+            clicked => {
+                OptionsGeneralState.pick-renderer(mode);
+            }
+        }
+    }
+    Text {
+        text: "⟲  " + Texts.t("renderer_restart");
+        font-size: 12px;
+        color: OptionsGeneralState.renderer != OptionsGeneralState.renderer-start ? Theme.warn : Theme.dim;
+    }
+}
+
+component MainPageCard inherits Card {
+    title: Texts.t("main_page_card");
+    CheckBox {
+        text: Texts.t("history_option");
+        checked <=> OptionsGeneralState.history;
+        toggled => {
+            OptionsGeneralState.history-toggled(self.checked);
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Rectangle {
+            width: 16px;
+        }
+        Body {
+            text: Texts.t("history_keep");
+            color: OptionsGeneralState.history ? Theme.text : Theme.dim;
+            vertical-alignment: center;
+        }
+        ComboBox {
+            width: 120px;
+            enabled: OptionsGeneralState.history;
+            model: [Texts.t("history_keep_off"), "5", "10", "15", "30", "45", "60", "120"];
+            current-index <=> OptionsGeneralState.keep-index;
+            selected => {
+                OptionsGeneralState.keep-chosen(self.current-index);
+            }
+        }
+    }
+    Dim {
+        text: Texts.t("history_keep_hint");
+    }
+}
+
+component CleanupCard inherits Card {
+    title: Texts.t("cleanup_title");
+    Dim {
+        text: Texts.t("cleanup_hint");
+    }
+    CheckBox {
+        text: Texts.t("cleanup_qr");
+        checked <=> OptionsGeneralState.cleanup-qr;
+        toggled => {
+            OptionsGeneralState.cleanup-toggled("cleanup_qr", self.checked);
+        }
+    }
+    CheckBox {
+        text: Texts.t("cleanup_text");
+        checked <=> OptionsGeneralState.cleanup-text;
+        toggled => {
+            OptionsGeneralState.cleanup-toggled("cleanup_text", self.checked);
+        }
+    }
+}
+
+component AboutCard inherits Card {
+    title: Texts.t("about");
+    Body {
+        text: "LinuxVR-ViewShot  v" + OptionsGeneralState.version;
+    }
+    Dim {
+        text: Texts.t("about_text");
+    }
+}
+
+export component OptionsGeneral inherits VerticalLayout {
+    // spacing: 16px;
+    spacing: 12px;
+    init => {
+        OptionsGeneralState.refresh();
+    }
+    CommunityCard { }
+    LanguageCard { }
+    ThemeCard { }
+    RendererCard { }
+    MainPageCard { }
+    CleanupCard { }
+    OutputCard { }
+    DaemonCard { }
+    AboutCard { }
+    FoldersCard { }
+}

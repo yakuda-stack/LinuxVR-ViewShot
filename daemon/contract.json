@@ -486,6 +486,71 @@
    "en": "♾  Endless (until ⏹, in pieces)",
    "fr": "♾  Sans fin (jusqu'à ⏹, en morceaux)"
   },
+  "stream_start": {
+   "de": "Desktop-GIF aufnehmen",
+   "en": "Record desktop GIF",
+   "fr": "Enregistrer un GIF du bureau"
+  },
+  "stream_prepare": {
+   "de": "Fenster wählen …",
+   "en": "Choosing window …",
+   "fr": "Choix de la fenêtre …"
+  },
+  "stream_saving": {
+   "de": "Speichert …",
+   "en": "Saving …",
+   "fr": "Enregistrement …"
+  },
+  "stream_look_desktop": {
+   "de": "Desktop: VRChat wählen",
+   "en": "Desktop: pick VRChat",
+   "fr": "Bureau : choisir VRChat"
+  },
+  "stream_setup_check": {
+   "de": "Prüfe …",
+   "en": "Checking …",
+   "fr": "Vérification …"
+  },
+  "stream_setup_done": {
+   "de": "✔ Fenster-Setup fertig – das Fenster ist gemerkt",
+   "en": "✔ Window setup done – the window is remembered",
+   "fr": "✔ Config. fenêtre terminée – la fenêtre est mémorisée"
+  },
+  "stream_setup_needed": {
+   "de": "Kein Fenster gewählt – 🖥 Fenster-Setup auf der Main-Seite oder nochmal starten und VRChat wählen.",
+   "en": "No window picked – 🖥 window setup on the main page, or start again and pick VRChat.",
+   "fr": "Aucune fenêtre choisie – 🖥 Config. fenêtre sur la page principale, ou relance et choisis VRChat."
+  },
+  "stream_saved": {
+   "de": "✔ Gespeichert: {name}",
+   "en": "✔ Saved: {name}",
+   "fr": "✔ Enregistré : {name}"
+  },
+  "stream_saved_parts": {
+   "de": "✔ {n} Stücke gespeichert ({name} …)",
+   "en": "✔ {n} pieces saved ({name} …)",
+   "fr": "✔ {n} morceaux enregistrés ({name} …)"
+  },
+  "stream_missing": {
+   "de": "Fehlt noch: {packages}",
+   "en": "Still missing: {packages}",
+   "fr": "Il manque encore : {packages}"
+  },
+  "stream_no_portal": {
+   "de": "Das Bildschirm-Portal antwortet nicht (xdg-desktop-portal-… für deinen Desktop, PipeWire?).",
+   "en": "The screen portal doesn't answer (xdg-desktop-portal-… for your desktop, PipeWire?).",
+   "fr": "Le portail d'écran ne répond pas (xdg-desktop-portal-… de ton bureau, PipeWire ?)."
+  },
+  "stream_failed": {
+   "de": "Aufnahme fehlgeschlagen: {error}",
+   "en": "Recording failed: {error}",
+   "fr": "Échec de l'enregistrement : {error}"
+  },
+  "stream_pick_hint": {
+   "de": "👀 Schau auf deinen Desktop: Im Auswahl-Fenster VRChat (das Spiel-Fenster) wählen – nicht den ganzen Bildschirm, sonst sind Ränder und Taskleiste mit drin.",
+   "en": "👀 Look at your desktop: in the selection window pick VRChat (the game window) – not the whole screen, or the edges and taskbar end up in it too.",
+   "fr": "👀 Regarde ton bureau : dans la fenêtre de sélection, choisis VRChat (la fenêtre du jeu) – pas l'écran entier, sinon les bords et la barre des tâches seront dedans."
+  },
   "month_1": {
    "de": "Januar",
    "en": "January",
@@ -1053,6 +1118,7 @@
    "out_osc": false,
    "out_osc_host": "127.0.0.1",
    "out_osc_port": 9025,
+   "out_vrchat": false,
    "out_file": false,
    "out_file_path": "",
    "side_decide": false,
@@ -2229,7 +2295,7 @@
    "image": true,
    "target": "en",
    "text": "鬼の居ぬ間の○○\nせんたく\nすいじ",
-   "prompt": "The attached image is a photo taken in a VR game (e.g. VRChat). OCR read these 3 lines from it (they may contain OCR mistakes – use the image to correct them):\n1) 鬼の居ぬ間の○○\n2) せんたく\n3) すいじ\n\nTranslate each line into English. Reply with EXACTLY 3 lines in the same order – only the translations, no numbers, no quotes, no explanations. If a line is already in English or is a name, repeat it unchanged."
+   "prompt": "The attached image is a photo taken in a VR game (e.g. VRChat). OCR read these 3 lines from it (they may contain OCR mistakes – use the image to correct them):\n1) 鬼の居ぬ間の○○\n2) せんたく\n3) すいじ\n\nTranslate each line into English. A sentence may continue on the next line: translate it as one sentence, but split your translation over the same lines and never repeat a part. Translate EVERY line, also short words, headings and loanwords (for example katakana). Only keep a line unchanged if it is already in English or is a person's name. Reply with EXACTLY 3 lines in the same order – only the translations, no numbers, no quotes, no explanations."
   },
   {
    "kind": "vision",
@@ -2245,7 +2311,7 @@
    "image": false,
    "target": "en",
    "text": "鬼の居ぬ間の○○\nせんたく\nすいじ",
-   "prompt": "OCR read these 3 lines from it (they may contain OCR mistakes – fix obvious mistakes):\n1) 鬼の居ぬ間の○○\n2) せんたく\n3) すいじ\n\nTranslate each line into English. Reply with EXACTLY 3 lines in the same order – only the translations, no numbers, no quotes, no explanations. If a line is already in English or is a name, repeat it unchanged."
+   "prompt": "OCR read these 3 lines from it (they may contain OCR mistakes – fix obvious mistakes):\n1) 鬼の居ぬ間の○○\n2) せんたく\n3) すいじ\n\nTranslate each line into English. A sentence may continue on the next line: translate it as one sentence, but split your translation over the same lines and never repeat a part. Translate EVERY line, also short words, headings and loanwords (for example katakana). Only keep a line unchanged if it is already in English or is a person's name. Reply with EXACTLY 3 lines in the same order – only the translations, no numbers, no quotes, no explanations."
   },
   {
    "kind": "vision",

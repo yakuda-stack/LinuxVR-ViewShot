@@ -1,0 +1,117 @@
+export struct MainQr {
+    text: string,
+    link: bool,
+}
+
+export struct MainHistoryRow {
+    line: string,
+    tip: string,
+}
+
+export struct MainThumb {
+    picture: image,
+    name: string,
+}
+
+export global MainState {
+    in-out property <string> app-version;
+    in-out property <string> update-version;
+    in-out property <string> layer-text;
+    in-out property <bool> layer-ok;
+    in-out property <string> layer-hint;
+    in-out property <string> count-text;
+    in-out property <string> install-text;
+    in-out property <bool> install-visible;
+    in-out property <bool> install-enabled: true;
+    in-out property <bool> uninstall-visible;
+    in-out property <bool> panel-visible;
+    in-out property <string> result-text;
+    in-out property <bool> result-ok;
+    in-out property <bool> log-visible;
+    in-out property <string> log-text;
+    in-out property <string> photo-title;
+    in-out property <bool> chosen;
+    in-out property <image> photo;
+    in-out property <bool> has-photo;
+    in-out property <bool> info-enabled;
+    in-out property <int> detect-index;
+    in-out property <string> howto-4;
+    in-out property <bool> history-on;
+    in-out property <[MainHistoryRow]> history;
+    in-out property <bool> picker-open;
+    in-out property <[MainThumb]> picker;
+    in-out property <bool> info-open;
+    in-out property <string> info-text;
+    in-out property <string> info-path;
+    in-out property <bool> confirm-open;
+    in-out property <bool> outdated-open;
+    in-out property <string> outdated-text;
+    in-out property <string> rec-label: "🎞 GIF";
+    in-out property <string> stream-label;
+    in-out property <[string]> stream-limits;
+    in-out property <int> stream-limit-index;
+    in-out property <string> stream-msg;
+    in-out property <bool> stream-busy;
+    in-out property <string> stream-setup-text;
+    in-out property <bool> stream-setup-done;
+    in-out property <[string]> src-langs;
+    in-out property <int> src-index;
+    in-out property <[string]> dst-langs;
+    in-out property <int> dst-index;
+    in-out property <[string]> methods;
+    in-out property <int> method-index;
+    in-out property <[string]> models;
+    in-out property <int> model-index;
+    in-out property <bool> model-visible;
+    in-out property <bool> model-editing;
+    in-out property <[string]> modes;
+    in-out property <int> mode-index;
+    in-out property <string> last-ai: "–";
+    in-out property <string> status;
+    in-out property <bool> copy-enabled;
+    in-out property <string> text;
+    in-out property <[MainQr]> qr;
+    in-out property <bool> ocr-visible;
+    in-out property <bool> ocr-expanded;
+    in-out property <string> ocr-text;
+    in-out property <bool> ocr-dirty;
+    in-out property <bool> translate-enabled;
+    in-out property <bool> refresh-enabled: true;
+    in-out property <bool> tr-popped;
+    in-out property <bool> history-popped;
+    callback toggle-rec();
+    callback stream-limit-changed(int);
+    callback stream-toggle();
+    callback stream-setup();
+    callback stream-forget();
+    callback translate();
+    callback refresh();
+    callback src-changed(int);
+    callback dst-changed(int);
+    callback method-changed(int);
+    callback model-changed(int);
+    callback model-typed(string);
+    callback mode-changed(int);
+    callback copy();
+    callback open-qr(int);
+    callback copy-qr(int);
+    callback toggle-ocr();
+    callback ocr-edited(string);
+    callback retranslate();
+    callback open-update();
+    callback open-folder();
+    callback install();
+    callback uninstall();
+    callback uninstall-confirmed();
+    callback close-panel();
+    callback pick-file();
+    callback pick-gallery();
+    callback picker-chosen(int);
+    callback info();
+    callback reset-chosen();
+    callback detect-changed(int);
+    callback history-clicked(int);
+    callback history-clear();
+    callback toggle-popout();
+    callback toggle-history-popout();
+}

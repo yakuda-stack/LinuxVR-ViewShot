@@ -44,8 +44,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 ZIELE = [
     # Quelle der Wahrheit (liest auch die App: Optionen → Über)
-    dict(datei="UI/core/version.py",
-         muster=r'^VERSION\s*=\s*"v?([^"]+)"',
+    # dict(datei="UI/core/version.py",
+    #      muster=r'^VERSION\s*=\s*"v?([^"]+)"',
+    #      alle=False, pflicht=True, pkg=False),
+    dict(datei="app/Cargo.toml",
+         muster=r'^version\s*=\s*"([^"]+)"',
          alle=False, pflicht=True, pkg=False),
 
     # Rust-Layer: erste "version = " Zeile im [package]-Block
@@ -65,6 +68,15 @@ ZIELE = [
          alle=False, pflicht=True, pkg=False),
     dict(datei="Cargo.lock",
          muster=r'^name = "linuxvr-viewshot-daemon"\nversion = "([^"]+)"',
+         alle=False, pflicht=True, pkg=False),
+
+    # 🦀 Desktop-App (app/) – Version fürs Fenster und den AppImage-Namen
+    # (steht jetzt oben als Quelle der Wahrheit)
+    # dict(datei="app/Cargo.toml",
+    #      muster=r'^version\s*=\s*"([^"]+)"',
+    #      alle=False, pflicht=True, pkg=False),
+    dict(datei="Cargo.lock",
+         muster=r'^name = "linuxvr-viewshot-app"\nversion = "([^"]+)"',
          alle=False, pflicht=True, pkg=False),
 
     # pkg=True: Unterstrich-Form (0.5.0_alpha), pkgver verbietet Bindestriche.

@@ -1,0 +1,197 @@
+{
+  "feedback_btn": {
+    "de": "💬  Feedback / Bug melden",
+    "en": "💬  Send feedback / report a bug",
+    "fr": "💬  Envoyer un avis / signaler un bug"
+  },
+  "feedback_heading": {
+    "de": "💬 Feedback / Bug melden",
+    "en": "💬 Send feedback / report a bug",
+    "fr": "💬 Envoyer un avis / signaler un bug"
+  },
+  "feedback_intro": {
+    "de": "Wunsch, Lob, Kritik oder ein Fehler? Schreib es hier – es landet direkt beim Entwickler auf Discord.",
+    "en": "A wish, praise, criticism or a bug? Write it here – it goes straight to the developer on Discord.",
+    "fr": "Un souhait, un compliment, une critique ou un bug ? Écris-le ici – il arrive directement chez le développeur sur Discord."
+  },
+  "feedback_kind_wish": {
+    "de": "Wunsch",
+    "en": "Wish",
+    "fr": "Souhait"
+  },
+  "feedback_kind_feedback": {
+    "de": "Feedback",
+    "en": "Feedback",
+    "fr": "Avis"
+  },
+  "feedback_kind_bug": {
+    "de": "Bug",
+    "en": "Bug",
+    "fr": "Bug"
+  },
+  "feedback_kind_other": {
+    "de": "Sonstiges",
+    "en": "Other",
+    "fr": "Autre"
+  },
+  "feedback_label_title": {
+    "de": "Titel",
+    "en": "Title",
+    "fr": "Titre"
+  },
+  "feedback_title_ph": {
+    "de": "Kurz, worum es geht",
+    "en": "Short summary",
+    "fr": "En bref, de quoi il s'agit"
+  },
+  "feedback_label_text": {
+    "de": "Beschreibung",
+    "en": "Description",
+    "fr": "Description"
+  },
+  "feedback_text_ph": {
+    "de": "Was ist passiert / was wünschst du dir? Bei Bugs: Was hast du gemacht, was hast du erwartet?",
+    "en": "What happened / what would you like? For bugs: what did you do, what did you expect?",
+    "fr": "Que s'est-il passé / que souhaites-tu ? Pour un bug : qu'as-tu fait, qu'attendais-tu ?"
+  },
+  "feedback_label_name": {
+    "de": "Name (optional)",
+    "en": "Name (optional)",
+    "fr": "Nom (facultatif)"
+  },
+  "feedback_name_ph": {
+    "de": "Wie dürfen wir dich nennen?",
+    "en": "What should we call you?",
+    "fr": "Comment pouvons-nous t'appeler ?"
+  },
+  "feedback_label_contact": {
+    "de": "Kontakt für Rückfragen (optional)",
+    "en": "Contact for follow-up questions (optional)",
+    "fr": "Contact pour des questions (facultatif)"
+  },
+  "feedback_contact_ph": {
+    "de": "Name, Adresse oder Link",
+    "en": "Name, address or link",
+    "fr": "Nom, adresse ou lien"
+  },
+  "feedback_contact_other": {
+    "de": "Anderes",
+    "en": "Other",
+    "fr": "Autre"
+  },
+  "feedback_sysinfo": {
+    "de": "Systeminfos anhängen",
+    "en": "Attach system info",
+    "fr": "Joindre les infos système"
+  },
+  "feedback_sysinfo_hint": {
+    "de": "Genau das wird mitgeschickt:",
+    "en": "Exactly this is sent:",
+    "fr": "Voici exactement ce qui est envoyé :"
+  },
+  "feedback_logs": {
+    "de": "Logs anhängen (layer.log, daemon.log, stream.log)",
+    "en": "Attach logs (layer.log, daemon.log, stream.log)",
+    "fr": "Joindre les journaux (layer.log, daemon.log, stream.log)"
+  },
+  "feedback_logs_info": {
+    "de": "Die letzten {n} Zeichen aus: {files} (dein Home-Ordner wird als ~ gezeigt)",
+    "en": "The last {n} characters from: {files} (your home folder shows up as ~)",
+    "fr": "Les {n} derniers caractères de : {files} (ton dossier personnel apparaît comme ~)"
+  },
+  "feedback_logs_none": {
+    "de": "Keine Log-Dateien gefunden – es wird nichts angehängt.",
+    "en": "No log files found – nothing will be attached.",
+    "fr": "Aucun journal trouvé – rien ne sera joint."
+  },
+  "feedback_consent": {
+    "de": "Ich bin einverstanden, dass dieser Bericht über ein Relay an den Discord des Entwicklers geschickt wird.",
+    "en": "I agree that this report is sent to the developer's Discord via a relay.",
+    "fr": "J'accepte que ce rapport soit envoyé au Discord du développeur via un relais."
+  },
+  "feedback_privacy": {
+    "de": "Ohne Häkchen wird nichts gesendet. Das Relay versteckt den Discord-Webhook und gibt deine IP nicht weiter.",
+    "en": "Nothing is sent without the tick. The relay hides the Discord webhook and doesn't pass on your IP.",
+    "fr": "Rien n'est envoyé sans la case cochée. Le relais cache le webhook Discord et ne transmet pas ton IP."
+  },
+  "feedback_send": {
+    "de": "Senden",
+    "en": "Send",
+    "fr": "Envoyer"
+  },
+  "feedback_sending": {
+    "de": "⏳  Wird gesendet …",
+    "en": "⏳  Sending …",
+    "fr": "⏳  Envoi …"
+  },
+  "feedback_close": {
+    "de": "Schließen",
+    "en": "Close",
+    "fr": "Fermer"
+  },
+  "feedback_ok": {
+    "de": "✔  Danke! Dein Bericht ist angekommen.",
+    "en": "✔  Thank you! Your report has arrived.",
+    "fr": "✔  Merci ! Ton rapport est bien arrivé."
+  },
+  "feedback_err_kind": {
+    "de": "Bitte wähle eine Art aus.",
+    "en": "Please pick a type.",
+    "fr": "Choisis un type, s'il te plaît."
+  },
+  "feedback_err_title_short": {
+    "de": "Titel: mindestens 3 Zeichen.",
+    "en": "Title: at least 3 characters.",
+    "fr": "Titre : au moins 3 caractères."
+  },
+  "feedback_err_title_long": {
+    "de": "Titel: höchstens 100 Zeichen.",
+    "en": "Title: at most 100 characters.",
+    "fr": "Titre : 100 caractères au maximum."
+  },
+  "feedback_err_text_short": {
+    "de": "Beschreibung: mindestens 10 Zeichen.",
+    "en": "Description: at least 10 characters.",
+    "fr": "Description : au moins 10 caractères."
+  },
+  "feedback_err_text_long": {
+    "de": "Beschreibung: höchstens 2000 Zeichen.",
+    "en": "Description: at most 2000 characters.",
+    "fr": "Description : 2000 caractères au maximum."
+  },
+  "feedback_err_400": {
+    "de": "✘  Abgelehnt – bitte Titel und Text prüfen.",
+    "en": "✘  Rejected – please check title and text.",
+    "fr": "✘  Refusé – vérifie le titre et le texte."
+  },
+  "feedback_err_403": {
+    "de": "✘  Diese App wird vom Relay nicht angenommen.",
+    "en": "✘  The relay doesn't accept this app.",
+    "fr": "✘  Le relais n'accepte pas cette application."
+  },
+  "feedback_err_429": {
+    "de": "✘  Zu viele Berichte – bitte in einer Stunde nochmal versuchen.",
+    "en": "✘  Too many reports – please try again in an hour.",
+    "fr": "✘  Trop de rapports – réessaie dans une heure."
+  },
+  "feedback_err_502": {
+    "de": "✘  Discord hat den Bericht nicht angenommen – bitte später nochmal versuchen.",
+    "en": "✘  Discord didn't take the report – please try again later.",
+    "fr": "✘  Discord n'a pas accepté le rapport – réessaie plus tard."
+  },
+  "feedback_err_status": {
+    "de": "✘  Fehler beim Senden (HTTP {code}).",
+    "en": "✘  Sending failed (HTTP {code}).",
+    "fr": "✘  Échec de l'envoi (HTTP {code})."
+  },
+  "feedback_err_offline": {
+    "de": "✘  Keine Verbindung zum Relay: {e}",
+    "en": "✘  No connection to the relay: {e}",
+    "fr": "✘  Pas de connexion au relais : {e}"
+  },
+  "feedback_err_reply": {
+    "de": "✘  Unerwartete Antwort vom Relay.",
+    "en": "✘  Unexpected reply from the relay.",
+    "fr": "✘  Réponse inattendue du relais."
+  }
+}

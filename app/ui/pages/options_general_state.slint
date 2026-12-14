@@ -1,0 +1,59 @@
+export struct GeneralGame {
+    name: string,
+    checked: bool,
+}
+
+export struct GeneralFolder {
+    label: string,
+    path: string,
+}
+
+export global OptionsGeneralState {
+    in-out property <string> version;
+    in-out property <bool> history;
+    in-out property <int> keep-index;
+    in-out property <bool> cleanup-qr;
+    in-out property <bool> cleanup-text;
+    in-out property <bool> out-osc;
+    in-out property <string> out-osc-host;
+    in-out property <int> out-osc-port: 9025;
+    in-out property <bool> out-vrchat;
+    in-out property <bool> out-file;
+    in-out property <string> out-file-path;
+    in-out property <string> out-file-default;
+    in-out property <string> out-osc-address;
+    in-out property <string> out-result;
+    in-out property <int> out-result-kind;
+    in-out property <int> daemon-index: 1;
+    in-out property <[GeneralGame]> games;
+    in-out property <string> daemon-status;
+    in-out property <bool> daemon-running;
+    in-out property <[GeneralFolder]> folders;
+    in-out property <bool> sort-asking;
+    in-out property <string> sort-question;
+    in-out property <string> sort-result;
+    in-out property <string> renderer: "software";
+    in-out property <string> renderer-start: "software";
+    callback refresh();
+    callback open-link(string);
+    callback start-tour();
+    callback pick-language(string);
+    callback pick-theme(string);
+    callback pick-renderer(string);
+    callback history-toggled(bool);
+    callback keep-chosen(int);
+    callback cleanup-toggled(string, bool);
+    callback out-toggled(string, bool);
+    callback out-host-edited(string);
+    callback out-port-edited(int);
+    callback out-path-edited(string);
+    callback out-open-folder();
+    callback out-test();
+    callback daemon-chosen(int);
+    callback game-toggled(int, bool);
+    callback game-add(string);
+    callback open-folder(int);
+    callback sort-ask();
+    callback sort-now();
+    callback sort-later();
+}

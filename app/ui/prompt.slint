@@ -1,0 +1,73 @@
+import { Theme } from "theme.slint";
+import { LinkButton, SendButton } from "widgets.slint";
+
+export global Prompt {
+    in-out property <bool> open;
+    in-out property <string> icon;
+    in-out property <string> title;
+    in-out property <string> text;
+    in-out property <string> main-button;
+    in-out property <[string]> other-buttons;
+    callback answered(int);
+}
+
+export component PromptOverlay inherits Rectangle {
+    background: #00000099;
+    TouchArea { }
+    Rectangle {
+        width: min(520px, root.width - 40px);
+        height: box.preferred-height;
+        background: Theme.card;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 18px;
+        drop-shadow-color: #00000080;
+        box := VerticalLayout {
+            padding: 22px;
+            spacing: 14px;
+            HorizontalLayout {
+                spacing: 12px;
+                if Prompt.icon != "": Text {
+                    text: Prompt.icon;
+                    font-size: 26px;
+                    color: Theme.accent;
+                    vertical-alignment: center;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: Prompt.title;
+                    font-size: 19px;
+                    font-weight: 600;
+                    color: Theme.strong;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                text: Prompt.text;
+                color: Theme.text;
+                font-size: 15px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                for label[i] in Prompt.other-buttons: LinkButton {
+                    text: label;
+                    min-height: 40px;
+                    clicked => {
+                        Prompt.answered(i + 1);
+                    }
+                }
+                SendButton {
+                    text: Prompt.main-button;
+                    min-height: 40px;
+                    clicked => {
+                        Prompt.answered(0);
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,177 @@
+import { ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { Card, Dim, Body, LinkButton, SendButton, CheckBox } from "../widgets.slint";
+import { EditorTrimState, TrimClip } from "editor_trim_state.slint";
+import { TimeField, TrimTimeline, ClipRow } from "editor_trim_parts.slint";
+
+export { EditorTrimState, TrimClip }
+
+export component EditorTrim inherits VerticalLayout {
+    Card {
+        title: Texts.t("edit_trim_card");
+        tour-id: "editor";
+        Dim {
+            text: EditorTrimState.file-label != "" ? EditorTrimState.file-label : Texts.t("edit_none");
+        }
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 480px;
+                height: 270px;
+                border-radius: 6px;
+                border-width: 1px;
+                border-color: #24324a;
+                background: Theme.preview;
+                clip: true;
+                Image {
+                    width: parent.width - 2px;
+                    height: parent.height - 2px;
+                    source: EditorTrimState.preview;
+                    image-fit: contain;
+                }
+            }
+        }
+        TrimTimeline {
+            opacity: EditorTrimState.has-src ? 1 : 0.6;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            LinkButton {
+                min-width: 130px;
+                text: EditorTrimState.play-busy ? Texts.t("edit_busy") : EditorTrimState.playing ? Texts.t("edit_meme_stop") : Texts.t("edit_meme_play");
+                enabled: EditorTrimState.ready && !EditorTrimState.play-busy;
+                clicked => {
+                    EditorTrimState.toggle-play();
+                }
+            }
+            Body {
+                text: Texts.t("edit_start");
+                vertical-alignment: center;
+            }
+            TimeField {
+                value-text: EditorTrimState.start-text;
+                enabled: EditorTrimState.ready;
+                typed(text) => {
+                    EditorTrimState.type-time("start", text);
+                }
+                step(dir) => {
+                    EditorTrimState.step-time("start", dir);
+                }
+            }
+            Body {
+                text: Texts.t("edit_end");
+                vertical-alignment: center;
+            }
+            TimeField {
+                value-text: EditorTrimState.end-text;
+                enabled: EditorTrimState.ready;
+                typed(text) => {
+                    EditorTrimState.type-time("end", text);
+                }
+                step(dir) => {
+                    EditorTrimState.step-time("end", dir);
+                }
+            }
+        }
+        Dim {
+            text: EditorTrimState.fmt2("edit_clips_hint", Texts.lang, "gif", EditorTrimState.gif-max, "video", EditorTrimState.video-max-min);
+        }
+        ClipRow { }
+        HorizontalLayout {
+            spacing: 8px;
+            LinkButton {
+                text: Texts.t("edit_add_video");
+                clicked => {
+                    EditorTrimState.add-clips();
+                }
+            }
+            LinkButton {
+                text: "◀";
+                enabled: EditorTrimState.can-left;
+                clicked => {
+                    EditorTrimState.move-clip(-1);
+                }
+            }
+            LinkButton {
+                text: "▶";
+                enabled: EditorTrimState.can-right;
+                clicked => {
+                    EditorTrimState.move-clip(1);
+                }
+            }
+            LinkButton {
+                text: "✕  " + Texts.t("edit_remove");
+                enabled: EditorTrimState.can-remove;
+                clicked => {
+                    EditorTrimState.remove-clip();
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            Body {
+                visible: EditorTrimState.multi;
+                text: Texts.t("edit_output");
+                vertical-alignment: center;
+            }
+            ComboBox {
+                visible: EditorTrimState.multi;
+                min-width: 200px;
+                model: [
+                    "🎞  " + Texts.t1("edit_out_gif", "s", EditorTrimState.gif-max),
+                    "🎬  " + Texts.t1("edit_out_video", "m", EditorTrimState.video-max-min)
+                ];
+                current-index <=> EditorTrimState.out-index;
+                selected => {
+                    EditorTrimState.out-changed();
+                }
+            }
+            Text {
+                visible: EditorTrimState.multi;
+                text: EditorTrimState.fmt2("edit_total", Texts.lang, "s", EditorTrimState.total-text, "max", EditorTrimState.limit);
+                color: EditorTrimState.too-long ? Theme.warn : Theme.text;
+                font-weight: EditorTrimState.too-long ? 700 : 400;
+                vertical-alignment: center;
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                text: Texts.t("edit_from_gallery");
+                clicked => {
+                    EditorTrimState.add-gallery();
+                }
+            }
+        }
+        if EditorTrimState.shrink-visible: HorizontalLayout {
+            alignment: start;
+            CheckBox {
+                text: Texts.t1("edit_shrink", "mb", EditorTrimState.shrink-mb);
+                checked <=> EditorTrimState.shrink;
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            SendButton {
+                text: (EditorTrimState.multi ? Texts.t("edit_join_start") : Texts.t("edit_trim_start")) + (EditorTrimState.info != "" ? "  " + EditorTrimState.info : "");
+                enabled: EditorTrimState.can-start;
+                clicked => {
+                    EditorTrimState.start-job();
+                }
+            }
+            LinkButton {
+                text: "📁  " + Texts.t("open_folder");
+                clicked => {
+                    EditorTrimState.open-folder();
+                }
+            }
+            Body {
+                horizontal-stretch: 1;
+                text: EditorTrimState.status;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
