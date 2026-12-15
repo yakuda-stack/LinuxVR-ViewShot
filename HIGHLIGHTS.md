@@ -3,6 +3,11 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.2.3 – 2026-12-14
+
+- **🔗 QR links in VR:** QR codes in a photo now show up in the VR panel – tap a link to open it in your desktop browser.
+- **Fix:** in the meme editor, "from the gallery" scrolls again – you can pick every photo and GIF.
+
 ## v1.2.2 – 2026-12-14
 
 - **🦀 Now fully in Rust:** the desktop app is a new, faster Rust/Slint app – no Python needed anymore (AUR, AppImage and install.sh). Same pages, plus pop-out windows, tooltips and a welcome guide.

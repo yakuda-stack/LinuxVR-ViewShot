@@ -1,6 +1,6 @@
 [package]
 name = "linuxvr-viewshot-app"
-version = "1.2.2"
+version = "1.2.3"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Desktop app (Slint) – replaces the Python UI step by step"

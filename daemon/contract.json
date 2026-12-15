@@ -351,6 +351,16 @@
    "en": "✔ Link copied",
    "fr": "✔ Lien copié"
   },
+  "qr_copied": {
+   "de": "✔ QR-Inhalt kopiert",
+   "en": "✔ QR content copied",
+   "fr": "✔ Contenu QR copié"
+  },
+  "vr_qr_opened": {
+   "de": "🌐 Link im Browser geöffnet",
+   "en": "🌐 Opened in browser",
+   "fr": "🌐 Lien ouvert dans le navigateur"
+  },
   "vr_uploading": {
    "de": "⏳ Wird hochgeladen …",
    "en": "⏳ Uploading …",

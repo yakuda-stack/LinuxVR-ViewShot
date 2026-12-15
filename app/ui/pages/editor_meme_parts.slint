@@ -336,42 +336,81 @@ export component PickerPopup inherits PopupWindow {
                     }
                 }
             }
-            ScrollView {
+            //             ScrollView {
+            //                 vertical-stretch: 1;
+            //                 Rectangle {
+            //                     width: root.columns * 184px;
+            //                     height: ceil(EditorMemeState.picks.length / root.columns) * 204px;
+            //                     for pick[i] in EditorMemeState.picks: Rectangle {
+            //                         x: mod(i, root.columns) * 184px;
+            //                         y: floor(i / root.columns) * 204px;
+            //                         width: 176px;
+            //                         height: 196px;
+            //                         border-radius: 8px;
+            //                         background: tile.has-hover ? Theme.button-hover : Theme.button;
+            //                         Image {
+            //                             x: 8px;
+            //                             y: 8px;
+            //                             width: 160px;
+            //                             height: 160px;
+            //                             source: pick.thumb;
+            //                             image-fit: contain;
+            //                         }
+            //                         Text {
+            //                             x: 8px;
+            //                             y: 170px;
+            //                             width: 160px;
+            //                             text: pick.name;
+            //                             color: Theme.text;
+            //                             font-size: 12px;
+            //                             overflow: elide;
+            //                             horizontal-alignment: center;
+            //                         }
+            //                         tile := TouchArea {
+            //                             mouse-cursor: pointer;
+            //                             clicked => {
+            //                                 root.close();
+            //                                 EditorMemeState.choose(pick.path);
+            //                             }
+            //                         }
+            //                     }
+            //                 }
+            //             }
+            picks-scroll := ScrollView {
                 vertical-stretch: 1;
-                Rectangle {
-                    width: root.columns * 184px;
-                    height: ceil(EditorMemeState.picks.length / root.columns) * 204px;
-                    for pick[i] in EditorMemeState.picks: Rectangle {
-                        x: mod(i, root.columns) * 184px;
-                        y: floor(i / root.columns) * 204px;
-                        width: 176px;
-                        height: 196px;
-                        border-radius: 8px;
-                        background: tile.has-hover ? Theme.button-hover : Theme.button;
-                        Image {
-                            x: 8px;
-                            y: 8px;
-                            width: 160px;
-                            height: 160px;
-                            source: pick.thumb;
-                            image-fit: contain;
-                        }
-                        Text {
-                            x: 8px;
-                            y: 170px;
-                            width: 160px;
-                            text: pick.name;
-                            color: Theme.text;
-                            font-size: 12px;
-                            overflow: elide;
-                            horizontal-alignment: center;
-                        }
-                        tile := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                root.close();
-                                EditorMemeState.choose(pick.path);
-                            }
+                property <int> cols: max(1, floor((self.visible-width - 12px) / 184px));
+                // viewport-height: ceil(EditorMemeState.picks.length / self.cols) * 204px + 12px;
+                content-height: ceil(EditorMemeState.picks.length / self.cols) * 204px + 12px;
+                for pick[i] in EditorMemeState.picks: Rectangle {
+                    x: 6px + mod(i, picks-scroll.cols) * 184px;
+                    y: 6px + floor(i / picks-scroll.cols) * 204px;
+                    width: 176px;
+                    height: 196px;
+                    border-radius: 8px;
+                    background: tile.has-hover ? Theme.button-hover : Theme.button;
+                    Image {
+                        x: 8px;
+                        y: 8px;
+                        width: 160px;
+                        height: 160px;
+                        source: pick.thumb;
+                        image-fit: contain;
+                    }
+                    Text {
+                        x: 8px;
+                        y: 170px;
+                        width: 160px;
+                        text: pick.name;
+                        color: Theme.text;
+                        font-size: 12px;
+                        overflow: elide;
+                        horizontal-alignment: center;
+                    }
+                    tile := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.close();
+                            EditorMemeState.choose(pick.path);
                         }
                     }
                 }

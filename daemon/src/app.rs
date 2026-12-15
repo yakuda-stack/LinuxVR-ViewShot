@@ -35,7 +35,8 @@ enum Job {
 
 enum Msg {
     Progress { id: u64, step: String, arg: String },
-    Photo { id: u64, path: PathBuf, res: Result<trn::PhotoResult, String> },
+    // Photo { id: u64, path: PathBuf, res: Result<trn::PhotoResult, String> },
+    Photo { id: u64, path: PathBuf, res: Result<trn::PhotoResult, String>, codes: Vec<String> },
     /// `seq` = Nummer des Live-Bilds ("ViewShot-Seq") → kommt ins Overlay, damit der Layer weiß, wo es hingehört
     /// `roll` = so weit wurde das Bild geradegedreht (Grad, "ViewShot-Roll") → kommt auch ins Overlay
     Live { size: (u32, u32), seq: String, roll: String, lines: Vec<Line>, text: String, res: Result<Option<(String, String, String)>, String> },
@@ -76,7 +77,8 @@ fn worker(jobs: Receiver<Job>, out: Sender<Msg>) {
             let _ = out.send(if live {
                 Msg::Live { size: (0, 0), seq: String::new(), roll: String::new(), lines: Vec::new(), text: String::new(), res }
             } else {
-                Msg::Photo { id, path, res: Err(format!("interner Fehler: {why}")) }
+                // Msg::Photo { id, path, res: Err(format!("interner Fehler: {why}")) }
+                Msg::Photo { id, path, res: Err(format!("interner Fehler: {why}")), codes: Vec::new() }
             });
         }
     }
@@ -123,7 +125,9 @@ fn handle(job: Job, engine: &std::cell::RefCell<Option<Engine>>, out: &Sender<Ms
                     errors: Vec::new(),
                 })
             };
-            let _ = out.send(Msg::Photo { id, path, res });
+            let codes = crate::qr::find_codes(&path);
+            // let _ = out.send(Msg::Photo { id, path, res });
+            let _ = out.send(Msg::Photo { id, path, res, codes });
         }
         Job::Live { id, path, cfg, last_text, last } => {
             let tx = out.clone();
@@ -253,6 +257,7 @@ struct State {
     ocr_text: String,
     result: String,
     status: String,
+    qr_codes: Vec<String>,
     last_ai: String,
     busy: Option<u64>,
     auto_task: String,
@@ -389,6 +394,7 @@ impl State {
             self.busy = None;
             self.result.clear();
             self.lines.clear();
+            self.qr_codes.clear();
             self.status = self.t("tr_photo_only_status", &[]);
             return;
         }
@@ -397,6 +403,7 @@ impl State {
         self.next_id += 1;
         self.busy = Some(self.next_id);
         self.result.clear();
+        self.qr_codes.clear();
         self.lines = trn::cached_lines(&path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
         self.status = if translate { format!("⏳  {}", self.t("translating", &[])) } else { String::new() };
         self.send(Job::Photo { id: self.next_id, path, cfg, translate, force });
@@ -528,7 +535,8 @@ impl State {
                     self.status = format!("⏳  {text}");
                 }
             }
-            Msg::Photo { id, path, res } => {
+            // Msg::Photo { id, path, res } => {
+            Msg::Photo { id, path, res, codes } => {
                 if Some(id) != self.busy {
                     return;
                 }
@@ -536,6 +544,7 @@ impl State {
                 if Some(&path) != self.photo.as_ref() {
                     return;
                 }
+                self.qr_codes = codes;
                 match res {
                     Err(e) => self.status = format!("{}: {e}", self.t("tr_failed", &[])),
                     Ok(r) => {
@@ -867,6 +876,20 @@ impl State {
         }
     }
 
+    fn qr_click(&mut self, i: usize) {
+        let Some(code) = self.qr_codes.get(i).cloned() else { return };
+        if crate::qr::is_link(&code) {
+            self.status = match crate::qr::open_link(&code) {
+                Ok(()) => self.t("vr_qr_opened", &[]),
+                Err(e) => format!("✘ xdg-open: {e}"),
+            };
+        } else if actions::copy_text(&code) {
+            self.status = self.t("qr_copied", &[]);
+        } else {
+            self.status = "✘ wl-copy / xclip?".into();
+        }
+    }
+
     fn view(&self) -> View {
         let lang = self.lang();
         let (photo, lines) = if self.live_shown {
@@ -899,6 +922,7 @@ impl State {
             lines,
             result: self.result.clone(),
             status: format!("{prefix}{}", self.status),
+            qr_codes: if self.live_shown { Vec::new() } else { self.qr_codes.clone() },
             choosing: self.choosing.map(|c| {
                 let (title, items) = self.choice_items(c);
                 (c, title, items)
@@ -1332,6 +1356,7 @@ impl State {
             Action::Page(step) => {
                 self.result_page = (self.result_page as i64 + step as i64).clamp(0, self.pages.saturating_sub(1) as i64) as usize;
             }
+            Action::QrOpen(i) => self.qr_click(i),
             Action::Goto(page) => {
                 if page != self.page {
                     self.switch_page(page);
@@ -1558,6 +1583,7 @@ pub fn run(stay: bool) {
         ocr_text: String::new(),
         result: String::new(),
         status: String::new(),
+        qr_codes: Vec::new(),
         last_ai: String::new(),
         busy: None,
         auto_task: String::new(),

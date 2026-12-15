@@ -27,6 +27,8 @@ const CARD_PAD: f32 = 14.0;
 const CAT_W: f32 = 360.0;
 const PHOTO_MAX_H: f32 = 360.0;
 const RESULT_MAX_H: f32 = 300.0;
+const QR_ROW_H: f32 = 40.0;
+pub const QR_MAX: usize = 3;
 const MX: f32 = 18.0;
 const MY: f32 = 16.0;
 const GAP: f32 = 10.0;
@@ -156,6 +158,7 @@ pub enum Action {
     /// 🌐 ui.json an/aus (tr_auto = neue Fotos automatisch übersetzen)
     UiToggle(String),
     Page(i32),
+    QrOpen(usize),
     /// Tab-Leiste ganz unten: zu dieser Seite
     Goto(Page),
     /// Galerie: Raster-Seite blättern
@@ -373,6 +376,7 @@ pub struct View {
     pub result: String,
     pub result_page: usize,
     pub status: String,
+    pub qr_codes: Vec<String>,
     /// Auswahl-Liste offen: (was, Titel, [(Wert, Text, gewählt)])
     pub choosing: Option<(Choice, String, Items)>,
     /// Modus 🤖/✋ in der Dienst-Auswahl (nur mit KI als Main): aktueller Modus
@@ -479,6 +483,25 @@ impl Layout<'_> {
             c.text(self.f, &shown, x + ((w - tw) / 2.0).max(8.0), y + (self.bh - th) / 2.0, None, st);
         }
         self.hits.push(([x, y, w, self.bh], action));
+    }
+
+    fn qr_row(&mut self, code: &str, x: f32, y: f32, w: f32, action: Action) {
+        if let Some(c) = self.c.as_deref_mut() {
+            let link = crate::qr::is_link(code);
+            c.rounded(x + 0.5, y + 0.5, w - 1.0, QR_ROW_H - 1.0, 6.0, Some(rgba(BTN_BG, 255)), Some((rgba(BTN_BORDER, 255), 1.0)));
+            c.rounded(x + 1.0, y + QR_ROW_H - 3.0, w - 2.0, 2.0, 1.0, Some(rgba(BLUE, 255)), None);
+            let st = Style::new(18.0, true, if link { 0x8fb6ff } else { BTN_TEXT });
+            let full = format!("{}  {}", if link { "🔗" } else { "▣" }, code.split_whitespace().collect::<Vec<_>>().join(" "));
+            let mut shown = full.clone();
+            while measure(self.f, &shown, None, st).0 > w - 24.0 && shown.chars().count() > 4 {
+                let mut chars: Vec<char> = shown.trim_end_matches('…').chars().collect();
+                chars.pop();
+                shown = format!("{}…", chars.into_iter().collect::<String>().trim_end());
+            }
+            let th = measure(self.f, &shown, None, st).1;
+            c.text(self.f, &shown, x + 12.0, y + (QR_ROW_H - th) / 2.0, None, st);
+        }
+        self.hits.push(([x, y, w, QR_ROW_H], action));
     }
 
     fn btn_width(&mut self, text: &str) -> f32 {
@@ -806,7 +829,13 @@ fn translate_main(l: &mut Layout, v: &View, photo: Option<&image::RgbaImage>) ->
     let status_h = if v.status.is_empty() { 0.0 } else { measure(l.f, &v.status, Some(text_w), dim).1 + 8.0 };
     let lines = wrap_lines(l.f, &result, text_w, st);
     let per_page = |box_h: f32| (((box_h - 24.0 - status_h) / lh).floor().max(1.0)) as usize;
-    let mut box_h = bottom - y;
+    let mut qr_n = v.qr_codes.len().min(QR_MAX);
+    while qr_n > 0 && bottom - y - qr_n as f32 * (QR_ROW_H + GAP) < 2.0 * BTN_H {
+        qr_n -= 1;
+    }
+    let qr_h = qr_n as f32 * (QR_ROW_H + GAP);
+    // let mut box_h = bottom - y;
+    let mut box_h = bottom - y - qr_h;
     let mut pages = paginate(&lines, per_page(box_h));
     if pages.len() > 1 {
         box_h -= BTN_H + GAP;
@@ -838,6 +867,11 @@ fn translate_main(l: &mut Layout, v: &View, photo: Option<&image::RgbaImage>) ->
         } else {
             l.dead_button("▼", mx + inner - bw, y, bw);
         }
+    }
+    let mut qy = bottom - qr_h + GAP;
+    for (i, code) in v.qr_codes.iter().take(qr_n).enumerate() {
+        l.qr_row(code, mx, qy, inner, Action::QrOpen(i));
+        qy += QR_ROW_H + GAP;
     }
     bottom
 }
@@ -2330,6 +2364,44 @@ mod tests {
         assert!(hits.iter().any(|h| h.1 == Action::UiSet("tr_vision_keep_alive".into(), "0".into())));
         if let Some(out) = std::env::var_os("PANEL_OUT_KEEP") {
             c.save(std::path::Path::new(&out), &[]).unwrap();
+        }
+    }
+
+    #[test]
+    fn qr_rows_hits_and_layout() {
+        let mut f = Fonts::new();
+        let codes = vec!["https://vrchat.com/home/world/wrld_0123456789abcdef_sehr_lange_adresse_die_gekuerzt_werden_muss".to_string(), "WIFI:S:Netz;T:WPA;P:geheim;;".to_string()];
+        let (c0, hits0, _) = render(&mut f, &view(), &Pics::default()).unwrap();
+        assert!(!hits0.iter().any(|h| matches!(h.1, Action::QrOpen(_))));
+        let v = View { qr_codes: codes.clone(), ..view() };
+        let (c, hits, _) = render(&mut f, &v, &Pics::default()).unwrap();
+        assert_eq!(c.pix.height(), c0.pix.height());
+        let size = (c.pix.width(), c.pix.height());
+        let rows: Vec<[f32; 4]> = (0..2).map(|i| hits.iter().find(|h| h.1 == Action::QrOpen(i)).unwrap().0).collect();
+        assert!(!hits.iter().any(|h| h.1 == Action::QrOpen(2)));
+        assert!(rows[1][1] >= rows[0][1] + QR_ROW_H);
+        let pager = hits.iter().find(|h| h.1 == Action::Page(1)).unwrap().0;
+        assert!(rows[0][1] >= pager[1] + BTN_H);
+        let nav = hits.iter().find(|h| h.1 == Action::Goto(Page::Gallery)).unwrap().0;
+        assert!(rows[1][1] + QR_ROW_H <= nav[1]);
+        assert!(rows[0][0] + rows[0][2] < WIDE - SIDE_W);
+        let (u, y) = ((rows[1][0] + 30.0) / size.0 as f32, (rows[1][1] + 10.0) / size.1 as f32);
+        assert_eq!(hit(&hits, size, u, y).map(|h| h.0), Some(Action::QrOpen(1)));
+        let many = View { qr_codes: (0..5).map(|i| format!("code {i}")).collect(), ..view() };
+        let (_, hits_many, _) = render(&mut f, &many, &Pics::default()).unwrap();
+        assert_eq!(hits_many.iter().filter(|h| matches!(h.1, Action::QrOpen(_))).count(), QR_MAX);
+        for extra in [View { hide_photo: true, ..v.clone() }, View { side_closed: true, ..v.clone() }, View { hide_photo: true, side_closed: true, result: String::new(), status: String::new(), ..v.clone() }] {
+            let (ce, he, _) = render(&mut f, &extra, &Pics::default()).unwrap();
+            let (cn, _, _) = render(&mut f, &View { qr_codes: Vec::new(), ..extra.clone() }, &Pics::default()).unwrap();
+            assert_eq!(ce.pix.height(), cn.pix.height());
+            assert_eq!(he.iter().filter(|h| matches!(h.1, Action::QrOpen(_))).count(), 2);
+        }
+        let small = View { qr_codes: codes.clone(), fixed_height: Some(420.0), ..view() };
+        assert!(render(&mut f, &small, &Pics::default()).is_some());
+        if let Some(out) = std::env::var_os("PANEL_OUT_QR") {
+            c.save(std::path::Path::new(&out), &[]).unwrap();
+            let (cs, _, _) = render(&mut f, &View { side_closed: true, hide_photo: true, result: "Hallo".into(), ..v }, &Pics::default()).unwrap();
+            cs.save(std::path::Path::new(&format!("{}.closed.png", out.to_string_lossy())), &[]).unwrap();
         }
     }
 

@@ -41,6 +41,10 @@ fn detached(argv: &[&str]) -> Command {
     }
 }
 
+pub fn spawn_detached(argv: &[&str]) -> std::io::Result<()> {
+    detached(argv).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(|_| ())
+}
+
 // ─────────────────────────── 📋 Zwischenablage ───────────────────────────
 
 fn runtime_dir() -> PathBuf {
