@@ -716,7 +716,8 @@ impl State {
         if key != "tr_method" && !panel::TASK_PICKS.contains(&key) {
             return None;
         }
-        let method = self.cfg.s(key);
+        // let method = self.cfg.s(key);
+        let method = if key == "tr_method" { self.cfg.s(key) } else { trn::shown_task_choice(&self.cfg, key) };
         let m = *llm::METHODS.iter().find(|m| **m == method)?;
         if m == llm::LLM_CUSTOM && !llm::custom_has_model(&self.cfg) {
             return None;
@@ -749,10 +750,12 @@ impl State {
         let mut out = Vec::new();
         let keys: [&'static str; 6] = ["tr_method", panel::TASK_PICKS[0], panel::TASK_PICKS[1], panel::TASK_PICKS[2], "tr_source", "tr_target"];
         for key in keys {
-            let value = self.cfg.s(key);
+            // let value = self.cfg.s(key);
+            let value = if panel::TASK_PICKS.contains(&key) { trn::shown_task_choice(&self.cfg, key) } else { self.cfg.s(key) };
             let text = match key {
                 "tr_source" | "tr_target" => language_name(&lang, &value, key == "tr_source"),
                 _ if value.is_empty() => self.task_empty_text(key),
+                _ if value == trn::TASK_NONE => self.t("tr_task_none", &[]),
                 _ => self.method_name(&value),
             };
             let model = self.model_method(key).map(|_| {
@@ -837,8 +840,14 @@ impl State {
             }
             Choice::Task(key) => {
                 // 🧩 Übersetzen: alle eingerichteten Dienste · Kontext / Frage: nur KIs (wie vr_settings.pick_items)
-                let cur = self.cfg.s(key);
-                let mut items = vec![(String::new(), self.task_empty_text(key), cur.is_empty())];
+                // let cur = self.cfg.s(key);
+                // let mut items = vec![(String::new(), self.task_empty_text(key), cur.is_empty())];
+                let cur = trn::shown_task_choice(&self.cfg, key);
+                let mut items = Vec::new();
+                if !trn::main_hidden(&self.cfg) {
+                    items.push((String::new(), self.task_empty_text(key), cur.is_empty()));
+                }
+                items.push((trn::TASK_NONE.to_string(), self.t("tr_task_none", &[]), cur == trn::TASK_NONE));
                 let methods = self.favorite_methods(&cur);
                 if key == llm::TRANSLATE_KEY {
                     for (title, ai) in [("tr_group_plain", false), ("tr_group_ai", true)] {
@@ -1552,6 +1561,11 @@ impl State {
                     None => self.model_method(pick).and_then(llm::model_key),
                 };
                 if let Some(key) = key {
+                    if panel::TASK_PICKS.contains(&pick) && trn::main_hidden(&self.cfg) && self.cfg.s(pick).is_empty() {
+                        let main = self.cfg.s("tr_method");
+                        self.cfg.set(pick, main);
+                        self.save_cfg(&[pick]);
+                    }
                     self.cfg.set(key, value);
                     self.save_cfg(&[key]);
                 }

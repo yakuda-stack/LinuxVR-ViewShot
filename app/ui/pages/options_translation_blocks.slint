@@ -3,7 +3,8 @@ import { ComboBox, SpinBox, TextEdit } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Texts } from "../texts.slint";
 // import { Body, Card, Dim, LinkButton, SendButton, CheckBox } from "../widgets.slint";
-import { Body, OptCard as Card, Dim, LinkButton, SendButton, CheckBox, RoundEdit as LineEdit } from "../widgets.slint";
+import { Body, OptCard as Card, Dim, LinkButton, SendButton, TabButton, CheckBox, RoundEdit as LineEdit } from "../widgets.slint";
+import { NeedButtons } from "../needs.slint";
 import { OptionsTranslationState } from "options_translation_state.slint";
 import { FormRow, Indented, ModelPicker, StatusText } from "options_translation_widgets.slint";
 
@@ -85,13 +86,15 @@ component LibreOnlineBlock inherits VerticalLayout {
         text: Texts.t("server");
     }
     ComboBox {
-        model: ["https://de.libretranslate.com  (preset, API key required)", "https://libretranslate.com  (official, API key required)", "Custom server …"];
+        // model: ["https://de.libretranslate.com  (preset, API key required)", "https://libretranslate.com  (official, API key required)", "Custom server …"];
+        model: ["https://de.libretranslate.com  (preset, API key required)", "https://libretranslate.com  (official, API key required)", "https://translate.adminforge.de  (adminforge, free, no API key)", "Custom server …"];
         current-index <=> OptionsTranslationState.online-server-index;
         selected => {
             OptionsTranslationState.online-server-chosen(self.current-index);
         }
     }
-    if OptionsTranslationState.online-server-index == 2: LineEdit {
+    // if OptionsTranslationState.online-server-index == 2: LineEdit {
+    if OptionsTranslationState.online-server-index == 3: LineEdit {
         text <=> OptionsTranslationState.libre-online-url;
         placeholder-text: "https://…";
         edited(text) => {
@@ -124,6 +127,10 @@ component CustomBlock inherits VerticalLayout {
         text: "⚠  " + Texts.t("tr_custom_python_missing");
         color: Theme.warn;
         wrap: word-wrap;
+    }
+    if OptionsTranslationState.custom-python-missing: NeedButtons {
+        key: "python";
+        show-name: false;
     }
     HorizontalLayout {
         alignment: start;
@@ -304,6 +311,27 @@ export component TrSettingsCard inherits Card {
     title: Texts.t("settings_folder");
     FormRow {
         label: Texts.t("tr_settings_for");
+        TabButton {
+            horizontal-stretch: 1;
+            preferred-width: 100px;
+            text: Texts.t("tr_tab_plain");
+            checked: !OptionsTranslationState.settings-ai;
+            clicked => {
+                OptionsTranslationState.settings-group-chosen(false);
+            }
+        }
+        TabButton {
+            horizontal-stretch: 1;
+            preferred-width: 100px;
+            text: Texts.t("tr_tab_ai");
+            checked: OptionsTranslationState.settings-ai;
+            clicked => {
+                OptionsTranslationState.settings-group-chosen(true);
+            }
+        }
+    }
+    FormRow {
+        label: Texts.t("tr_via");
         ComboBox {
             horizontal-stretch: 1;
             model: OptionsTranslationState.settings-methods;

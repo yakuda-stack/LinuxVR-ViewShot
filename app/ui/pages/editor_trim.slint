@@ -2,6 +2,7 @@ import { ComboBox } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Texts } from "../texts.slint";
 import { Card, Dim, Body, LinkButton, SendButton, CheckBox } from "../widgets.slint";
+import { NeedButtons, NeedsState } from "../needs.slint";
 import { EditorTrimState, TrimClip } from "editor_trim_state.slint";
 import { TimeField, TrimTimeline, ClipRow } from "editor_trim_parts.slint";
 
@@ -172,6 +173,9 @@ export component EditorTrim inherits VerticalLayout {
                 text: EditorTrimState.status;
                 vertical-alignment: center;
             }
+        }
+        if NeedsState.ffmpeg: NeedButtons {
+            key: "ffmpeg";
         }
     }
 }

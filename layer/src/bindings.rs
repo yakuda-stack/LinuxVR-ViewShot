@@ -72,6 +72,8 @@ pub const PROFILES: &[(&str, HandPaths, HandPaths)] = &[
     ("/interaction_profiles/oculus/touch_controller", TOUCH_LEFT, TOUCH_RIGHT),
     ("/interaction_profiles/meta/touch_pro_controller", TOUCH_LEFT, TOUCH_RIGHT),
     ("/interaction_profiles/meta/touch_plus_controller", TOUCH_LEFT, TOUCH_RIGHT),
+    ("/interaction_profiles/meta/touch_controller_plus", TOUCH_LEFT, TOUCH_RIGHT),
+    ("/interaction_profiles/facebook/touch_controller_pro", TOUCH_LEFT, TOUCH_RIGHT),
     ("/interaction_profiles/bytedance/pico4_controller", TOUCH_LEFT, TOUCH_RIGHT),
     ("/interaction_profiles/bytedance/pico4s_controller", TOUCH_LEFT, TOUCH_RIGHT),
     ("/interaction_profiles/bytedance/pico_neo3_controller", TOUCH_LEFT, TOUCH_RIGHT),

@@ -10,7 +10,6 @@ use viewshot_core::settings::Cfg;
 use viewshot_core::tr::{self as trn, llm, PhotoResult};
 use viewshot_core::{actions, ocr, output, paths, qr};
 
-const OCR_INSTALL_HINT: &str = "pip install rapidocr onnxruntime";
 
 fn strings(list: &[String]) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(list.iter().map(SharedString::from).collect::<Vec<_>>()))
@@ -384,7 +383,7 @@ impl Main {
         }
         let Some(photo) = photo else { return };
         if !ocr_available() {
-            self.set_status(self.t_args("ocr_missing", &[("cmd", OCR_INSTALL_HINT)]));
+            self.set_status(self.t("ocr_missing"));
             self.state(|s| s.set_translate_enabled(false));
             return;
         }

@@ -179,7 +179,9 @@ if [[ -n "${VIEWSHOT_NO_OCR:-}" ]]; then
 else
     step "Lade die Texterkennung / downloading text recognition (≈ 35 MB)"
     OCR_ARGS=()
-    if ls /usr/lib/libonnxruntime.so* /usr/lib64/libonnxruntime.so* /usr/lib/x86_64-linux-gnu/libonnxruntime.so* >/dev/null 2>&1; then
+    ORT_VER="$(ls /usr/lib/libonnxruntime.so.* /usr/lib64/libonnxruntime.so.* /usr/lib/x86_64-linux-gnu/libonnxruntime.so.* 2>/dev/null \
+        | sed -nE 's/.*\.so\.([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' | sort -V | tail -1 || true)"
+    if [[ -n "$ORT_VER" && "$(printf '%s\n1.22.0\n' "$ORT_VER" | sort -V | head -1)" == "1.22.0" ]]; then
         OCR_ARGS=(--models-only)
     fi
     if bash "$APP_DIR/scripts/fetch_ocr.sh" "$OCR_DIR" "${OCR_ARGS[@]}"; then

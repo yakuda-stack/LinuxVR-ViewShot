@@ -11,3 +11,7 @@ pub fn setup(window: &AppWindow) {
     vr::setup(window);
     translation::setup(window);
 }
+
+pub fn needs_changed(window: &AppWindow) {
+    translation::needs_changed(window);
+}

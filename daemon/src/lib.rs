@@ -10,6 +10,7 @@ pub mod i18n;
 pub mod imgops;
 pub mod layer_install;
 pub mod log;
+pub mod needs;
 pub mod ocr;
 pub mod output;
 pub mod overlay;

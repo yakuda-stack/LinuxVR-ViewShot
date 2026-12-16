@@ -172,6 +172,22 @@ pub fn layer_file() -> PathBuf {
     crate::paths::config_dir().join("layer.json")
 }
 
+pub const NEW_INSTALL: [(&str, &str); 4] = [
+    ("tr_method", "libre_online"),
+    ("tr_libre_online_url", "https://translate.adminforge.de"),
+    ("tr_route", "auto"),
+    ("tr_classify", "rules"),
+];
+
+pub fn seed_new_install(file: &Path) -> std::io::Result<bool> {
+    if file.exists() {
+        return Ok(false);
+    }
+    let values: Vec<(&str, Value)> = NEW_INSTALL.iter().map(|(k, v)| (*k, Value::from(*v))).collect();
+    update_file(file, &values)?;
+    Ok(true)
+}
+
 pub fn load_ui() -> Cfg {
     Cfg::with_defaults(UI_DEFAULTS, Some(&ui_file()))
 }
@@ -225,6 +241,25 @@ mod tests {
         update_file(&f, &[("tr_target", Value::from("en"))]).unwrap();
         let text = std::fs::read_to_string(&f).unwrap();
         assert!(text.contains("\"extra\"") && text.contains("\"en\""));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn new_install_starts_with_libretranslate_online() {
+        let dir = std::env::temp_dir().join(format!("vs-seed-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let f = dir.join("ui.json");
+        assert!(seed_new_install(&f).unwrap());
+        let c = Cfg::with_defaults(UI_DEFAULTS, Some(&f));
+        assert_eq!(c.s("tr_method"), "libre_online");
+        assert!(crate::tr::is_configured("libre_online", &c));
+        assert_eq!(crate::tr::route_mode(&c), "manual");
+        assert!(!crate::tr::has_tasks(&c));
+        let ai = c.with(&[("tr_method", "llm_claude")]);
+        assert_eq!((crate::tr::route_mode(&ai), crate::tr::classify_mode(&ai)), ("auto", "rules"));
+        std::fs::write(&f, r#"{"language": "en"}"#).unwrap();
+        assert!(!seed_new_install(&f).unwrap());
+        assert_eq!(Cfg::with_defaults(UI_DEFAULTS, Some(&f)).s("tr_method"), "lingva");
         std::fs::remove_dir_all(&dir).ok();
     }
 

@@ -1,5 +1,6 @@
 import { ComboBox, LineEdit } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
+import { NeedButtons, NeedsState } from "../needs.slint";
 import { Texts } from "../texts.slint";
 import { Card, Dim, Body, LinkButton, SendButton, CheckBox } from "../widgets.slint";
 import { EditorMemeState, MemePick, MemeSwatch } from "editor_meme_state.slint";
@@ -389,6 +390,9 @@ export component EditorMeme inherits VerticalLayout {
                 vertical-alignment: center;
                 text: EditorMemeState.status;
             }
+        }
+        if NeedsState.ffmpeg: NeedButtons {
+            key: "ffmpeg";
         }
     }
 }

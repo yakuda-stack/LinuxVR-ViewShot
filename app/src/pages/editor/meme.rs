@@ -45,6 +45,14 @@ pub fn setup(window: &AppWindow) {
     connect(window);
 }
 
+pub fn needs_changed(window: &AppWindow) {
+    let st = window.global::<EditorMemeState>();
+    if st.get_status() == tr(window, "conv_no_ffmpeg").as_str() {
+        st.set_status("".into());
+    }
+    with(|m| m.sync(window));
+}
+
 fn connect(window: &AppWindow) {
     let st = window.global::<EditorMemeState>();
     macro_rules! on {

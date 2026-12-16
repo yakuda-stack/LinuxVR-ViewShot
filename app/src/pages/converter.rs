@@ -86,12 +86,15 @@ fn open_folder() {
     std::process::Command::new("xdg-open").arg(dir).spawn().ok();
 }
 
-fn sync_ffmpeg(window: &AppWindow) {
+pub fn sync_ffmpeg(window: &AppWindow) {
     let ok = convert::ffmpeg().is_some();
     let state = window.global::<ConverterState>();
     state.set_has_ffmpeg(ok);
+    let hint = crate::texts::t("conv_no_ffmpeg", &lang(window));
     if !ok {
-        state.set_convert_status(crate::texts::t("conv_no_ffmpeg", &lang(window)).into());
+        state.set_convert_status(hint.into());
+    } else if state.get_convert_status() == hint.as_str() {
+        state.set_convert_status("".into());
     }
 }
 

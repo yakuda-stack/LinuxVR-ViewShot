@@ -1,0 +1,147 @@
+{
+  "need_card": {
+    "de": "🧩  Zusatzprogramme",
+    "en": "🧩  Helper programs",
+    "fr": "🧩  Programmes complémentaires"
+  },
+  "need_card_hint": {
+    "de": "Diese Programme nutzt ViewShot mit. Fehlt etwas, kannst du es hier direkt installieren.",
+    "en": "ViewShot uses these programs. If something is missing, you can install it right here.",
+    "fr": "ViewShot utilise ces programmes. S'il manque quelque chose, tu peux l'installer ici."
+  },
+  "need_install": {
+    "de": "⬇  Installieren",
+    "en": "⬇  Install",
+    "fr": "⬇  Installer"
+  },
+  "need_install_all": {
+    "de": "⬇  Alles Fehlende installieren",
+    "en": "⬇  Install everything missing",
+    "fr": "⬇  Installer tout ce qui manque"
+  },
+  "need_link": {
+    "de": "🔗  Webseite",
+    "en": "🔗  Website",
+    "fr": "🔗  Site web"
+  },
+  "need_recheck": {
+    "de": "↻  Neu prüfen",
+    "en": "↻  Check again",
+    "fr": "↻  Revérifier"
+  },
+  "need_later": {
+    "de": "Später",
+    "en": "Later",
+    "fr": "Plus tard"
+  },
+  "need_cancel": {
+    "de": "Abbrechen",
+    "en": "Cancel",
+    "fr": "Annuler"
+  },
+  "need_ask_title": {
+    "de": "Jetzt installieren?",
+    "en": "Install now?",
+    "fr": "Installer maintenant ?"
+  },
+  "need_ask_text": {
+    "de": "Es fehlt noch: {names}\n\nDas wird gemacht:\n{commands}\n\nFalls nötig, fragt dein System nach dem Passwort.",
+    "en": "Still missing: {names}\n\nThis will be done:\n{commands}\n\nYour system asks for your password if needed.",
+    "fr": "Il manque encore : {names}\n\nVoici ce qui sera fait :\n{commands}\n\nTon système demande ton mot de passe si nécessaire."
+  },
+  "need_manual_title": {
+    "de": "Bitte selbst installieren",
+    "en": "Please install it yourself",
+    "fr": "Merci de l'installer toi-même"
+  },
+  "need_manual_text": {
+    "de": "Das geht hier nicht automatisch. Gib diesen Befehl in ein Terminal ein:\n\n{commands}\n\nDanach in Optionen → General auf „Neu prüfen“ klicken.",
+    "en": "This can't be done automatically here. Run this command in a terminal:\n\n{commands}\n\nThen click “Check again” in Options → General.",
+    "fr": "Cela ne peut pas se faire automatiquement ici. Lance cette commande dans un terminal :\n\n{commands}\n\nClique ensuite sur « Revérifier » dans Options → General."
+  },
+  "need_busy": {
+    "de": "⏳ Installiere …",
+    "en": "⏳ Installing …",
+    "fr": "⏳ Installation …"
+  },
+  "need_terminal": {
+    "de": "⏳ Läuft im Terminal-Fenster …",
+    "en": "⏳ Running in the terminal window …",
+    "fr": "⏳ En cours dans la fenêtre du terminal …"
+  },
+  "need_done": {
+    "de": "✔ Fertig installiert",
+    "en": "✔ Installed",
+    "fr": "✔ Installé"
+  },
+  "need_cancelled": {
+    "de": "Abgebrochen, es wurde nichts installiert.",
+    "en": "Cancelled, nothing was installed.",
+    "fr": "Annulé, rien n'a été installé."
+  },
+  "need_failed": {
+    "de": "✘ Hat nicht geklappt: {error}",
+    "en": "✘ That didn't work: {error}",
+    "fr": "✘ Ça n'a pas marché : {error}"
+  },
+  "need_still": {
+    "de": "fehlt immer noch etwas",
+    "en": "something is still missing",
+    "fr": "il manque encore quelque chose"
+  },
+  "need_ocr": {
+    "de": "Texterkennung",
+    "en": "Text recognition",
+    "fr": "Reconnaissance de texte"
+  },
+  "need_ocr_why": {
+    "de": "liest den Text im Foto, nötig zum Übersetzen",
+    "en": "reads the text in the photo, needed for translation",
+    "fr": "lit le texte de la photo, nécessaire pour traduire"
+  },
+  "need_ffmpeg": {
+    "de": "ffmpeg",
+    "en": "ffmpeg",
+    "fr": "ffmpeg"
+  },
+  "need_ffmpeg_why": {
+    "de": "für Converter, Editor und Videos",
+    "en": "for the converter, editor and videos",
+    "fr": "pour le convertisseur, l'éditeur et les vidéos"
+  },
+  "need_stream": {
+    "de": "GStreamer + PipeWire",
+    "en": "GStreamer + PipeWire",
+    "fr": "GStreamer + PipeWire"
+  },
+  "need_stream_why": {
+    "de": "für das Desktop-GIF",
+    "en": "for the desktop GIF",
+    "fr": "pour le GIF du bureau"
+  },
+  "need_clipboard": {
+    "de": "Zwischenablage",
+    "en": "Clipboard",
+    "fr": "Presse-papiers"
+  },
+  "need_clipboard_why": {
+    "de": "zum Kopieren von Fotos und Text",
+    "en": "for copying photos and text",
+    "fr": "pour copier des photos et du texte"
+  },
+  "need_shot": {
+    "de": "Spectacle",
+    "en": "Spectacle",
+    "fr": "Spectacle"
+  },
+  "need_python": {
+    "de": "Python 3",
+    "en": "Python 3",
+    "fr": "Python 3"
+  },
+  "need_missing": {
+    "de": "⚠  {name} fehlt",
+    "en": "⚠  {name} is missing",
+    "fr": "⚠  Manquant : {name}"
+  }
+}

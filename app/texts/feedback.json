@@ -1,4 +1,14 @@
 {
+  "feedback_card": {
+    "de": "🐞  Feedback & Bugmeldungen",
+    "en": "🐞  Feedback & bug reports",
+    "fr": "🐞  Avis et signalements de bugs"
+  },
+  "feedback_card_hint": {
+    "de": "Etwas geht nicht oder du hast eine Idee? Schick es direkt aus der App.",
+    "en": "Something doesn't work or you have an idea? Send it right from the app.",
+    "fr": "Quelque chose ne marche pas ou tu as une idée ? Envoie-la directement depuis l'application."
+  },
   "feedback_btn": {
     "de": "💬  Feedback / Bug melden",
     "en": "💬  Send feedback / report a bug",

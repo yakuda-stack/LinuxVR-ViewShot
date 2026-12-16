@@ -9,6 +9,11 @@
     "en": "Service log",
     "fr": "Journal du service"
   },
+  "appearance_card": {
+    "de": "🎨  Design & Darstellung",
+    "en": "🎨  Theme & rendering",
+    "fr": "🎨  Thème et rendu"
+  },
   "renderer": {
     "de": "Darstellung",
     "en": "Rendering",
@@ -35,8 +40,63 @@
     "fr": "Actif après redémarrage"
   },
   "tr_custom_python_missing": {
-    "de": "python3 fehlt: Eine .py-Datei braucht Python 3 (Arch: sudo pacman -S python).",
-    "en": "python3 is missing: a .py file needs Python 3 (Arch: sudo pacman -S python).",
-    "fr": "python3 manque : un fichier .py a besoin de Python 3 (Arch : sudo pacman -S python)."
+    "de": "python3 fehlt: Eine .py-Datei braucht Python 3.",
+    "en": "python3 is missing: a .py file needs Python 3.",
+    "fr": "python3 manque : un fichier .py a besoin de Python 3."
+  },
+  "tr_task_none": {
+    "de": "✖ Keine",
+    "en": "✖ None",
+    "fr": "✖ Aucune"
+  },
+  "tr_task_none_hint": {
+    "de": "Ohne KI – diese Aufgabe wird übersprungen, es wird nur übersetzt.",
+    "en": "No AI – this task is skipped, the text is only translated.",
+    "fr": "Sans IA – cette tâche est ignorée, le texte est seulement traduit."
+  },
+  "tr_task_none_hint_translate": {
+    "de": "Ohne KI – übersetzt wird mit {service}.",
+    "en": "No AI – {service} translates.",
+    "fr": "Sans IA – la traduction se fait avec {service}."
+  },
+  "tr_tab_plain": {
+    "de": "🌐 Übersetzer",
+    "en": "🌐 Translators",
+    "fr": "🌐 Traducteurs"
+  },
+  "tr_tab_ai": {
+    "de": "🤖 KI",
+    "en": "🤖 AI",
+    "fr": "🤖 IA"
+  },
+  "tr_info_main": {
+    "de": "Main ist dein Standard-Dienst. Er macht alles, wofür unten „Wie Main“ steht.\n\nEmpfohlen: ein lokales Modell, das Bilder lesen kann, z. B. qwen3-vl:8b (Ollama).\n\nOhne lokale KI: LibreTranslate online, dann wird nur übersetzt.",
+    "en": "Main is your default service. It does everything that is set to “Same as main” below.\n\nRecommended: a local model that can read pictures, e.g. qwen3-vl:8b (Ollama).\n\nWithout a local AI: LibreTranslate online, which only translates.",
+    "fr": "Le service principal est ton service par défaut. Il fait tout ce qui est réglé sur « Comme le principal » ci-dessous.\n\nRecommandé : un modèle local qui sait lire les images, p. ex. qwen3-vl:8b (Ollama).\n\nSans IA locale : LibreTranslate en ligne, qui traduit seulement."
+  },
+  "tr_info_classify": {
+    "de": "Wer wählt bei Automatisch die Aufgabe für jedes Foto?\n\n⚡ Regeln: schnell und ohne KI. Fragen werden an Fragezeichen, Antwort-Optionen und Lücken erkannt. „Kontext erklären“ wählst du selbst.\n\n🧠 Main-KI: genauer, fragt aber bei fast jedem Foto die KI und braucht mehr Leistung.",
+    "en": "In automatic mode, who picks the task for each photo?\n\n⚡ Rules: fast and without AI. Questions are recognised by question marks, answer options and blanks. You pick “Explain context” yourself.\n\n🧠 Main AI: more accurate, but asks the AI for almost every photo and needs more performance.",
+    "fr": "En mode automatique, qui choisit la tâche pour chaque photo ?\n\n⚡ Règles : rapide et sans IA. Les questions sont reconnues aux points d'interrogation, aux options de réponse et aux trous. Tu choisis toi-même « Expliquer le contexte ».\n\n🧠 IA principale : plus précise, mais interroge l'IA pour presque chaque photo et demande plus de performances."
+  },
+  "tr_info_translate": {
+    "de": "Übersetzt den Text im Foto.\n\nEmpfohlen: ein lokales Modell, z. B. gemma3:12b (Ollama). Dann bleibt der Text auf deinem PC.\n\nOhne lokale KI: LibreTranslate online.",
+    "en": "Translates the text in the photo.\n\nRecommended: a local model, e.g. gemma3:12b (Ollama). The text then stays on your PC.\n\nWithout a local AI: LibreTranslate online.",
+    "fr": "Traduit le texte de la photo.\n\nRecommandé : un modèle local, p. ex. gemma3:12b (Ollama). Le texte reste alors sur ton PC.\n\nSans IA locale : LibreTranslate en ligne."
+  },
+  "tr_info_explain": {
+    "de": "Erklärt, worum es im Text geht, statt nur zu übersetzen.\n\nEmpfohlen: eine Online-KI, die ist hier besser als kleine lokale Modelle. ChatGPT reicht dafür, z. B. gpt-5.6-luna. Luna geht auch mit einem kostenlosen Konto (mit Limits).\n\nMit Abo: ein Modell aus deinem Abo.",
+    "en": "Explains what the text is about instead of only translating it.\n\nRecommended: an online AI, which is better at this than small local models. ChatGPT is enough, e.g. gpt-5.6-luna. Luna also works with a free account (with limits).\n\nWith a subscription: a model from your plan.",
+    "fr": "Explique de quoi parle le texte au lieu de seulement le traduire.\n\nRecommandé : une IA en ligne, meilleure ici que les petits modèles locaux. ChatGPT suffit, p. ex. gpt-5.6-luna. Luna marche aussi avec un compte gratuit (avec des limites).\n\nAvec un abonnement : un modèle de ton abonnement."
+  },
+  "tr_info_answer": {
+    "de": "Beantwortet Fragen im Foto, z. B. ein Quiz. Ist keine Frage drin, wird übersetzt.\n\nEmpfohlen: eine Online-KI, die ist hier besser als kleine lokale Modelle. ChatGPT reicht dafür, z. B. gpt-5.6-luna. Luna geht auch mit einem kostenlosen Konto (mit Limits).\n\nMit Abo: ein Modell aus deinem Abo.",
+    "en": "Answers questions in the photo, e.g. a quiz. If there is no question, the text is translated.\n\nRecommended: an online AI, which is better at this than small local models. ChatGPT is enough, e.g. gpt-5.6-luna. Luna also works with a free account (with limits).\n\nWith a subscription: a model from your plan.",
+    "fr": "Répond aux questions de la photo, p. ex. un quiz. S'il n'y a pas de question, le texte est traduit.\n\nRecommandé : une IA en ligne, meilleure ici que les petits modèles locaux. ChatGPT suffit, p. ex. gpt-5.6-luna. Luna marche aussi avec un compte gratuit (avec des limites).\n\nAvec un abonnement : un modèle de ton abonnement."
+  },
+  "tr_main_hidden_hint": {
+    "de": "⚡ Regeln brauchen keine Main-KI – jede Aufgabe unten nimmt ihren eigenen Dienst (✖ Keine = ohne KI).",
+    "en": "⚡ Rules need no main AI – each task below uses its own service (✖ None = no AI).",
+    "fr": "⚡ Les règles n'ont pas besoin d'IA principale – chaque tâche ci-dessous utilise son propre service (✖ Aucune = sans IA)."
   }
 }

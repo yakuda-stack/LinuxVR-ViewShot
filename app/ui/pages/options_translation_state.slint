@@ -6,6 +6,7 @@ export struct TrFavorite {
 
 export struct TrTask {
     label: string,
+    info: string,
     services: [string],
     service-index: int,
     has-model: bool,
@@ -22,6 +23,7 @@ export global OptionsTranslationState {
     in-out property <string> route-hint;
     in-out property <bool> show-classify;
     in-out property <int> classify-index;
+    in-out property <bool> main-visible: true;
     in-out property <[string]> main-methods;
     in-out property <int> main-index;
     in-out property <bool> main-has-model;
@@ -35,7 +37,7 @@ export global OptionsTranslationState {
     in-out property <string> privacy;
     in-out property <bool> auto-translate;
     in-out property <bool> ocr-ok;
-    in-out property <string> ocr-hint;
+    in-out property <bool> settings-ai;
     in-out property <[string]> settings-methods;
     in-out property <int> settings-index;
     in-out property <string> block;
@@ -87,6 +89,7 @@ export global OptionsTranslationState {
     callback source-chosen(int);
     callback target-chosen(int);
     callback auto-toggled(bool);
+    callback settings-group-chosen(bool);
     callback settings-chosen(int);
     callback text-edited(string, string);
     callback libre-check();

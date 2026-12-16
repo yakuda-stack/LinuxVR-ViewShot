@@ -2,9 +2,10 @@ import { ComboBox } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Texts } from "../texts.slint";
 // import { Body, Card, Dim, LinkButton, CheckBox } from "../widgets.slint";
-import { Body, OptCard as Card, Dim, LinkButton, CheckBox } from "../widgets.slint";
+import { Body, OptCard as Card, Dim, LinkButton, SendButton, CheckBox } from "../widgets.slint";
 import { OptionsGeneralState } from "options_general_state.slint";
 import { OutputCard, DaemonCard, FoldersCard } from "options_general_cards.slint";
+import { NeedsCard } from "../needs.slint";
 import { FeedbackState } from "options_general_feedback.slint";
 
 export { OptionsGeneralState }
@@ -182,9 +183,16 @@ component CommunityCard inherits Card {
             }
         }
     }
+}
+
+component FeedbackCard inherits Card {
+    title: Texts.t("feedback_card");
+    Dim {
+        text: Texts.t("feedback_card_hint");
+    }
     HorizontalLayout {
         alignment: start;
-        LinkButton {
+        SendButton {
             text: Texts.t("feedback_btn");
             clicked => {
                 FeedbackState.show();
@@ -210,9 +218,12 @@ component LanguageCard inherits Card {
     }
 }
 
-component ThemeCard inherits Card {
-    title: Texts.t("theme");
+component AppearanceCard inherits Card {
+    title: Texts.t("appearance_card");
     tour-id: "general";
+    Body {
+        text: Texts.t("theme");
+    }
     HorizontalLayout {
         spacing: 10px;
         alignment: start;
@@ -224,12 +235,8 @@ component ThemeCard inherits Card {
             }
         }
     }
-}
-
-component RendererCard inherits Card {
-    title: Texts.t("renderer");
-    Dim {
-        text: Texts.t("renderer_hint");
+    Body {
+        text: Texts.t("renderer");
     }
     HorizontalLayout {
         spacing: 10px;
@@ -241,6 +248,9 @@ component RendererCard inherits Card {
                 OptionsGeneralState.pick-renderer(mode);
             }
         }
+    }
+    Dim {
+        text: Texts.t("renderer_hint");
     }
     Text {
         text: "⟲  " + Texts.t("renderer_restart");
@@ -322,9 +332,10 @@ export component OptionsGeneral inherits VerticalLayout {
         OptionsGeneralState.refresh();
     }
     CommunityCard { }
+    FeedbackCard { }
     LanguageCard { }
-    ThemeCard { }
-    RendererCard { }
+    AppearanceCard { }
+    NeedsCard { }
     MainPageCard { }
     CleanupCard { }
     OutputCard { }

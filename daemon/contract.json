@@ -456,6 +456,11 @@
    "en": "— off (translate only)",
    "fr": "— désactivé (traduire seulement)"
   },
+  "tr_task_none": {
+   "de": "✖ Keine",
+   "en": "✖ None",
+   "fr": "✖ Aucune"
+  },
   "tr_model_best_translate": {
    "de": "⭐ Am besten zum Übersetzen",
    "en": "⭐ Best for translation",
@@ -1673,7 +1678,8 @@
         "type": "pick",
         "key": "tr_method",
         "label": "tr_main",
-        "store": "ui"
+        "store": "ui",
+        "when": "main"
        },
        {
         "type": "pick",
@@ -1804,6 +1810,7 @@
    "grok-build-0.1"
   ],
   "llm_vision": [
+   "qwen3-vl:8b",
    "qwen2.5vl:7b",
    "qwen2.5vl:3b",
    "gemma3:4b",

@@ -1,0 +1,109 @@
+import { Theme } from "theme.slint";
+import { Texts } from "texts.slint";
+import { OptCard as Card, Body, Dim, LinkButton, SendButton } from "widgets.slint";
+
+export struct NeedItem {
+    key: string,
+    name: string,
+    why: string,
+    missing: bool,
+}
+
+export global NeedsState {
+    in-out property <[NeedItem]> items;
+    in-out property <int> missing-count;
+    in-out property <bool> ocr;
+    in-out property <bool> ffmpeg;
+    in-out property <bool> stream;
+    in-out property <bool> busy;
+    in-out property <string> status;
+    callback install(string);
+    callback open-link(string);
+    callback recheck();
+}
+
+export component NeedButtons inherits VerticalLayout {
+    in property <string> key;
+    in property <bool> show-name: true;
+    in property <bool> show-status: true;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        if root.show-name: Text {
+            text: Texts.t1("need_missing", "name", Texts.t("need_" + root.key));
+            color: Theme.warn;
+            font-size: Theme.font;
+            vertical-alignment: center;
+        }
+        SendButton {
+            text: Texts.t("need_install");
+            enabled: !NeedsState.busy;
+            clicked => {
+                NeedsState.install(root.key);
+            }
+        }
+        LinkButton {
+            text: Texts.t("need_link");
+            clicked => {
+                NeedsState.open-link(root.key);
+            }
+        }
+    }
+    if root.show-status && NeedsState.status != "": Dim {
+        text: NeedsState.status;
+    }
+}
+
+export component NeedsCard inherits Card {
+    title: Texts.t("need_card");
+    Dim {
+        text: Texts.t("need_card_hint");
+    }
+    for item in NeedsState.items: HorizontalLayout {
+        spacing: 12px;
+        Text {
+            width: 18px;
+            text: item.missing ? "✘" : "✔";
+            color: item.missing ? Theme.bad : Theme.ok;
+            vertical-alignment: center;
+        }
+        Body {
+            width: 190px;
+            text: item.name;
+            vertical-alignment: center;
+        }
+        Dim {
+            horizontal-stretch: 1;
+            text: item.why;
+            vertical-alignment: center;
+        }
+        if item.missing: NeedButtons {
+            key: item.key;
+            show-name: false;
+            show-status: false;
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        if NeedsState.missing-count > 1: SendButton {
+            text: Texts.t("need_install_all");
+            enabled: !NeedsState.busy;
+            clicked => {
+                NeedsState.install("all");
+            }
+        }
+        LinkButton {
+            text: Texts.t("need_recheck");
+            enabled: !NeedsState.busy;
+            clicked => {
+                NeedsState.recheck();
+            }
+        }
+        Body {
+            horizontal-stretch: 1;
+            text: NeedsState.status;
+            vertical-alignment: center;
+        }
+    }
+}

@@ -1,7 +1,7 @@
 use crate::pages::{main_page, options::general};
 use crate::prompt::{self, INFO, QUESTION};
 use crate::ui::{AppWindow, MainState, Nav, OptionsState, Texts};
-use crate::{texts, tour};
+use crate::{needs, texts, tour};
 use slint::ComponentHandle;
 use viewshot_core::{paths, settings, sort_folder};
 
@@ -35,7 +35,7 @@ pub fn run(window: &AppWindow) {
         if main_page::needs_install() {
             install_step(w);
         } else {
-            tour_step(w);
+            needs_step(w);
         }
     });
 }
@@ -49,8 +49,16 @@ fn install_step(window: &AppWindow) {
             w.global::<Nav>().set_page(MAIN_PAGE);
             w.global::<MainState>().invoke_install();
         }
-        tour_step(w);
+        needs_step(w);
     });
+}
+
+fn needs_step(window: &AppWindow) {
+    if needs::missing_now(window) {
+        needs::ask_missing(window, tour_step);
+    } else {
+        tour_step(window);
+    }
 }
 
 fn tour_step(window: &AppWindow) {

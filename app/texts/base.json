@@ -170,9 +170,9 @@
   "fr": "Communauté"
  },
  "community_hint": {
-  "de": "Fragen, Ideen und Fehlermeldungen gerne auf Discord.",
-  "en": "Questions, ideas and bug reports are welcome on Discord.",
-  "fr": "Questions, idées et signalements de bugs sont les bienvenus sur Discord."
+  "de": "Fragen und Austausch gerne auf Discord.",
+  "en": "Questions and chat are welcome on Discord.",
+  "fr": "Questions et discussions sont les bienvenues sur Discord."
  },
  "conv_already_small": {
   "de": "{n} war(en) schon klein genug",
@@ -245,9 +245,9 @@
   "fr": "Au maximum (depuis le début)"
  },
  "conv_no_ffmpeg": {
-  "de": "ffmpeg fehlt – installieren mit:  sudo pacman -S ffmpeg",
-  "en": "ffmpeg is missing – install it with:  sudo pacman -S ffmpeg",
-  "fr": "ffmpeg manquant – installer avec :  sudo pacman -S ffmpeg"
+  "de": "ffmpeg fehlt.",
+  "en": "ffmpeg is missing.",
+  "fr": "ffmpeg est manquant."
  },
  "conv_no_gifs": {
   "de": "Noch keine GIFs gewählt",
@@ -1680,9 +1680,9 @@
   "fr": "Tape ou corrige le texte ici …"
  },
  "ocr_missing": {
-  "de": "Texterkennung fehlt – installieren mit:  {cmd}",
-  "en": "Text recognition missing – install with:  {cmd}",
-  "fr": "Reconnaissance de texte manquante – installer avec :  {cmd}"
+  "de": "Texterkennung fehlt – ohne sie kann kein Text übersetzt werden.",
+  "en": "Text recognition is missing – without it no text can be translated.",
+  "fr": "Reconnaissance de texte manquante – sans elle, aucun texte ne peut être traduit."
  },
  "ocr_ok": {
   "de": "✔ Texterkennung (RapidOCR) ist installiert",
@@ -2970,9 +2970,9 @@
   "fr": "npm manque – le bouton l'installe aussi ({cmd})"
  },
  "tr_online_info": {
-  "de": "Öffentlicher LibreTranslate-Server – nichts zu installieren. de.libretranslate.com ist die Vorlage (verlangt inzwischen einen Key); unter „Custom server …“ kannst du jede eigene Adresse eintragen.",
-  "en": "Public LibreTranslate server – nothing to install. de.libretranslate.com is the preset (now requires a key); use “Custom server …” for any address of your own.",
-  "fr": "Serveur LibreTranslate public – rien à installer. de.libretranslate.com est préréglé (demande maintenant une clé) ; utilise « Serveur perso … » pour n'importe quelle adresse."
+  "de": "Öffentlicher LibreTranslate-Server – nichts zu installieren. translate.adminforge.de geht ohne Key, die beiden libretranslate.com-Server verlangen einen; unter „Custom server …“ kannst du jede eigene Adresse eintragen.",
+  "en": "Public LibreTranslate server – nothing to install. translate.adminforge.de works without a key, both libretranslate.com servers require one; use “Custom server …” for any address of your own.",
+  "fr": "Serveur LibreTranslate public – rien à installer. translate.adminforge.de fonctionne sans clé, les deux serveurs libretranslate.com en demandent une ; utilise « Serveur perso … » pour n'importe quelle adresse."
  },
  "tr_only_configured": {
   "de": "Auf der Main-Seite stehen nur Dienste, die eingerichtet sind (Key eingetragen / Programm installiert).",
@@ -3040,9 +3040,9 @@
   "fr": "Tu choisis la tâche sur la page d'accueil / dans le panneau VR – chaque tâche utilise toujours son IA. Rien ne change tout seul."
  },
  "tr_route_hint_noai": {
-  "de": "✋ Manuell – ein Übersetzer wie LibreTranslate kann nicht entscheiden, was im Foto ist. Für Automatisch eine KI als Main wählen.",
-  "en": "✋ Manual – a translator like LibreTranslate can't decide what's in the photo. Pick an AI as main for automatic.",
-  "fr": "✋ Manuel – un traducteur comme LibreTranslate ne peut pas décider ce qu'il y a sur la photo. Choisis une IA comme principale pour l'automatique."
+  "de": "Automatisch geht nur mit einer KI als Main. Ein Übersetzer wie LibreTranslate kann nur übersetzen, aber nichts erklären und keine Fragen beantworten.",
+  "en": "Automatic only works with an AI as main. A translator like LibreTranslate can only translate, not explain or answer questions.",
+  "fr": "Le mode automatique ne fonctionne qu'avec une IA comme service principal. Un traducteur comme LibreTranslate peut seulement traduire, pas expliquer ni répondre aux questions."
  },
  "tr_route_manual": {
   "de": "✋ Manuell",

@@ -35,12 +35,28 @@ pub const MANAGERS: [Manager; 4] = [
     },
 ];
 
-pub const NAMES: [(&str, &str, &str); 5] = [
+pub const NAMES: [(&str, &str, &str); 21] = [
     ("dnf", "npm", "nodejs-npm"),
     ("dnf", "python-jeepney", "python3-jeepney"),
     ("apt-get", "python-jeepney", "python3-jeepney"),
     ("zypper", "python-jeepney", "python3-jeepney"),
     ("apt-get", "spectacle", "kde-spectacle"),
+    ("dnf", "ffmpeg", "ffmpeg-free"),
+    ("dnf", "gstreamer", "gstreamer1"),
+    ("dnf", "gst-plugin-pipewire", "pipewire-gstreamer"),
+    ("dnf", "gst-plugins-base", "gstreamer1-plugins-base"),
+    ("dnf", "gst-plugins-good", "gstreamer1-plugins-good"),
+    ("dnf", "python", "python3"),
+    ("apt-get", "gstreamer", "gstreamer1.0-tools"),
+    ("apt-get", "gst-plugin-pipewire", "gstreamer1.0-pipewire"),
+    ("apt-get", "gst-plugins-base", "gstreamer1.0-plugins-base"),
+    ("apt-get", "gst-plugins-good", "gstreamer1.0-plugins-good"),
+    ("apt-get", "python", "python3"),
+    ("zypper", "gstreamer", "gstreamer-utils"),
+    ("zypper", "gst-plugin-pipewire", "gstreamer-plugin-pipewire"),
+    ("zypper", "gst-plugins-base", "gstreamer-plugins-base"),
+    ("zypper", "gst-plugins-good", "gstreamer-plugins-good"),
+    ("zypper", "python", "python3"),
 ];
 
 fn os_release_text(os_release: Option<&str>) -> Option<String> {
@@ -83,16 +99,35 @@ fn ostree() -> bool {
 }
 
 pub fn manual_command(package: &str, os_release: Option<&str>) -> String {
+    manual_packages(&[package], os_release)
+}
+
+pub fn manual_packages(packages: &[&str], os_release: Option<&str>) -> String {
+    let Some(m) = manager(os_release) else { return packages.join(" ") };
+    let names = packages.iter().map(|p| package_name(m.binary, p)).collect::<Vec<_>>().join(" ");
     if os_release.is_none() && ostree() {
-        return format!("rpm-ostree install {package}   (+ Neustart / reboot)");
+        return format!("rpm-ostree install {names}   (+ Neustart / reboot)");
     }
-    match manager(os_release) {
-        None => package.to_string(),
-        Some(m) => format!("sudo {} {}", m.short, package_name(m.binary, package)),
+    format!("sudo {} {names}", m.short)
+}
+
+pub fn terminal_command(packages: &[&str], os_release: Option<&str>) -> Option<Vec<String>> {
+    if ostree() {
+        return None;
     }
+    let m = manager(os_release)?;
+    which(m.binary)?;
+    let mut cmd = vec!["sudo".to_string(), m.binary.to_string()];
+    cmd.extend(m.install.iter().filter(|a| **a != "--noconfirm").map(|a| a.to_string()));
+    cmd.extend(packages.iter().map(|p| package_name(m.binary, p)));
+    Some(cmd)
 }
 
 pub fn install_command(package: &str, os_release: Option<&str>) -> Option<Vec<String>> {
+    install_packages(&[package], os_release)
+}
+
+pub fn install_packages(packages: &[&str], os_release: Option<&str>) -> Option<Vec<String>> {
     let pkexec = which("pkexec")?;
     if ostree() {
         return None;
@@ -101,7 +136,7 @@ pub fn install_command(package: &str, os_release: Option<&str>) -> Option<Vec<St
     let exe = which(m.binary)?;
     let mut cmd = vec![pkexec.to_string_lossy().into_owned(), exe.to_string_lossy().into_owned()];
     cmd.extend(m.install.iter().map(|a| a.to_string()));
-    cmd.push(package_name(m.binary, package));
+    cmd.extend(packages.iter().map(|p| package_name(m.binary, p)));
     Some(cmd)
 }
 
@@ -124,5 +159,19 @@ mod tests {
         assert_eq!(manual_command("python-jeepney", Some(NOBARA)), "sudo dnf install python3-jeepney");
         assert_eq!(manual_command("spectacle", Some(MINT)), "sudo apt install kde-spectacle");
         assert_eq!(package_name("pacman", "npm"), "npm");
+        let gif = ["gstreamer", "gst-plugin-pipewire", "gst-plugins-good", "ffmpeg"];
+        assert_eq!(manual_packages(&["onnxruntime-cpu"], Some(CACHY)), "sudo pacman -S onnxruntime-cpu");
+        assert_eq!(
+            manual_packages(&gif, Some(NOBARA)),
+            "sudo dnf install gstreamer1 pipewire-gstreamer gstreamer1-plugins-good ffmpeg-free"
+        );
+        assert_eq!(
+            manual_packages(&gif, Some(MINT)),
+            "sudo apt install gstreamer1.0-tools gstreamer1.0-pipewire gstreamer1.0-plugins-good ffmpeg"
+        );
+        assert_eq!(
+            manual_packages(&gif, Some(SUSE)),
+            "sudo zypper install gstreamer-utils gstreamer-plugin-pipewire gstreamer-plugins-good ffmpeg"
+        );
     }
 }

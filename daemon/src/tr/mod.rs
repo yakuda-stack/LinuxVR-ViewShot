@@ -18,6 +18,7 @@ use std::sync::Mutex;
 
 pub const ROUTE_AUTO: &str = "auto";
 pub const ROUTE_MANUAL: &str = "manual";
+pub const TASK_NONE: &str = "none";
 
 /// Reihenfolge wie im Dropdown der App
 pub const METHODS: [&str; 12] = [
@@ -69,12 +70,31 @@ pub fn task_method(cfg: &Cfg, mode: &str) -> String {
     if mode == MODE_TRANSLATE {
         // 🌐 Übersetzen: eigener Dienst (jeder Übersetzer oder jede KI), "" = wie Main
         let t = cfg.s(llm::TRANSLATE_KEY);
+        if t == TASK_NONE {
+            return plain_method(cfg);
+        }
         return if t.is_empty() { main } else { t };
     }
     let Some((_, key)) = TASK_KEYS.iter().find(|(m, _)| *m == mode) else { return main };
     let m = cfg.s(key);
+    if m == TASK_NONE {
+        return String::new();
+    }
     let method = if m.is_empty() { main } else { m };
     if is_llm(&method) { method } else { String::new() }
+}
+
+pub fn plain_method(cfg: &Cfg) -> String {
+    let main = cfg.s("tr_method");
+    if is_llm(&main) { services::LINGVA.to_string() } else { main }
+}
+
+pub fn translate_without_ai(cfg: &Cfg) -> bool {
+    cfg.s(llm::TRANSLATE_KEY) == TASK_NONE
+}
+
+pub fn fallback_method(cfg: &Cfg) -> String {
+    if main_hidden(cfg) || translate_without_ai(cfg) { task_method(cfg, MODE_TRANSLATE) } else { cfg.s("tr_method") }
 }
 
 /// Dienste, die laut Einstellung dran sein dürfen (alles andere = Ersatz wie Lingva)
@@ -139,6 +159,15 @@ pub fn classify_mode(cfg: &Cfg) -> &'static str {
     if cfg.s("tr_classify") == CLASSIFY_AI { CLASSIFY_AI } else { CLASSIFY_RULES }
 }
 
+pub fn main_hidden(cfg: &Cfg) -> bool {
+    route_mode(cfg) == ROUTE_AUTO && classify_mode(cfg) == CLASSIFY_RULES
+}
+
+pub fn shown_task_choice(cfg: &Cfg, key: &str) -> String {
+    let value = cfg.s(key);
+    if value.is_empty() && main_hidden(cfg) { cfg.s("tr_method") } else { value }
+}
+
 pub trait Progress {
     fn step(&self, step: &str, arg: &str);
 }
@@ -189,7 +218,8 @@ pub fn route(cfg: &Cfg, text: &str, image: Option<&Path>, log: &mut Vec<String>,
         method = task_method(cfg, MODE_TRANSLATE);
         mode = MODE_TRANSLATE.into();
     }
-    let main = cfg.s("tr_method");
+    // let main = cfg.s("tr_method");
+    let main = fallback_method(cfg);
     if mode == MODE_TRANSLATE
         && method != main
         && (!is_configured(&method, cfg) || (text.trim().is_empty() && method != llm::VISION))
@@ -237,15 +267,26 @@ pub struct Done {
     pub task: String,
 }
 
+pub fn try_order(cfg: &Cfg, routed: &str) -> Vec<String> {
+    let main = fallback_method(cfg);
+    let mut ch = chain(routed);
+    if !ch.contains(&main) {
+        ch.insert(1, main);
+    }
+    ch
+}
+
 /// Übersetzen mit Weiche + Ersatz-Kette (Lingva, Google). Fehlertexte landen in `log`.
 pub fn translate_text_used(text: &str, cfg: &Cfg, log: &mut Vec<String>, progress: &dyn Progress, image: Option<&Path>) -> Option<Done> {
-    let main = cfg.s("tr_method");
+    // let main = cfg.s("tr_method");
+    let order_cfg = cfg.clone();
     let mut cfg = route(cfg, text, image, log, progress);
     let routed = cfg.s("tr_method");
-    let mut ch = chain(&routed);
-    if !ch.contains(&main) {
-        ch.insert(1, main.clone());
-    }
+    // let mut ch = chain(&routed);
+    // if !ch.contains(&main) {
+    //     ch.insert(1, main.clone());
+    // }
+    let ch = try_order(&order_cfg, &routed);
     for method in ch {
         if method != routed {
             cfg.set("tr_llm_mode", MODE_TRANSLATE);
@@ -521,6 +562,53 @@ mod tests {
         assert_eq!(photo_task_cfg(&mut c, "a.png").0.s("tr_llm_mode"), "explain");
         assert_eq!(photo_task_cfg(&mut c, "b.png").0.s("tr_llm_mode"), "explain");
         assert_eq!(photo_task_cfg(&mut c, "c.png").0.s("tr_llm_mode"), "auto");
+    }
+
+    #[test]
+    fn none_skips_ai_tasks() {
+        let quiet = |_: &str, _: &str| {};
+        let c = cfg(&[("tr_method", llm::CLAUDE), ("tr_explain_method", TASK_NONE), ("tr_answer_method", TASK_NONE)]);
+        assert!(task_method(&c, MODE_ANSWER).is_empty() && task_method(&c, llm::MODE_EXPLAIN).is_empty());
+        assert!(!has_tasks(&c));
+        let manual = c.with(&[("tr_route", ROUTE_MANUAL), ("tr_llm_mode", MODE_ANSWER)]);
+        let out = route(&manual, "Welches Tier?\nHund\nKatze", None, &mut Vec::new(), &quiet);
+        assert_eq!((out.s("tr_llm_mode").as_str(), out.s("tr_method").as_str()), (MODE_TRANSLATE, llm::CLAUDE));
+        let auto = c.with(&[("tr_llm_mode", MODE_AUTO), ("tr_classify", CLASSIFY_AI)]);
+        let steps = std::cell::RefCell::new(Vec::new());
+        let track = |s: &str, a: &str| steps.borrow_mut().push(format!("{s}:{a}"));
+        let out = route(&auto, "Welches Tier?\nHund\nKatze", None, &mut Vec::new(), &track);
+        assert_eq!(out.s("tr_llm_mode"), MODE_TRANSLATE);
+        assert!(!steps.borrow().iter().any(|s| s.starts_with("classify")));
+    }
+
+    #[test]
+    fn none_everywhere_with_rules_never_calls_ai() {
+        let quiet = |_: &str, _: &str| {};
+        let c = cfg(&[("tr_method", llm::VISION), ("tr_classify", CLASSIFY_RULES), ("tr_llm_mode", MODE_AUTO),
+                      ("tr_translate_method", TASK_NONE), ("tr_explain_method", TASK_NONE), ("tr_answer_method", TASK_NONE)]);
+        assert!(main_hidden(&c) && translate_without_ai(&c));
+        for text in ["Welches Tier?\nHund\nKatze", "Willkommen im Hotel"] {
+            let out = route(&c, text, None, &mut Vec::new(), &quiet);
+            assert_eq!((out.s("tr_llm_mode").as_str(), out.s("tr_method").as_str()), (MODE_TRANSLATE, services::LINGVA));
+            assert!(try_order(&c, &out.s("tr_method")).iter().all(|m| !is_llm(m)));
+        }
+        assert_eq!(key(&c), "llm_vision@qwen2.5vl:7b#translate=lingva|auto|de");
+        let plain = cfg(&[("tr_method", services::DEEPL), ("tr_translate_method", TASK_NONE)]);
+        assert_eq!(task_method(&plain, MODE_TRANSLATE), services::DEEPL);
+    }
+
+    #[test]
+    fn rules_hide_main_and_fall_back_to_translate_task() {
+        let c = cfg(&[("tr_method", llm::CLAUDE), ("tr_translate_method", services::GOOGLE)]);
+        assert!(main_hidden(&c));
+        assert!(!main_hidden(&c.with(&[("tr_classify", CLASSIFY_AI)])));
+        assert!(!main_hidden(&c.with(&[("tr_route", ROUTE_MANUAL)])));
+        assert!(!main_hidden(&cfg(&[("tr_method", services::LINGVA)])));
+        assert_eq!(shown_task_choice(&c, "tr_explain_method"), llm::CLAUDE);
+        assert_eq!(shown_task_choice(&c.with(&[("tr_explain_method", TASK_NONE)]), "tr_explain_method"), TASK_NONE);
+        assert_eq!(try_order(&c, llm::GEMINI), vec![llm::GEMINI, services::LINGVA, services::GOOGLE]);
+        let ai = c.with(&[("tr_classify", CLASSIFY_AI)]);
+        assert_eq!(try_order(&ai, llm::GEMINI), vec![llm::GEMINI, llm::CLAUDE, services::LINGVA, services::GOOGLE]);
     }
 
     #[test]

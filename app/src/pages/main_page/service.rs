@@ -112,9 +112,13 @@ fn systemctl(args: &[&str]) -> bool {
         .unwrap_or(false)
 }
 
+fn from_system(lib: &Path) -> bool {
+    lib.starts_with("/usr") && !lib.starts_with(ocr::SHARE_DIR)
+}
+
 fn copy_ocr() {
     let lib_dir = paths::lib_dir();
-    if let Some(lib) = ocr::find_onnxruntime().filter(|l| l.parent() != Some(lib_dir.as_path())) {
+    if let Some(lib) = ocr::find_onnxruntime().filter(|l| l.parent() != Some(lib_dir.as_path()) && !from_system(l)) {
         if let Some(name) = lib.file_name() {
             copy_if_changed(&lib, &lib_dir.join(name), 0o755);
         }

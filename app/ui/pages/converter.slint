@@ -2,6 +2,7 @@ import { ScrollView, ComboBox, SpinBox } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Texts } from "../texts.slint";
 import { PageTitle, Card, Dim, Body, LinkButton, SendButton, CheckBox } from "../widgets.slint";
+import { NeedButtons, NeedsState } from "../needs.slint";
 import { ConverterState } from "converter_state.slint";
 import { ConverterPicker } from "converter_picker.slint";
 
@@ -129,6 +130,9 @@ component VideoCard inherits Card {
         Status {
             text: ConverterState.convert-status;
         }
+    }
+    if NeedsState.ffmpeg: NeedButtons {
+        key: "ffmpeg";
     }
 }
 

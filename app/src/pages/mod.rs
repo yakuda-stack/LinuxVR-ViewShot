@@ -13,3 +13,10 @@ pub fn setup(window: &AppWindow) {
     editor::setup(window);
     options::setup(window);
 }
+
+pub fn needs_changed(window: &AppWindow) {
+    main_page::needs_changed();
+    converter::sync_ffmpeg(window);
+    editor::needs_changed(window);
+    options::needs_changed(window);
+}

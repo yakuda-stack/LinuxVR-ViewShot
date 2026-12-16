@@ -72,15 +72,74 @@ pub fn bundle_dirs() -> Vec<PathBuf> {
     bundle_dirs_from(exe.as_deref(), Path::new(SHARE_DIR))
 }
 
+pub const ORT_API: u32 = 22;
+
+pub fn is_library_name(name: &str) -> bool {
+    name.strip_prefix("libonnxruntime.so").is_some_and(|rest| {
+        rest.is_empty() || (rest.starts_with('.') && rest[1..].split('.').all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())))
+    })
+}
+
+#[repr(C)]
+struct ApiBase {
+    get_api: unsafe extern "C" fn(u32) -> *const std::ffi::c_void,
+    version: unsafe extern "C" fn() -> *const std::ffi::c_char,
+}
+
+pub fn version_ok(version: &str) -> bool {
+    let mut parts = version.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
+    let (major, minor) = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
+    major > 1 || (major == 1 && minor >= ORT_API)
+}
+
+fn loads(path: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(file) = std::ffi::CString::new(path.as_os_str().as_bytes()) else { return false };
+    unsafe {
+        let handle = libc::dlopen(file.as_ptr(), libc::RTLD_LAZY | libc::RTLD_LOCAL);
+        if handle.is_null() {
+            return false;
+        }
+        let symbol = libc::dlsym(handle, c"OrtGetApiBase".as_ptr());
+        if symbol.is_null() {
+            return false;
+        }
+        let get_base: unsafe extern "C" fn() -> *const ApiBase = std::mem::transmute(symbol);
+        let base = get_base();
+        if base.is_null() {
+            return false;
+        }
+        let version = ((*base).version)();
+        !version.is_null() && version_ok(&std::ffi::CStr::from_ptr(version).to_string_lossy())
+    }
+}
+
+pub fn usable(path: &Path) -> bool {
+    type Seen = std::collections::HashMap<(PathBuf, Option<std::time::SystemTime>), bool>;
+    static SEEN: std::sync::LazyLock<std::sync::Mutex<Seen>> = std::sync::LazyLock::new(Default::default);
+    let Ok(meta) = std::fs::metadata(path) else { return false };
+    let key = (path.to_path_buf(), meta.modified().ok());
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    if seen.get(&key) == Some(&true) {
+        return true;
+    }
+    let ok = loads(path);
+    if !ok && seen.get(&key).is_none() {
+        crate::log::line(&format!("onnxruntime nicht nutzbar: {}", path.display()));
+    }
+    seen.insert(key, ok);
+    ok
+}
+
 /// Wo liegt libonnxruntime.so? Zuerst unser Ordner (Installation kopiert sie dorthin),
 /// dann das System (Arch: onnxruntime-cpu) und Python-Pakete.
 pub fn find_onnxruntime() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("ORT_DYLIB_PATH") {
-        return Some(PathBuf::from(p));
+        return Some(PathBuf::from(p)).filter(|p| usable(p));
     }
     let mut dirs: Vec<PathBuf> = vec![crate::paths::lib_dir()];
     dirs.extend(bundle_dirs().iter().flat_map(|d| [d.join("lib"), d.clone()]));
-    dirs.extend(["/usr/lib", "/usr/lib64", "/usr/local/lib"].iter().map(PathBuf::from));
+    dirs.extend(["/usr/lib", "/usr/lib64", "/usr/lib/x86_64-linux-gnu", "/usr/local/lib"].iter().map(PathBuf::from));
     let home = dirs::home_dir().unwrap_or_default();
     for base in [home.join(".local/lib"), PathBuf::from("/usr/lib"), PathBuf::from("/usr/local/lib")] {
         if let Ok(rd) = std::fs::read_dir(&base) {
@@ -100,11 +159,11 @@ pub fn find_onnxruntime() -> Option<PathBuf> {
             .flatten()
             .map(|e| e.path())
             .filter(|p| {
-                p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("libonnxruntime.so"))
+                p.file_name().and_then(|n| n.to_str()).is_some_and(is_library_name)
             })
             .collect();
         found.sort();
-        if let Some(p) = found.pop() {
+        if let Some(p) = found.into_iter().rev().find(|p| usable(p)) {
             return Some(p);
         }
     }
@@ -729,6 +788,29 @@ mod tests {
         assert_eq!(bundle_dirs_from(Some(&exe), &system), vec![share.clone(), system.clone()]);
         assert_eq!(bundle_dirs_from(None, &share), vec![share.clone()]);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn only_real_library_names_and_versions() {
+        for name in ["libonnxruntime.so", "libonnxruntime.so.1", "libonnxruntime.so.1.29.0"] {
+            assert!(is_library_name(name), "{name}");
+        }
+        for name in ["libonnxruntime.so.1.29.0_bk", "libonnxruntime.so.bak", "libonnxruntime.so.1.29.0.new", "libonnxruntime.so.", "libonnxruntime_providers_shared.so"] {
+            assert!(!is_library_name(name), "{name}");
+        }
+        assert!(version_ok("1.22.0") && version_ok("1.29.0") && version_ok("2.0.0"));
+        assert!(!version_ok("1.21.1") && !version_ok("") && !version_ok("x"));
+    }
+
+    #[test]
+    fn broken_library_is_not_usable() {
+        let file = std::env::temp_dir().join(format!("libonnxruntime-{}.so", std::process::id()));
+        std::fs::write(&file, b"kaputt").unwrap();
+        assert!(!usable(&file) && !usable(Path::new("/does/not/exist.so")));
+        std::fs::remove_file(&file).ok();
+        if let Some(real) = std::env::var_os("VIEWSHOT_TEST_ORT") {
+            assert!(usable(Path::new(&real)));
+        }
     }
 
     #[test]

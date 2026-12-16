@@ -38,6 +38,17 @@ fn refresh(w: &AppWindow) {
     TRIM.with_borrow(|trim| view::sync(w, trim));
 }
 
+pub fn needs_changed(w: &AppWindow) {
+    let hint = t("conv_no_ffmpeg", &lang(w));
+    with(|trim| {
+        trim.ffmpeg = viewshot_core::convert::ffmpeg().is_some();
+        if trim.ffmpeg && trim.status == hint {
+            trim.status.clear();
+        }
+    });
+    refresh(w);
+}
+
 fn on0(w: &AppWindow, f: impl Fn(&AppWindow) + 'static) -> impl Fn() + 'static {
     let weak = w.as_weak();
     move || {

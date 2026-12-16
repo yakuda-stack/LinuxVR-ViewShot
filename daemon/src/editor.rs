@@ -180,7 +180,9 @@ fn base(tool: &Path) -> Vec<String> {
 }
 
 fn mp4_tail() -> Vec<String> {
-    ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"].map(s).to_vec()
+    let mut tail = convert::h264_args(20);
+    tail.extend(["-pix_fmt", "yuv420p"].map(s));
+    tail
 }
 
 pub fn trim_command(tool: &Path, src: &Path, start: f64, end: f64, out: &Path) -> Vec<String> {

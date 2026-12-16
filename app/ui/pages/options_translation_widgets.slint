@@ -3,7 +3,7 @@ import { ComboBox } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Texts } from "../texts.slint";
 // import { Body, LinkButton } from "../widgets.slint";
-import { Body, LinkButton, RoundEdit as LineEdit } from "../widgets.slint";
+import { Body, LinkButton, TipBox, RoundEdit as LineEdit } from "../widgets.slint";
 
 export component StatusText inherits Text {
     in property <int> kind;
@@ -13,14 +13,48 @@ export component StatusText inherits Text {
     vertical-alignment: center;
 }
 
+export component InfoTip inherits VerticalLayout {
+    in property <string> text;
+    alignment: center;
+    Rectangle {
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: area.has-hover ? Theme.accent : Theme.border;
+        background: area.has-hover ? Theme.button-hover : Theme.button;
+        Text {
+            text: "i";
+            color: Theme.text;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        area := TouchArea { }
+        Tooltip {
+            TipBox {
+                text: root.text;
+            }
+        }
+    }
+}
+
 export component FormRow inherits HorizontalLayout {
     in property <string> label;
+    in property <string> info;
     in property <length> label-width: 200px;
     spacing: 12px;
-    Body {
-        text: root.label;
+    HorizontalLayout {
         width: root.label-width;
-        vertical-alignment: center;
+        spacing: 6px;
+        Body {
+            horizontal-stretch: 1;
+            text: root.label;
+            vertical-alignment: center;
+        }
+        if root.info != "": InfoTip {
+            text: root.info;
+        }
     }
     @children
 }

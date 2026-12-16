@@ -3,11 +3,11 @@ use viewshot_core::settings::Cfg;
 use viewshot_core::tr::{self, llm, services, ROUTE_AUTO, ROUTE_MANUAL};
 
 pub const KEEP_ALIVE: [&str; 7] = ["0", "30s", "2m", "5m", "10m", "30m", "-1"];
-pub const LIBRE_ONLINE_PRESETS: [&str; 2] = ["", "https://libretranslate.com"];
+// pub const LIBRE_ONLINE_PRESETS: [&str; 2] = ["", "https://libretranslate.com"];
+pub const LIBRE_ONLINE_PRESETS: [&str; 3] = ["", "https://libretranslate.com", "https://translate.adminforge.de"];
 pub const CUSTOM_EXAMPLE: &str = "ollama run llama3.2 {prompt}";
 // pub const LIBRE_EXAMPLE: &str = "# Example: a LibreTranslate server (local or hosted).\n# {text} {source} {target} are filled in by the app.\ncurl -X POST -H \"Content-Type: application/json\" \\\n  -d '{\"q\": \"{text}\", \"source\": \"{source}\", \"target\": \"{target}\", \"format\": \"text\"}' \\\n  http://localhost:5000/translate\n";
 pub const LIBRE_EXAMPLE: &str = viewshot_core::tr::custom::LIBRE_EXAMPLE;
-pub const OCR_HINT: &str = "pip install rapidocr onnxruntime";
 pub const TASKS: [(&str, &str, &str); 3] = [
     (llm::MODE_TRANSLATE, llm::TRANSLATE_KEY, "tr_translate_model"),
     (llm::MODE_EXPLAIN, "tr_explain_method", "tr_explain_model"),
@@ -62,6 +62,18 @@ pub fn grouped(methods: &[String]) -> Vec<Entry> {
     out
 }
 
+pub fn settings_entries(ai: bool) -> Vec<Entry> {
+    all_methods().into_iter().filter(|m| llm::is_llm(m) == ai).map(Entry::Method).collect()
+}
+
+pub fn group_start(cfg: &Cfg, ai: bool) -> String {
+    [cfg.s("tr_method"), tr::task_method(cfg, llm::MODE_TRANSLATE)]
+        .into_iter()
+        .chain(all_methods())
+        .find(|m| !m.is_empty() && llm::is_llm(m) == ai)
+        .unwrap_or_default()
+}
+
 pub fn index_of(entries: &[Entry], method: &str) -> usize {
     entries
         .iter()
@@ -75,7 +87,12 @@ pub fn main_entries(cfg: &Cfg) -> Vec<Entry> {
 }
 
 pub fn task_entries(cfg: &Cfg, mode: &str, current: &str) -> Vec<Entry> {
-    let mut out = vec![Entry::Method(String::new())];
+    // let mut out = vec![Entry::Method(String::new())];
+    let mut out = Vec::new();
+    if !tr::main_hidden(cfg) {
+        out.push(Entry::Method(String::new()));
+    }
+    out.push(Entry::Method(tr::TASK_NONE.to_string()));
     if mode == llm::MODE_TRANSLATE {
         out.extend(grouped(&favorites_only(cfg, all_methods(), current)));
     } else {
@@ -83,6 +100,11 @@ pub fn task_entries(cfg: &Cfg, mode: &str, current: &str) -> Vec<Entry> {
         out.extend(favorites_only(cfg, ais, current).into_iter().map(Entry::Method));
     }
     out
+}
+
+pub fn resolved_task_key(cfg: &Cfg, slot: &str) -> Option<&'static str> {
+    let (_, key, _) = TASKS.get(slot.strip_prefix("task")?.parse::<usize>().ok()?)?;
+    (tr::main_hidden(cfg) && cfg.s(key).is_empty()).then_some(*key)
 }
 
 pub fn set_main(cfg: &mut Cfg, method: &str) {
@@ -227,6 +249,17 @@ mod tests {
     }
 
     #[test]
+    fn settings_are_split_into_translators_and_ai() {
+        let (plain, ai) = (settings_entries(false), settings_entries(true));
+        assert_eq!((plain.len(), ai.len()), (6, 6));
+        assert!(plain.iter().chain(&ai).all(|e| e.method().is_some()));
+        let c = cfg().with(&[("tr_method", "llm_gemini"), ("tr_translate_method", "deepl")]);
+        assert_eq!(group_start(&c, true), "llm_gemini");
+        assert_eq!(group_start(&c, false), "deepl");
+        assert_eq!(group_start(&cfg(), true), "llm_claude");
+    }
+
+    #[test]
     fn toggling_favorites_moves_main() {
         let mut c = cfg();
         toggle_favorite(&mut c, "google", true);
@@ -249,17 +282,35 @@ mod tests {
     }
 
     #[test]
+    fn rules_drop_same_as_main_and_offer_none() {
+        let c = cfg().with(&[("tr_method", "llm_claude"), ("tr_classify", "rules")]);
+        let t = task_entries(&c, llm::MODE_ANSWER, "llm_claude");
+        assert_eq!(t[0].method(), Some(tr::TASK_NONE));
+        assert!(!t.iter().any(|e| e.method() == Some("")));
+        let ai = c.with(&[("tr_classify", "ai")]);
+        assert_eq!(task_entries(&ai, llm::MODE_ANSWER, "")[0].method(), Some(""));
+        assert_eq!(online_server_index(&c.with(&[("tr_libre_online_url", "https://translate.adminforge.de")])), 2);
+        assert_eq!(resolved_task_key(&c, "task2"), Some("tr_answer_method"));
+        assert_eq!(resolved_task_key(&c.with(&[("tr_answer_method", "llm_gemini")]), "task2"), None);
+        assert_eq!(resolved_task_key(&ai, "task2"), None);
+    }
+
+    #[test]
     fn tasks_and_small_tables() {
         let c = cfg();
         let t = task_entries(&c, llm::MODE_EXPLAIN, "");
-        assert_eq!(t.len(), 7);
+        // assert_eq!(t.len(), 7);
+        assert_eq!(t.len(), 8);
         assert_eq!(t[0].method(), Some(""));
-        assert_eq!(task_entries(&c, llm::MODE_TRANSLATE, "")[1], Entry::Header("tr_group_plain"));
+        assert_eq!(t[1].method(), Some(tr::TASK_NONE));
+        // assert_eq!(task_entries(&c, llm::MODE_TRANSLATE, "")[1], Entry::Header("tr_group_plain"));
+        assert_eq!(task_entries(&c, llm::MODE_TRANSLATE, "")[2], Entry::Header("tr_group_plain"));
         assert_eq!(retry_keys("llm_gemini").unwrap().1, "tr_llm_gemini_retry_s");
         assert!(retry_keys("llm_vision").is_none());
         assert_eq!(keep_index(&c), 2);
         assert_eq!(online_server_index(&c), 0);
-        assert_eq!(online_server_index(&c.with(&[("tr_libre_online_url", "https://x")])), 2);
+        // assert_eq!(online_server_index(&c.with(&[("tr_libre_online_url", "https://x")])), 2);
+        assert_eq!(online_server_index(&c.with(&[("tr_libre_online_url", "https://x")])), 3);
         assert_eq!(privacy("llm_vision"), "local");
         assert!(has_model(&c, "llm_claude") && !has_model(&c, "llm_custom") && !has_model(&c, "deepl"));
         assert_eq!(custom_snippet(&c), LIBRE_EXAMPLE);

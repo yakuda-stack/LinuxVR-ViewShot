@@ -46,6 +46,7 @@ fn entry_labels(entries: &[Entry], lang: &str, empty: &str) -> Vec<String> {
         .map(|e| match e {
             Entry::Header(key) => format!("──  {}  ──", t(key, lang)),
             Entry::Method(m) if m.is_empty() => empty.to_string(),
+            Entry::Method(m) if m == tr::TASK_NONE => t("tr_task_none", lang),
             Entry::Method(m) => method_label(m, lang),
         })
         .collect()
@@ -87,6 +88,8 @@ fn push_service(s: &OptionsTranslationState, c: &mut Ctl) {
     s.set_route_hint(if main_ai { format!("tr_route_hint_{mode}") } else { "tr_route_hint_noai".into() }.into());
     s.set_show_classify(mode == tr::ROUTE_AUTO);
     s.set_classify_index(if tr::classify_mode(&c.cfg) == tr::CLASSIFY_AI { 1 } else { 0 });
+    let hidden = tr::main_hidden(&c.cfg);
+    s.set_main_visible(!hidden);
     c.main = logic::main_entries(&c.cfg);
     s.set_main_methods(strings(entry_labels(&c.main, &c.lang, "")));
     s.set_main_index(logic::index_of(&c.main, &main) as i32);
@@ -104,14 +107,16 @@ fn push_service(s: &OptionsTranslationState, c: &mut Ctl) {
     s.set_source_index(logic::language_index(&c.cfg.s("tr_source"), true) as i32);
     s.set_targets(strings(logic::language_labels(false, &c.lang)));
     s.set_target_index(logic::language_index(&c.cfg.s("tr_target"), false) as i32);
-    s.set_privacy(privacy_text(&main, &c.lang).into());
+    // s.set_privacy(privacy_text(&main, &c.lang).into());
+    let privacy_method = if hidden || tr::translate_without_ai(&c.cfg) { tr::task_method(&c.cfg, llm::MODE_TRANSLATE) } else { main.clone() };
+    s.set_privacy(privacy_text(&privacy_method, &c.lang).into());
     s.set_auto_translate(c.cfg.b("tr_auto"));
     s.set_ocr_ok(viewshot_core::ocr::find_onnxruntime().is_some() && viewshot_core::ocr::find_models().is_some());
-    s.set_ocr_hint(logic::OCR_HINT.into());
 }
 
 fn task_row(c: &mut Ctl, i: usize, (mode, key, _): &(&str, &str, &str), main_ai: bool) -> TrTask {
-    let current = c.cfg.s(key);
+    // let current = c.cfg.s(key);
+    let current = tr::shown_task_choice(&c.cfg, key);
     let entries = logic::task_entries(&c.cfg, mode, &current);
     let same = if main_ai || *mode == llm::MODE_TRANSLATE { t("tr_tasks_same", &c.lang) } else { t("tr_tasks_off", &c.lang) };
     let labels = entry_labels(&entries, &c.lang, &same);
@@ -127,6 +132,10 @@ fn task_row(c: &mut Ctl, i: usize, (mode, key, _): &(&str, &str, &str), main_ai:
     };
     let status = if current.is_empty() {
         String::new()
+    } else if current == tr::TASK_NONE && *mode == llm::MODE_TRANSLATE {
+        t_args("tr_task_none_hint_translate", &c.lang, &[("service", &method_label(&tr::plain_method(&c.cfg), &c.lang))])
+    } else if current == tr::TASK_NONE {
+        t("tr_task_none_hint", &c.lang)
     } else if !tr::is_configured(&current, &c.cfg) {
         format!("⚠  {}", t("tr_answer_not_ready", &c.lang))
     } else {
@@ -134,6 +143,7 @@ fn task_row(c: &mut Ctl, i: usize, (mode, key, _): &(&str, &str, &str), main_ai:
     };
     TrTask {
         label: t(&format!("tr_mode_{mode}"), &c.lang).into(),
+        info: t(&format!("tr_info_{mode}"), &c.lang).into(),
         services: strings(labels),
         service_index: index as i32,
         has_model,
@@ -144,7 +154,9 @@ fn task_row(c: &mut Ctl, i: usize, (mode, key, _): &(&str, &str, &str), main_ai:
 }
 
 fn push_settings(s: &OptionsTranslationState, c: &mut Ctl) {
-    c.settings = logic::grouped(&logic::all_methods());
+    let ai = llm::is_llm(&c.shown);
+    s.set_settings_ai(ai);
+    c.settings = logic::settings_entries(ai);
     s.set_settings_methods(strings(entry_labels(&c.settings, &c.lang, "")));
     s.set_settings_index(logic::index_of(&c.settings, &c.shown) as i32);
     let shown = c.shown.clone();

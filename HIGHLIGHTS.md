@@ -3,6 +3,16 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.2.4 – 2026-12-16
+
+- **🎮 Fix for Quest 3 controllers:** frame gesture, hand button and laser could be missing in games running through newer xrizer versions. Update the layer and restart the game.
+- **🌐 Works right after installing:** new installs translate with LibreTranslate online (translate.adminforge.de) – free, no key, no AI needed. Your existing settings stay.
+- **🧭 Translation settings:** two buttons, Translators and AI, instead of one long list.
+- **ℹ What does this do?** The translation settings now explain themselves: hover the small **i** to see what each option does and which model is recommended.
+- **🐞 Feedback & bug reports** now have their own card in Options → General, and theme and rendering share one card.
+- **🧩 Something missing? Install it with one click:** text recognition, ffmpeg and the other helper programs now have an install button and a link, on Arch, Fedora, Debian/Ubuntu and openSUSE.
+- **🌐 Translation without AI:** every task can now be set to **✖ None**, and with ⚡ Rules the "Main" row disappears – plain Lingva/LibreTranslate translation without any AI is now easy to set up (app + VR panel). New LibreTranslate server preset: translate.adminforge.de.
+
 ## v1.2.3 – 2026-12-14
 
 - **🔗 QR links in VR:** QR codes in a photo now show up in the VR panel – tap a link to open it in your desktop browser.

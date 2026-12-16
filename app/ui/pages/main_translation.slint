@@ -1,6 +1,7 @@
 import { ComboBox, TextEdit, LineEdit } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Texts } from "../texts.slint";
+import { NeedButtons, NeedsState } from "../needs.slint";
 import { Dim, LinkButton, SendButton, TipBox } from "../widgets.slint";
 import { IconButton, LinkText } from "main_parts.slint";
 import { MainState } from "main_state.slint";
@@ -108,6 +109,9 @@ export component TranslationPanel inherits Rectangle {
         }
         Dim {
             text: MainState.stream-msg;
+        }
+        if NeedsState.stream: NeedButtons {
+            key: "stream";
         }
         GridLayout {
             spacing-horizontal: 8px;
@@ -218,6 +222,9 @@ export component TranslationPanel inherits Rectangle {
                     MainState.copy();
                 }
             }
+        }
+        if NeedsState.ocr: NeedButtons {
+            key: "ocr";
         }
         TextEdit {
             min-height: 130px;

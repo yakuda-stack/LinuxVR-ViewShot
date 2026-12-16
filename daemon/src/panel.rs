@@ -1635,7 +1635,8 @@ fn settings_content_flat(l: &mut Layout, v: &View, s: &SettingsView) -> f32 {
         let text = if icon.is_empty() { name } else { format!("{icon}  {name}") };
         y += l.label(&text, l.mx, y, l.w, Style::new(22.0, true, HEAD)) + GAP;
         for item in group["items"].as_array().into_iter().flatten() {
-            if item["when"].as_str() == Some("auto") && !s.route_auto {
+            // if item["when"].as_str() == Some("auto") && !s.route_auto {
+            if !item_shown(item, s) {
                 continue; // z. B. „Entscheidung“ gibt es nur bei 🤖 Automatisch
             }
             y = setting_item(l, v, s, item, y) + 10.0;
@@ -1737,7 +1738,8 @@ fn settings_content(l: &mut Layout, v: &View, s: &SettingsView) -> f32 {
         let text = if icon.is_empty() { name } else { format!("{icon}  {name}") };
         y += l.label(&text, 0.0, y, l.w, Style::new(22.0, true, HEAD)) + GAP;
         for item in group["items"].as_array().into_iter().flatten() {
-            if item["when"].as_str() == Some("auto") && !s.route_auto {
+            // if item["when"].as_str() == Some("auto") && !s.route_auto {
+            if !item_shown(item, s) {
                 continue;
             }
             y = setting_item(l, v, s, item, y) + 10.0;
@@ -1809,6 +1811,14 @@ fn scroll_column(l: &mut Layout, which: usize, x: f32, y: f32, w: f32, view_h: f
         if max > 0.0 {
             l.hits.push(([bx, ty, SCROLL_W, th], Action::ScrollTo(which)));
         }
+    }
+}
+
+fn item_shown(item: &serde_json::Value, s: &SettingsView) -> bool {
+    match item["when"].as_str() {
+        Some("auto") => s.route_auto,
+        Some("main") => !(s.route_auto && s.ui.get("tr_classify").and_then(|v| v.as_str()) != Some(crate::tr::CLASSIFY_AI)),
+        _ => true,
     }
 }
 
@@ -2345,7 +2355,10 @@ mod tests {
         assert!(!hits.iter().any(|h| matches!(&h.1, Action::UiSet(k, _) if k == "tr_classify")), "Entscheidung nur bei 🤖");
         let (_, hits, _) = render(&mut f, &tr_settings("tr_mode", false, false), &Pics::default()).unwrap();
         assert!(!hits.iter().any(|h| matches!(&h.1, Action::UiSet(k, _) if k == "tr_route")), "ohne KI nur ✋ Manuell");
-        let (c, hits, _) = render(&mut f, &tr_settings("tr_services", true, true), &Pics::default()).unwrap();
+        // let (c, hits, _) = render(&mut f, &tr_settings("tr_services", true, true), &Pics::default()).unwrap();
+        let mut ai = tr_settings("tr_services", true, true);
+        ai.settings.as_mut().unwrap().ui.insert("tr_classify".into(), "ai".into());
+        let (c, hits, _) = render(&mut f, &ai, &Pics::default()).unwrap();
         for a in [Action::Choose(Choice::Method), Action::Choose(Choice::Model("tr_method")),
                   Action::Choose(Choice::Task("tr_translate_method")), Action::Choose(Choice::Task("tr_answer_method")),
                   Action::Choose(Choice::Model("tr_explain_method"))] {
@@ -2354,6 +2367,21 @@ mod tests {
         if let Some(out) = std::env::var_os("PANEL_OUT_TR2") {
             c.save(std::path::Path::new(&out), &[]).unwrap();
         }
+        let mut rules = tr_settings("tr_services", true, true);
+        if let Some(s) = rules.settings.as_mut() {
+            s.picks[1].text = "Lingva".into();
+            s.picks[2].text = "✖ Keine".into();
+            s.picks[2].model = None;
+            s.picks[3].text = "Lokales Bild-LLM".into();
+        }
+        let (c, hits, _) = render(&mut f, &rules, &Pics::default()).unwrap();
+        assert!(!hits.iter().any(|h| h.1 == Action::Choose(Choice::Method) || h.1 == Action::Choose(Choice::Model("tr_method"))), "⚡ Regeln: ohne Main");
+        assert!(hits.iter().any(|h| h.1 == Action::Choose(Choice::Task("tr_explain_method"))));
+        if let Some(out) = std::env::var_os("PANEL_OUT_TR3") {
+            c.save(std::path::Path::new(&out), &[]).unwrap();
+        }
+        let (_, hits, _) = render(&mut f, &tr_settings("tr_services", false, true), &Pics::default()).unwrap();
+        assert!(hits.iter().any(|h| h.1 == Action::Choose(Choice::Method)), "✋ Manuell: Main bleibt");
         let (_, hits, _) = render(&mut f, &tr_settings("tr_lang", true, true), &Pics::default()).unwrap();
         assert!(hits.iter().any(|h| h.1 == Action::Choose(Choice::Source)) && hits.iter().any(|h| h.1 == Action::Choose(Choice::Target)));
         assert_eq!(pick_choice("tr_explain_method"), Some(Choice::Task("tr_explain_method")));

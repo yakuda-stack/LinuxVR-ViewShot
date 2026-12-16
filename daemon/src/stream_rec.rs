@@ -71,10 +71,17 @@ pub fn endless_on() -> bool {
     settings::load_layer().b("gif_endless")
 }
 
-pub fn has_pipewiresrc() -> bool {
+pub const ELEMENTS: [(&str, &str); 4] = [
+    ("pipewiresrc", "gst-plugin-pipewire"),
+    ("videoconvert", "gst-plugins-base"),
+    ("videorate", "gst-plugins-base"),
+    ("y4menc", "gst-plugins-good"),
+];
+
+pub fn has_element(name: &str) -> bool {
     let Some(inspect) = which("gst-inspect-1.0") else { return true };
     Command::new(inspect)
-        .arg("pipewiresrc")
+        .arg(name)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -85,10 +92,14 @@ pub fn has_pipewiresrc() -> bool {
 
 pub fn missing_packages() -> Vec<&'static str> {
     let mut packages = Vec::new();
-    if which("gst-launch-1.0").is_none() {
+    let launcher = which("gst-launch-1.0").is_some();
+    if !launcher {
         packages.push("gstreamer");
-    } else if !has_pipewiresrc() {
-        packages.push("gst-plugin-pipewire");
+    }
+    for (element, package) in ELEMENTS {
+        if !packages.contains(&package) && (!launcher || !has_element(element)) {
+            packages.push(package);
+        }
     }
     if which("ffmpeg").is_none() {
         packages.push("ffmpeg");
@@ -138,7 +149,7 @@ pub fn ffmpeg_command(out: &Path, seg: i64) -> Vec<String> {
     let scale = format!("scale='2*trunc(min({MAX_W},iw)/2)':-2");
     let mut cmd = strings(&["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "yuv4mpegpipe", "-i", "-"]);
     cmd.extend(["-vf".to_string(), scale]);
-    cmd.extend(strings(&["-c:v", "libx264", "-preset", "veryfast", "-crf", "23"]));
+    cmd.extend(crate::convert::h264_args(23));
     if seg != 0 {
         cmd.extend(["-force_key_frames".to_string(), format!("expr:gte(t,n_forced*{seg})")]);
     }

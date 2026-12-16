@@ -93,3 +93,34 @@
 - **💬 Send feedback / report a bug** button in the Community card opens `FeedbackOverlay` (overlay in the main window like the prompt, inherits `Rectangle` – no `PopupWindow` because of the Slint 1.19.1 bug). State in the global `FeedbackState`.
 - Kind buttons (wish/feedback/bug/other; bug switches "attach system info" on), title/text with counters, optional name, two contact rows (Discord/E-Mail/Fluxer/VRChat/Other), system info preview showing exactly what is sent, logs hint, required consent tick. Send is enabled only when `feedback::check` passes and consent is ticked.
 - `general/feedback.rs`: wiring, loading the preview in a thread, sending in a thread and showing success/error via `upgrade_in_event_loop`. Logic lives in `daemon/src/feedback.rs`; texts in `app/texts/feedback.json`.
+
+## ⚡ Regeln ohne Main + ✖ Keine + adminforge / rules without main + none + adminforge (v1.2.4)
+
+### Deutsch
+- `OptionsTranslationState.main-visible` (neu): `view::push_service` setzt es auf `!tr::main_hidden(cfg)`. In `options_translation.slint` steht die Main-Zeile (Dienst + Modell) jetzt in `if OptionsTranslationState.main-visible:`; ist sie weg, erscheint der Hinweis `tr_main_hidden_hint` unter „Entscheidung“. Der ☁/🔒-Hinweis unten nennt dann den 🌐 Übersetzen-Dienst statt Main.
+- `logic::task_entries`: zuerst „Wie Main“ (`""`, nur wenn Main sichtbar), dann `✖ Keine` (`tr::TASK_NONE`, Text `tr_task_none`), dann die Dienste. `view::task_row` nimmt `tr::shown_task_choice` (bei ausgeblendetem Main steht da die Main-KI mit Namen + ihr Modell) und zeigt bei ✖ Keine `tr_task_none_hint` bzw. bei Übersetzen `tr_task_none_hint_translate` („übersetzt wird mit {service}“).
+- `actions::set_model` + `logic::resolved_task_key`: Modell gewählt in einer Aufgabe, die noch „Wie Main“ (`""`) war, während Main ausgeblendet ist → die Main-KI wird fest für die Aufgabe gespeichert, damit das Aufgaben-Modell gilt.
+- LibreTranslate online: `logic::LIBRE_ONLINE_PRESETS` hat jetzt 3 Einträge (`""` = de.libretranslate.com, libretranslate.com, `https://translate.adminforge.de`); in `options_translation_blocks.slint` steht der neue Eintrag in der Liste, „Custom server …“ ist jetzt Index 3 (Textfeld bei `online-server-index == 3`). Der Standard (`DEFAULT_LIBRE_ONLINE_URL`) bleibt.
+- Tests: `logic::tests::rules_drop_same_as_main_and_offer_none`, `tests::rules_hide_main_and_none_screenshots` (Bilder `options_translation_rules_none_de_dark.png`, `options_translation_ai_none_de_dark.png`).
+
+### English
+- New `main-visible` state; the main row (service + model) is only shown when `!tr::main_hidden(cfg)` (i.e. not automatic + ⚡ rules); otherwise the hint `tr_main_hidden_hint` shows and the privacy line names the translate service.
+- Task combos: "Same as main" (only while main is visible), then `✖ None`, then the services. Rows show `tr::shown_task_choice` (the real main AI + model when main is hidden) and a short hint for ✖ None. Picking a model in a row that was still "Same as main" stores the main AI for that task so the task model applies.
+- LibreTranslate online presets: added `https://translate.adminforge.de`; "Custom server …" moved to index 3. Default URL unchanged.
+
+## 🧭 Einstellungen für: 🌐 Übersetzer / 🤖 KI (v1.2.4)
+
+- **DE:** `TrSettingsCard` hat zwei `TabButton` (`settings-ai`, Callback `settings-group-chosen`). Die Auswahlliste darunter kommt aus `logic::settings_entries(ai)` und zeigt nur die gewählte Gruppe, ohne Überschriften. Beim Wechsel wählt `logic::group_start` den Main-Dienst, sonst den Übersetzen-Dienst, sonst den ersten der Gruppe.
+- **EN:** `TrSettingsCard` has two `TabButton`s; the list below only shows the chosen group (`logic::settings_entries`). `logic::group_start` picks main, else the translate service, else the first one of the group.
+
+## ℹ Modus ausgegraut / mode greyed out (v1.2.4)
+
+- **DE:** `InfoTip` (`options_translation_widgets.slint`) ist ein kleines „i“ mit Tooltip. Es steht im Label von „Modus“ (`FormRow.info`), solange `route-enabled` false ist (keine KI als Main), und zeigt `tr_route_hint_noai`. Die Hinweiszeile unter dem Feld erscheint nur noch, wenn der Modus wählbar ist.
+- **EN:** `InfoTip` is a small "i" with a tooltip. It sits next to "Mode" while `route-enabled` is false (no AI as main) and shows `tr_route_hint_noai`. The hint line below the field only shows while the mode can be changed.
+- **DE:** `FormRow` hat die Eigenschaft `info`: Ist sie nicht leer, steht das „i“ rechts im Label. Main und Entscheidung nehmen `tr_info_main` / `tr_info_classify`, die Aufgaben bekommen `TrTask.info` aus `view::task_row` (`tr_info_translate`, `tr_info_explain`, `tr_info_answer`). Die lange Zeile `tr_classify_hint` unter „Entscheidung“ wird nicht mehr angezeigt. Ändern sich empfohlene Modelle, nur diese Texte anpassen.
+- **EN:** `FormRow` has an `info` property that puts the "i" into the label. Main and Decision use `tr_info_main` / `tr_info_classify`, the tasks get `TrTask.info` from `view::task_row`. The long `tr_classify_hint` line is no longer shown. If recommended models change, only edit these texts.
+
+## 🐞 Feedback-Karte + 🎨 Design & Darstellung / feedback card + theme & rendering (v1.2.4)
+
+- **DE:** In `options_general.slint` ist der Feedback-Knopf aus `CommunityCard` in die neue `FeedbackCard` direkt darunter gewandert (öffnet weiter `FeedbackState.show()`). `ThemeCard` und `RendererCard` sind jetzt zusammen `AppearanceCard`. Texte: `feedback_card`, `feedback_card_hint`, `appearance_card`.
+- **EN:** The feedback button moved from `CommunityCard` to the new `FeedbackCard` right below it. `ThemeCard` and `RendererCard` are merged into `AppearanceCard`.

@@ -15,7 +15,7 @@ Das PKGBUILD baut Layer, Hintergrund-Dienst und App aus dem GitHub-Tag – alles
 | OCR-Modelle (PP-OCRv6) | `/usr/share/linuxvr-viewshot/ocr-models/*.onnx` (eigene `source`-Einträge mit sha256) |
 | Startmenü + Icon | `/usr/share/applications/…`, `/usr/share/icons/hicolor/512x512/apps/…` |
 
-Texterkennung braucht zusätzlich `onnxruntime-cpu` (optdepends, wird per dlopen geladen).
+Texterkennung braucht `onnxruntime` (depends, wird per dlopen geladen). Das erfüllen alle Varianten (`onnxruntime-cpu`, `-cuda`, `-rocm` …); fragt pacman nach, reicht `onnxruntime-cpu`.
 
 ⚠️ **Kein systemweites Manifest in `/usr/share/openxr`!** Steam-/Proton-Spiele (VRChat)
 laufen im Steam-Container (pressure-vessel) – dort ist `/usr` nicht das `/usr` des Systems,

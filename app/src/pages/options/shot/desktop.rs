@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use viewshot_core::desktop_shot::ShortcutEvent;
 use viewshot_core::portal::PortalError;
-use viewshot_core::{desktop_shot, log, pkginstall, settings, terminal};
+use viewshot_core::{desktop_shot, log, pkginstall, settings};
 
 pub const DEFAULT_KEY: &str = "Alt+Y";
 pub const PACKAGES: [&str; 1] = ["spectacle"];
@@ -59,7 +59,8 @@ fn toggled(window: &AppWindow, on: bool) {
     let missing = if on { desktop_shot::missing_packages() } else { Vec::new() };
     if !missing.is_empty() {
         s.set_desktop_shot(false);
-        install(window, &missing, &lang);
+        s.set_desktop_message(install_text(&missing, &lang).into());
+        crate::needs::ask(window, &[viewshot_core::needs::Need::Shot], |_| {});
         return;
     }
     settings::update_file(&settings::ui_file(), &[("desktop_shot", on.into())]).ok();
@@ -212,17 +213,6 @@ fn shoot(weak: slint::Weak<AppWindow>) {
             }
         });
     });
-}
-
-fn install(window: &AppWindow, packages: &[&str], lang: &str) {
-    let s = window.global::<OptionsShotState>();
-    let mut argv: Vec<String> = ["sudo", "pacman", "-S"].iter().map(|a| a.to_string()).collect();
-    argv.extend(packages.iter().map(|p| p.to_string()));
-    if pkginstall::is_arch(None) && terminal::run(&argv, &texts::t("tr_press_enter", lang)) {
-        s.set_desktop_status(texts::t("desktop_shot_install_again", lang).into());
-        return;
-    }
-    s.set_desktop_message(install_text(packages, lang).into());
 }
 
 pub fn commands(packages: &[&str]) -> String {

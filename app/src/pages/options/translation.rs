@@ -49,6 +49,7 @@ pub fn setup(window: &AppWindow) {
     s.on_source_chosen(on1(&weak, |w, i: i32| actions::language_chosen(w, "tr_source", true, i)));
     s.on_target_chosen(on1(&weak, |w, i: i32| actions::language_chosen(w, "tr_target", false, i)));
     s.on_auto_toggled(on1(&weak, |w, on: bool| actions::save_value(w, "tr_auto", on.into())));
+    s.on_settings_group_chosen(on1(&weak, actions::settings_group_chosen));
     s.on_settings_chosen(on1(&weak, actions::settings_chosen));
     s.on_text_edited(on2(&weak, |w, key: SharedString, text: SharedString| actions::text_edited(w, &key, &text)));
     s.on_libre_check(on(&weak, actions::libre_check));
@@ -65,6 +66,10 @@ pub fn setup(window: &AppWindow) {
     s.on_vision_pull(on(&weak, actions::vision_pull));
     s.on_keep_chosen(on1(&weak, actions::keep_chosen));
     s.on_test(on(&weak, actions::test));
+}
+
+pub fn needs_changed(window: &AppWindow) {
+    view::push(window);
 }
 
 #[cfg(test)]
@@ -103,5 +108,84 @@ mod tests {
             }
             w.hide().ok();
         }
+    }
+
+    #[test]
+    fn settings_group_buttons_screenshots() {
+        let w = app_window("de", "dark");
+        w.global::<OptionsState>().set_tab(3);
+        shot(&w, 4, "options_translation_groups_start");
+        let s = w.global::<OptionsTranslationState>();
+        view::with(|c| {
+            c.lang = "de".to_string();
+            for (key, value) in viewshot_core::settings::NEW_INSTALL {
+                c.cfg.set(key, value);
+            }
+            c.cfg.set("tr_translate_method", "");
+            c.cfg.set("tr_explain_method", "");
+            c.cfg.set("tr_answer_method", "");
+            c.cfg.set("tr_favorites", serde_json::json!([]));
+            c.shown = "libre_online".to_string();
+        });
+        view::push(&w);
+        assert!(!s.get_settings_ai());
+        for key in ["main", "classify", "translate", "explain", "answer"] {
+            assert!(crate::texts::has(&format!("tr_info_{key}")));
+        }
+        assert_eq!((s.get_route_index(), s.get_online_server_index()), (1, 2));
+        if let Some(dir) = std::env::var_os("VIEWSHOT_SHOTS") {
+            render(1200, 1700).save(std::path::Path::new(&dir).join("options_translation_new_install_de_dark.png")).ok();
+        }
+        s.invoke_settings_group_chosen(true);
+        assert!(s.get_settings_ai());
+        assert_eq!(s.get_block(), "llm_claude");
+        assert_eq!(slint::Model::row_count(&s.get_settings_methods()), 6);
+        if let Some(dir) = std::env::var_os("VIEWSHOT_SHOTS") {
+            render(1200, 1700).save(std::path::Path::new(&dir).join("options_translation_group_ai_de_dark.png")).ok();
+        }
+        s.invoke_settings_group_chosen(false);
+        assert_eq!(s.get_block(), "libre_online");
+        w.hide().ok();
+    }
+
+    #[test]
+    fn rules_hide_main_and_none_screenshots() {
+        let w = app_window("de", "dark");
+        w.global::<OptionsState>().set_tab(3);
+        shot(&w, 4, "options_translation_rules_start");
+        let s = w.global::<OptionsTranslationState>();
+        let setup = |classify: &str| {
+            view::with(|c| {
+                c.lang = "de".to_string();
+                c.cfg.set("tr_method", llm::CLAUDE);
+                c.cfg.set("tr_route", "auto");
+                c.cfg.set("tr_classify", classify);
+                c.cfg.set("tr_translate_method", viewshot_core::tr::TASK_NONE);
+                c.cfg.set("tr_explain_method", viewshot_core::tr::TASK_NONE);
+                c.cfg.set("tr_answer_method", "");
+                c.cfg.set("tr_favorites", serde_json::json!([]));
+                c.cfg.set("tr_libre_online_url", "https://translate.adminforge.de");
+                c.shown = "libre_online".to_string();
+            });
+            view::push(&w);
+        };
+        setup("rules");
+        assert!(!s.get_main_visible());
+        let tasks = s.get_tasks();
+        let explain = slint::Model::row_data(&tasks, 1).unwrap();
+        assert_eq!(slint::Model::row_data(&explain.services, explain.service_index as usize).unwrap(), "✖ Keine");
+        let answer = slint::Model::row_data(&tasks, 2).unwrap();
+        assert!(slint::Model::row_data(&answer.services, answer.service_index as usize).unwrap().contains("Claude"));
+        assert_eq!(s.get_online_server_index(), 2);
+        w.global::<Nav>().set_page(4);
+        if let Some(dir) = std::env::var_os("VIEWSHOT_SHOTS") {
+            render(1200, 2200).save(std::path::Path::new(&dir).join("options_translation_rules_none_de_dark.png")).ok();
+        }
+        setup("ai");
+        assert!(s.get_main_visible());
+        if let Some(dir) = std::env::var_os("VIEWSHOT_SHOTS") {
+            render(1200, 1400).save(std::path::Path::new(&dir).join("options_translation_ai_none_de_dark.png")).ok();
+        }
+        w.hide().ok();
     }
 }

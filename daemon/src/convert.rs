@@ -1,6 +1,7 @@
 use crate::{gifshrink, paths};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 
 pub const VIDEO_EXTS: [&str; 6] = [".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v"];
 pub const FPS_CHOICES: [u32; 5] = [8, 10, 12, 15, 20];
@@ -25,6 +26,35 @@ pub fn which(name: &str) -> Option<PathBuf> {
 
 pub fn ffmpeg() -> Option<PathBuf> {
     which("ffmpeg")
+}
+
+pub fn encoder_args(encoder: &str, crf: u32) -> Vec<String> {
+    let args: Vec<String> = match encoder {
+        "libopenh264" => ["-c:v", "libopenh264", "-b:v", "6M"].map(String::from).to_vec(),
+        "mpeg4" => ["-c:v", "mpeg4", "-q:v", "4"].map(String::from).to_vec(),
+        _ => ["-c:v", "libx264", "-preset", "veryfast", "-crf", &crf.to_string()].map(String::from).to_vec(),
+    };
+    args
+}
+
+fn encoder_works(tool: &Path, encoder: &str) -> bool {
+    Command::new(tool)
+        .args(["-hide_banner", "-loglevel", "quiet", "-f", "lavfi", "-i", "color=black:s=128x128:r=5", "-frames:v", "2"])
+        .args(["-pix_fmt", "yuv420p", "-c:v", encoder, "-f", "null", "-"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+pub fn h264_args(crf: u32) -> Vec<String> {
+    static ENCODER: OnceLock<&'static str> = OnceLock::new();
+    let Some(tool) = ffmpeg() else { return encoder_args("libx264", crf) };
+    let encoder = ENCODER.get_or_init(|| {
+        ["libx264", "libopenh264", "mpeg4"].into_iter().find(|e| encoder_works(&tool, e)).unwrap_or("libx264")
+    });
+    encoder_args(encoder, crf)
 }
 
 pub fn target_bytes(mb: u32) -> u64 {
@@ -118,6 +148,17 @@ pub fn video_to_gif(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn video_encoder_fallback() {
+        assert_eq!(encoder_args("libx264", 20).join(" "), "-c:v libx264 -preset veryfast -crf 20");
+        assert_eq!(encoder_args("libopenh264", 20)[1], "libopenh264");
+        assert_eq!(encoder_args("mpeg4", 20)[1], "mpeg4");
+        if let Some(tool) = ffmpeg() {
+            assert!(!encoder_works(&tool, "does_not_exist"));
+            assert!(encoder_works(&tool, "mpeg4"));
+        }
+    }
 
     #[test]
     fn command_like_python() {

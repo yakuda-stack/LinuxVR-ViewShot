@@ -148,6 +148,9 @@ fn set_model(w: &AppWindow, slot: &str, model: &str) {
     let method = with(|c| c.models.get(slot).map(|(m, _)| m.clone()));
     if let Some(key) = method.as_deref().and_then(|m| model_key_for(slot, m)) {
         if !model.is_empty() {
+            if let Some(service_key) = logic::resolved_task_key(&cfg(), slot) {
+                save(&[(service_key, method.clone().unwrap_or_default().into())]);
+            }
             save(&[(key, model.into())]);
         }
     }
@@ -168,6 +171,13 @@ pub fn language_chosen(w: &AppWindow, key: &str, with_auto: bool, index: i32) {
         save(&[(key, code.clone().into())]);
     }
     view::push(w);
+}
+
+pub fn settings_group_chosen(w: &AppWindow, ai: bool) {
+    let method = with(|c| (llm::is_llm(&c.shown) != ai).then(|| logic::group_start(&c.cfg, ai)));
+    if let Some(m) = method {
+        show(w, &m);
+    }
 }
 
 pub fn settings_chosen(w: &AppWindow, index: i32) {

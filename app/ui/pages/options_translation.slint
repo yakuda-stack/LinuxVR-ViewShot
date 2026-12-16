@@ -5,6 +5,7 @@ import { Texts } from "../texts.slint";
 import { OptCard as Card, Dim, CheckBox } from "../widgets.slint";
 import { OptionsTranslationState, TrFavorite } from "options_translation_state.slint";
 import { FormRow, Indented, ModelPicker, StatusText } from "options_translation_widgets.slint";
+import { NeedButtons } from "../needs.slint";
 import { TrSettingsCard } from "options_translation_blocks.slint";
 
 export { OptionsTranslationState }
@@ -45,6 +46,7 @@ component TaskRows inherits VerticalLayout {
         spacing: 4px;
         FormRow {
             label: task.label;
+            info: task.info;
             ComboBox {
                 horizontal-stretch: 1;
                 model: task.services;
@@ -86,6 +88,7 @@ component ServiceCard inherits Card {
         spacing: 10px;
         FormRow {
             label: Texts.t("tr_route");
+            info: OptionsTranslationState.route-enabled ? "" : Texts.t(OptionsTranslationState.route-hint);
             ComboBox {
                 horizontal-stretch: 1;
                 enabled: OptionsTranslationState.route-enabled;
@@ -96,13 +99,14 @@ component ServiceCard inherits Card {
                 }
             }
         }
-        Indented {
+        if OptionsTranslationState.route-enabled: Indented {
             Dim {
                 text: Texts.t(OptionsTranslationState.route-hint);
             }
         }
         if OptionsTranslationState.show-classify: FormRow {
             label: Texts.t("tr_classify");
+            info: Texts.t("tr_info_classify");
             ComboBox {
                 horizontal-stretch: 1;
                 model: [Texts.t("tr_classify_rules"), Texts.t("tr_classify_ai")];
@@ -112,13 +116,15 @@ component ServiceCard inherits Card {
                 }
             }
         }
-        if OptionsTranslationState.show-classify: Indented {
+        if !OptionsTranslationState.main-visible: Indented {
             Dim {
-                text: Texts.t("tr_classify_hint");
+                text: Texts.t("tr_main_hidden_hint");
             }
         }
-        FormRow {
+        // FormRow {
+        if OptionsTranslationState.main-visible: FormRow {
             label: Texts.t("tr_main");
+            info: Texts.t("tr_info_main");
             ComboBox {
                 horizontal-stretch: 1;
                 model: OptionsTranslationState.main-methods;
@@ -175,7 +181,11 @@ component ServiceCard inherits Card {
     }
     StatusText {
         kind: OptionsTranslationState.ocr-ok ? 1 : 2;
-        text: OptionsTranslationState.ocr-ok ? Texts.t("ocr_ok") : Texts.t1("ocr_missing", "cmd", OptionsTranslationState.ocr-hint);
+        text: OptionsTranslationState.ocr-ok ? Texts.t("ocr_ok") : Texts.t("ocr_missing");
+    }
+    if !OptionsTranslationState.ocr-ok: NeedButtons {
+        key: "ocr";
+        show-name: false;
     }
 }
 

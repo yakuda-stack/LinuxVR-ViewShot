@@ -60,6 +60,10 @@ pub fn setup(window: &AppWindow) {
     });
 }
 
+pub fn needs_changed() {
+    with(|m| m.sync_translation_widgets());
+}
+
 pub fn needs_install() -> bool {
     !viewshot_core::layer_install::installed() || install::current().needs_update()
 }
