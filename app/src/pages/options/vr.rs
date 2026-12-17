@@ -153,7 +153,8 @@ pub fn apply(window: &AppWindow, cfg: &Cfg) {
     let hex = normalize_hex(&cfg.s("panel_button_color")).unwrap_or_else(|| panel::BUTTON_COLORS[0].to_string());
     s.set_button_color(color(&hex).unwrap_or_default());
     s.set_button_hex(hex.into());
-    s.set_live_interval(cfg.f("live_interval_s", 3.0).clamp(1.0, 10.0) as f32);
+    s.set_live_interval(cfg.f("live_interval_s", 3.0).clamp(0.0, 10.0) as f32);
+    s.set_pin_interval(cfg.f("pin_interval_s", 3.0).clamp(0.0, 10.0) as f32);
     s.set_overlay(cfg.b("overlay"));
 }
 
@@ -212,6 +213,7 @@ mod tests {
             cfg.set("panel_opacity", 80);
             cfg.set("panel_button_color", "#4caf7a");
             cfg.set("live_interval_s", 5);
+            cfg.set("pin_interval_s", 0);
             apply(&w, &cfg);
             apply_sizes(&w, Some(40), None);
             w.global::<OptionsState>().set_tab(2);

@@ -21,9 +21,32 @@
 
 <p align="center"><a href="#-screenshots">📷 Screenshots</a> · <a href="CHANGELOG.md">📝 Changelog</a></p>
 
-<p align="center">
-  <img src="assets/main.png" width="900" alt="Main page: last photo with text recognition and translation">
-</p>
+<table>
+  <tr>
+    <td width="50%"><img src="assets/screens/lens_en.png" alt="Translation laid over the original sign in VR"></td>
+    <td width="50%"><img src="assets/screens/vr_translate_en.png" alt="VR panel: photo with numbered lines and the translation"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>🥽 Translation over the original</b> – fixed in the world, right on the text</td>
+    <td align="center"><b>🪟 VR panel</b> – photo, numbered lines, translation, settings on the side</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/screens/main_en.png" alt="Desktop app main page with the last photo and its translation"></td>
+    <td width="50%"><img src="assets/screens/vr_settings_en.png" alt="VR settings page with separate Lens and Pin intervals"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Main page</b> – last photo, recognised text, translation</td>
+    <td align="center"><b>⚙ Settings in VR</b> – e.g. 🔁 Lens / 📌 Pin interval, <i>only once</i></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/screens/gallery_en.png" alt="Gallery with filters and tiles"></td>
+    <td width="50%"><img src="assets/screens/editor_en.png" alt="Editor: trim and join GIFs and videos on a timeline"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Gallery</b> – filter 📝 🔳 🖼 🎞, tags, bulk select</td>
+    <td align="center"><b>✂ Editor</b> – trim & join GIFs / videos on a timeline</td>
+  </tr>
+</table>
 
 ---
 
@@ -98,8 +121,8 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 - 🖼 **Pages + gallery in the VR panel:** tabs at the bottom switch between 🌐 translation, 🖼 gallery and ⚙ settings. Each page keeps its **own size** in VR (gallery bigger by default). Gallery: thumbnails with **month dividers** (“── 2026 October ──”) on the left, **side panel** on the right with filter, **columns 3 / 4 / 5** and ▲ / ▼ pages (folds away with **›** → bigger thumbnails); tap one → large with **📋 Copy · ☁ Upload + link · ↗ Share · 🌐 Translate · ⓘ Info · 🗑 Delete** (tap twice) and ‹ ›
 - 🔘 **Button to open/close the panel** (like WayVR): sits on the same anchor as the panel (default: on top of the hand), laser + trigger = open/closed. In edit mode move, rotate and resize the button and the panel separately (e.g. next to the WayVR wrist menu) – the anchor (hand/head/world) stays the same; panel default = above the button. Colour pickable, **opens by itself after a photo** (on by default)
 - 🥽 **🔁 Lens: translation over the original** (optional): a grey box with the translation exactly over every recognised line – fixed in the world, not stuck to the frame (long text gets a smaller font instead of a bigger box). Lens only translates (no explain / answer). No text anymore → the box disappears. Tilted head → the text stays straight over the original – photos are shown in the 🪟 panel
-- 📌 **Pin** (between photo and Lens): mark an area and press the shutter – the blue frame stays fixed in the world, you can walk around it. Look into it and the text inside is translated, right over the original (translation only)
-- 🔁 **Lens** (live translation): switch the frame icon to 🔁 with the type trigger, then press the shutter – instead of a photo the area is translated again every 1–10 s (blue frame); open a new frame to stop
+- 📌 **Pin** (between photo and Lens): mark an area and press the shutter – the blue frame stays fixed in the world, you can walk around it. Look into it and the text inside is translated, right over the original (translation only). Own interval, *only once* possible – e.g. for static signs
+- 🔁 **Lens** (live translation): switch the frame icon to 🔁 with the type trigger, then press the shutter – instead of a photo the area is translated again every 1–10 s or *only once* (blue frame); open a new frame to stop. 🔁 Lens and 📌 Pin have **separate intervals** (*Options → VR*, also in the VR panel) – slider all the way left = translate only once
 - 🔀 **Type trigger** (default: left) switches the icon in the frame corner (corner selectable): automatic 🪄 Auto → 📌 Pin → 🔁 Lens · ✋ manual 🖼 → 📝 → 🔳 → 📌 Pin → 🔁 Lens – the photo is tagged with the type
 - ⚙️ Frame size and eye change **live**, even while the game is running
 - Works with OpenXR games and OpenVR games via xrizer / OpenComposite · Quest/Touch, Pico, Index, Vive, WMR
@@ -152,26 +175,28 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/gallery.png" alt="Gallery with filter and size slider"></td>
-    <td width="50%"><img src="assets/galerybig.png" alt="Large view with copy, share, upload, info and delete"></td>
+    <td width="50%"><img src="assets/screens/viewer_en.png" alt="Large view in the gallery"></td>
+    <td width="50%"><img src="assets/screens/vr_gallery_en.png" alt="Gallery inside the VR panel"></td>
   </tr>
   <tr>
-    <td align="center"><b>Gallery</b> – filter 📝 🔳 🖼, size slider, bulk select</td>
     <td align="center"><b>Large view</b> – copy, share, upload, info, delete</td>
+    <td align="center"><b>🖼 Gallery in VR</b> – by month, filter, 3–5 columns</td>
   </tr>
   <tr>
-    <td width="50%"><img src="assets/trans.png" alt="Translation options"></td>
-    <td width="50%"><img src="assets/shot%20settings.png" alt="Shot options: frame size, eye, triggers"></td>
+    <td width="50%"><img src="assets/screens/meme_en.png" alt="Meme maker in the editor"></td>
+    <td width="50%"><img src="assets/screens/vr_gif_en.png" alt="GIF recording settings in VR"></td>
   </tr>
   <tr>
-    <td align="center"><b>Translation</b> – LibreTranslate, DeepL, Google, Lingva, own API</td>
-    <td align="center"><b>Shot</b> – frame size, eye, triggers, manual mode</td>
+    <td align="center"><b>🖼 Meme maker</b> – border text, text on the GIF, images, fonts</td>
+    <td align="center"><b>🎞 GIF / video in VR</b> – endless mode, stabilizer, cut black edges</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="assets/general.png" alt="General options: community, language, folders, clean up, output, background service"></td>
+    <td width="50%"><img src="assets/screens/lens_station_en.png" alt="Translated train board"></td>
+    <td width="50%"><img src="assets/screens/lens_club_en.png" alt="Translated neon sign"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><b>General</b> – language, folders, clean up on exit, OSC / text file output, background service</td>
+    <td align="center"><b>🥽 Overlay</b> – train board</td>
+    <td align="center"><b>🥽 Overlay</b> – neon sign in a club world</td>
   </tr>
 </table>
 

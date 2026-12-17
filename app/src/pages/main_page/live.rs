@@ -3,6 +3,7 @@ use super::photos;
 use super::work::Job;
 use viewshot_core::output;
 use viewshot_core::paths;
+use viewshot_core::tags;
 use viewshot_core::tr::{self as trn, llm};
 
 const STALE_MIN_S: f64 = 10.0;
@@ -10,6 +11,7 @@ const STALE_MIN_S: f64 = 10.0;
 pub fn is_stale(age_s: Option<f64>, interval_s: f64) -> bool {
     match age_s {
         None => true,
+        Some(_) if interval_s <= 0.0 => false,
         Some(age) => age > (3.0 * interval_s).max(STALE_MIN_S),
     }
 }
@@ -30,8 +32,7 @@ impl Main {
             return;
         }
         if self.live.shown && !self.live.busy {
-            let interval = self.lcfg.f("live_interval_s", 3.0);
-            let interval = if interval > 0.0 { interval } else { 3.0 };
+            let interval = self.live.interval_s;
             let age = mtime.and_then(|m| m.elapsed().ok()).map(|d| d.as_secs_f64());
             if is_stale(age, interval) {
                 self.stop_live_view();
@@ -46,6 +47,7 @@ impl Main {
             return;
         }
         self.live.mtime = Some(m);
+        self.live.interval_s = tags::live_interval_s(&file).unwrap_or_else(|| self.lcfg.f("live_interval_s", 3.0));
         self.live.shown = true;
         self.live.busy = true;
         let title = format!("🔁  {}", self.t("live_title"));
@@ -115,5 +117,7 @@ mod tests {
         assert!(is_stale(Some(11.0), 3.0));
         assert!(!is_stale(Some(14.0), 5.0));
         assert!(is_stale(Some(16.0), 5.0));
+        assert!(!is_stale(Some(1000.0), 0.0));
+        assert!(is_stale(None, 0.0));
     }
 }

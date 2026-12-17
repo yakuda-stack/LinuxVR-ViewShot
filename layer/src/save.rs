@@ -108,7 +108,7 @@ pub fn save_png_async(name: String, raw: Vec<u8>, format: i64, w: u32, h: u32, p
 /// `seq` = Nummer des Bilds ("ViewShot-Seq") – kommt mit der Übersetzung zurück,
 /// so weiß der Layer, von wo aus das Bild gemacht wurde.
 /// `roll` = Schräglage des Kopfes (Grad, "ViewShot-Roll") – der Dienst dreht das Bild gerade.
-pub fn save_live_png_async(raw: Vec<u8>, format: i64, w: u32, h: u32, seq: u64, roll: f32) {
+pub fn save_live_png_async(raw: Vec<u8>, format: i64, w: u32, h: u32, seq: u64, roll: f32, every_s: f32) {
     std::thread::spawn(move || {
         let rgb = to_rgb(&raw, format);
         let dir = output_dir().join("live");
@@ -121,7 +121,11 @@ pub fn save_live_png_async(raw: Vec<u8>, format: i64, w: u32, h: u32, seq: u64, 
             &rgb,
             w,
             h,
-            &[("ViewShot-Seq", &seq.to_string()), ("ViewShot-Roll", &format!("{roll:.2}"))],
+            &[
+                ("ViewShot-Seq", &seq.to_string()),
+                ("ViewShot-Roll", &format!("{roll:.2}")),
+                ("ViewShot-Interval", &format!("{every_s:.1}")),
+            ],
         ) {
             crate::log!("Live-Bild speichern fehlgeschlagen: {e}");
         }

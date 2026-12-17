@@ -243,7 +243,7 @@ struct Live {
     rect: frame::Rect,
     /// Entfernung, in der der blaue Rahmen gezeichnet wird (Meter)
     depth: f32,
-    next: Instant,
+    next: Option<Instant>,
     /// Start – ältere Overlay-Bilder gehören zu einem früheren Lens
     since: SystemTime,
     /// Die letzten Live-Bilder: von wo (Auge, Blickfeld, Raum, Ausschnitt) sie gemacht wurden.
@@ -279,7 +279,7 @@ struct WorldFrame {
 
 impl Live {
     fn new(img: frame::Rect, rect: frame::Rect, depth: f32, world: Option<WorldFrame>) -> Live {
-        Live { img, rect, depth, next: Instant::now(), since: SystemTime::now(), shots: [None; 16], slot: 0, world }
+        Live { img, rect, depth, next: Some(Instant::now()), since: SystemTime::now(), shots: [None; 16], slot: 0, world }
     }
 
     fn remember(&mut self, shot: Shot) {
@@ -1099,6 +1099,9 @@ unsafe extern "system" fn destroy_session(session: xr::Session) -> xr::Result {
     let own: Vec<xr::Swapchain> = state()
         .session_mut(session)
         .map(|s| {
+            if s.live.take().is_some() {
+                save::remove_live_png();
+            }
             let overlay = s.overlay_sc.take().map(|(sc, _)| sc);
             let panel = s.panel_sc.take().map(|(sc, _)| sc);
             let button = s.button_sc.take().map(|(sc, _)| sc);
@@ -2263,7 +2266,7 @@ unsafe fn try_capture(nx: &Next, session: xr::Session, info: &xr::FrameEndInfo) 
         log!("Lens/Pin beendet (📷 Nur Foto/GIF)");
     }
     // Live-Modus: ist das nächste Foto vom selben Ausschnitt fällig?
-    let live_due = !s.capture_pending && s.live.is_some_and(|l| Instant::now() >= l.next);
+    let live_due = !s.capture_pending && s.live.is_some_and(|l| l.next.is_some_and(|n| Instant::now() >= n));
     if !s.capture_pending && !live_due {
         return;
     }
@@ -2333,18 +2336,19 @@ unsafe fn try_capture(nx: &Next, session: xr::Session, info: &xr::FrameEndInfo) 
                     .then(|| frame::world_rect(&w.eye, &w.fov, w.img, w.rect, w.depth, &eye, &view.fov, img))
                     .flatten();
                 let Some(r) = r else {
-                    live.next = now + Duration::from_millis(250);
+                    live.next = Some(now + Duration::from_millis(250));
                     return;
                 };
                 r
             }
             None => live.rect,
         };
-        live.next = now + cfg.live_interval();
+        let every = cfg.live_interval(live.world.is_some());
+        live.next = every.map(|d| now + d);
         // Nummer = ms seit 1970 (eindeutig, auch über mehrere Lens hinweg)
         let seq = SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
         live.remember(Shot { seq, eye, fov: view.fov, space: proj.space, rect });
-        (rect, None, (seq, frame::roll(eye.orientation).to_degrees()))
+        (rect, None, (seq, frame::roll(eye.orientation).to_degrees(), every.map_or(0.0, |d| d.as_secs_f32())))
     } else {
         s.capture_pending = false;
         log!("Projektions-Ebene gefunden nach {} Frame(s), {} Views", s.pending_frames, proj.view_count);
@@ -2377,10 +2381,10 @@ unsafe fn try_capture(nx: &Next, session: xr::Session, info: &xr::FrameEndInfo) 
             let world = (kind == icons::PhotoType::Pin)
                 .then_some(WorldFrame { eye, fov: view.fov, img, rect, depth, space: proj.space });
             s.live = Some(Live::new(img, rect, depth, world));
-            log!("{} gestartet: alle {:?}", if world.is_some() { "Pin" } else { "Lens" }, cfg.live_interval());
+            log!("{} gestartet: alle {:?}", if world.is_some() { "Pin" } else { "Lens" }, cfg.live_interval(world.is_some()));
             return;
         }
-        (rect, Some(save::photo_name()), (0, 0.0))
+        (rect, Some(save::photo_name()), (0, 0.0, 0.0))
     };
 
     let Some(sc) = s.swapchains.get(&sub.swapchain.into_raw()) else {
@@ -2413,7 +2417,7 @@ unsafe fn try_capture(nx: &Next, session: xr::Session, info: &xr::FrameEndInfo) 
         sub.image_array_index,
         (rect.x, rect.y, rect.w as u32, rect.h as u32),
     ) {
-        Ok(raw) if live_due => save::save_live_png_async(raw, format, rect.w as u32, rect.h as u32, live_seq.0, live_seq.1),
+        Ok(raw) if live_due => save::save_live_png_async(raw, format, rect.w as u32, rect.h as u32, live_seq.0, live_seq.1, live_seq.2),
         Ok(raw) => {
             log!("Bild kopiert in {:?} ({}x{})", started.elapsed(), rect.w, rect.h);
             // manueller Modus → gewählten Typ ins PNG schreiben

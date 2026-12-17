@@ -3,6 +3,11 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.2.5 – 2026-12-17
+
+- **⏱ Lens and Pin each get their own interval:** set 📌 Pin and 🔁 Lens separately (Options → VR or in the VR panel). Slider at **0 = translate only once** – great for static signs with Pin while Lens keeps live-translating. Update the layer and restart the game.
+- **📷 New screenshots** in the README – desktop app and VR panel.
+
 ## v1.2.4 – 2026-12-16
 
 - **🎮 Fix for Quest 3 controllers:** frame gesture, hand button and laser could be missing in games running through newer xrizer versions. Update the layer and restart the game.

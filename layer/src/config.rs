@@ -165,6 +165,7 @@ pub struct LayerConfig {
     /// ✂ 🎯 / 📌: schwarze Ränder wegschneiden, wenn der Rahmen aus dem Blickfeld rutscht (Standard an)
     pub gif_crop: bool,
     pub live_interval_s: f32,
+    pub pin_interval_s: f32,
     /// 📷 Nur Foto/GIF: kein Live-Bild für die Übersetzung, Auslöser macht immer Foto/GIF
     pub photo_only: bool,
     pub overlay: bool,
@@ -215,6 +216,7 @@ impl Default for LayerConfig {
             pin_lock: true,
             gif_crop: true,
             live_interval_s: 3.0,
+            pin_interval_s: 3.0,
             photo_only: false,
             overlay: false,
             panel: true,
@@ -304,8 +306,9 @@ impl LayerConfig {
     }
 
     /// Abstand zwischen zwei Live-Fotos (1–30 s)
-    pub fn live_interval(&self) -> Duration {
-        Duration::from_secs_f32(self.live_interval_s.clamp(1.0, 30.0))
+    pub fn live_interval(&self, pin: bool) -> Option<Duration> {
+        let s = if pin { self.pin_interval_s } else { self.live_interval_s };
+        (s >= 0.5).then(|| Duration::from_secs_f32(s.clamp(1.0, 30.0)))
     }
 
     /// 0.0 = linkes Auge, 1.0 = rechtes Auge
@@ -427,9 +430,17 @@ mod tests {
 
     #[test]
     fn live_interval_is_clamped() {
-        let c: LayerConfig = serde_json::from_str(r#"{"live_interval_s": 0.2}"#).unwrap();
-        assert_eq!(c.live_interval(), Duration::from_secs(1));
-        assert_eq!(LayerConfig::default().live_interval(), Duration::from_secs(3));
+        let c: LayerConfig = serde_json::from_str(r#"{"live_interval_s": 0.7}"#).unwrap();
+        assert_eq!(c.live_interval(false), Some(Duration::from_secs(1)));
+        assert_eq!(LayerConfig::default().live_interval(false), Some(Duration::from_secs(3)));
+        assert_eq!(LayerConfig::default().live_interval(true), Some(Duration::from_secs(3)));
+    }
+
+    #[test]
+    fn live_interval_zero_means_once() {
+        let c: LayerConfig = serde_json::from_str(r#"{"pin_interval_s": 0, "live_interval_s": 5}"#).unwrap();
+        assert_eq!(c.live_interval(true), None);
+        assert_eq!(c.live_interval(false), Some(Duration::from_secs(5)));
     }
 
     #[test]

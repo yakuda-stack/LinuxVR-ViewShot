@@ -1524,6 +1524,26 @@
   "en": "Lens (live translation)",
   "fr": "Lens (traduction en direct)"
  },
+ "live_lens": {
+  "de": "🔁  Lens",
+  "en": "🔁  Lens",
+  "fr": "🔁  Lens"
+ },
+ "live_pin": {
+  "de": "📌  Pin",
+  "en": "📌  Pin",
+  "fr": "📌  Pin"
+ },
+ "live_once": {
+  "de": "nur einmal",
+  "en": "only once",
+  "fr": "une seule fois"
+ },
+ "live_once_hint": {
+  "de": "Pin und Lens haben eigene Abstände. Ganz nach links (0) = nur einmal übersetzen, z. B. für feste Schilder – die Übersetzung bleibt, bis du einen neuen Rahmen aufziehst.",
+  "en": "Pin and Lens have their own intervals. All the way left (0) = translate only once, e.g. for static signs – the translation stays until you open a new frame.",
+  "fr": "Pin et Lens ont chacun leur intervalle. Tout à gauche (0) = traduire une seule fois, p. ex. pour des panneaux fixes – la traduction reste jusqu'à ce que tu ouvres un nouveau cadre."
+ },
  "live_every": {
   "de": "Alle",
   "en": "Every",
@@ -3440,9 +3460,9 @@
   "fr": "Jamais"
  },
  "vr_lens_group": {
-  "de": "🔁 Lens",
-  "en": "🔁 Lens",
-  "fr": "🔁 Lens"
+  "de": "🔁 Lens / 📌 Pin",
+  "en": "🔁 Lens / 📌 Pin",
+  "fr": "🔁 Lens / 📌 Pin"
  },
  "vr_link_copied": {
   "de": "✔ Link kopiert",
@@ -3450,9 +3470,24 @@
   "fr": "✔ Lien copié"
  },
  "vr_live_value": {
-  "de": "Alle {v} s neu übersetzen",
-  "en": "Translate again every {v} s",
-  "fr": "Retraduire toutes les {v} s"
+  "de": "🔁 Lens: alle {v} s neu übersetzen",
+  "en": "🔁 Lens: translate again every {v} s",
+  "fr": "🔁 Lens : retraduire toutes les {v} s"
+ },
+ "vr_live_once": {
+  "de": "🔁 Lens: nur einmal übersetzen",
+  "en": "🔁 Lens: translate only once",
+  "fr": "🔁 Lens : traduire une seule fois"
+ },
+ "vr_pin_value": {
+  "de": "📌 Pin: alle {v} s neu übersetzen",
+  "en": "📌 Pin: translate again every {v} s",
+  "fr": "📌 Pin : retraduire toutes les {v} s"
+ },
+ "vr_pin_once": {
+  "de": "📌 Pin: nur einmal übersetzen",
+  "en": "📌 Pin: translate only once",
+  "fr": "📌 Pin : traduire une seule fois"
  },
  "vr_overlay_short": {
   "de": "🥽 Overlay",

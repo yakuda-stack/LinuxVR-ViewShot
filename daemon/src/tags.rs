@@ -197,6 +197,16 @@ pub fn vr_type(photo: &Path) -> Option<String> {
     ALL.contains(&value.trim()).then(|| value.trim().to_string())
 }
 
+pub fn live_interval_s(photo: &Path) -> Option<f64> {
+    let file = std::fs::File::open(photo).ok()?;
+    let reader = png::Decoder::new(std::io::BufReader::new(file)).read_info().ok()?;
+    let info = reader.info();
+    info.uncompressed_latin1_text
+        .iter()
+        .find(|t| t.keyword == "ViewShot-Interval")
+        .and_then(|t| t.text.trim().parse().ok())
+}
+
 pub fn classify(photo: &Path, ocr_lines: Option<&[String]>) -> Vec<&'static str> {
     let mut tags = Vec::new();
     if ocr_lines.is_some_and(has_real_text) {

@@ -21,9 +21,32 @@
 
 <p align="center"><a href="#-screenshots">📷 Screenshots</a> · <a href="CHANGELOG.md">📝 Changelog (Englisch)</a></p>
 
-<p align="center">
-  <img src="assets/main.png" width="900" alt="Main-Seite: letztes Foto mit Texterkennung und Übersetzung">
-</p>
+<table>
+  <tr>
+    <td width="50%"><img src="assets/screens/lens_de.png" alt="Übersetzung in VR direkt über dem Original-Schild"></td>
+    <td width="50%"><img src="assets/screens/vr_translate_de.png" alt="VR-Panel: Foto mit nummerierten Zeilen und Übersetzung"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>🥽 Übersetzung über dem Original</b> – fest in der Welt, direkt auf dem Text</td>
+    <td align="center"><b>🪟 VR-Panel</b> – Foto, nummerierte Zeilen, Übersetzung, Einstellungen daneben</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/screens/main_de.png" alt="Main-Seite der Desktop-App mit letztem Foto und Übersetzung"></td>
+    <td width="50%"><img src="assets/screens/vr_settings_de.png" alt="VR-Einstellungen mit getrennten Abständen für Lens und Pin"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Main-Seite</b> – letztes Foto, erkannter Text, Übersetzung</td>
+    <td align="center"><b>⚙ Einstellungen in VR</b> – z. B. Abstand 🔁 Lens / 📌 Pin, <i>nur einmal</i></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/screens/gallery_de.png" alt="Galerie mit Filtern und Kacheln"></td>
+    <td width="50%"><img src="assets/screens/editor_de.png" alt="Editor: GIFs und Videos auf einer Zeitleiste kürzen und zusammenfügen"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Galerie</b> – Filter 📝 🔳 🖼 🎞, Tags, Mehrfachauswahl</td>
+    <td align="center"><b>✂ Editor</b> – GIFs / Videos auf der Zeitleiste kürzen & zusammenfügen</td>
+  </tr>
+</table>
 
 ---
 
@@ -98,8 +121,8 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 - 🖼 **Seiten + Galerie im VR-Panel:** Tabs unten wechseln zwischen 🌐 Übersetzung, 🖼 Galerie und ⚙ Einstellungen. Jede Seite hat ihre **eigene Größe** in VR (Galerie standardmäßig größer). Galerie: links Vorschaubilder mit **Monats-Trennern** („── 2026 Oktober ──“), rechts ein **Seitenpanel** mit Filter, **Spalten 3 / 4 / 5** und ▲ / ▼ blättern (mit **›** einklappbar → größere Vorschaubilder); Antippen → groß mit **📋 Kopieren · ☁ Hochladen + Link · ↗ Teilen · 🌐 Übersetzen · ⓘ Info · 🗑 Löschen** (zweimal tippen) und ‹ ›
 - 🔘 **Knopf zum Auf-/Zuklappen** (wie bei WayVR): hängt am selben Anker wie das Panel (Standard: oben auf der Hand), Laser + Trigger = auf/zu. Im Bearbeiten-Modus Knopf und Panel einzeln verschieben, drehen und vergrößern (z. B. neben das WayVR-Handgelenk-Menü) – der Anker (Hand/Kopf/Welt) bleibt gleich; Panel standardmäßig über dem Knopf. Farbe wählbar, **geht nach einem Foto von selbst auf** (Standard an)
 - 🥽 **🔁 Lens: Übersetzung über dem Original** (optional): graues Kästchen mit Übersetzung genau über jeder erkannten Zeile – fest in der Welt, klebt nicht am Rahmen (zu langer Text → kleinere Schrift statt größeres Kästchen). Lens übersetzt nur (kein Erklären / Antworten). Kein Text mehr → Kästchen verschwindet. Kopf schräg → Text bleibt gerade über dem Original – Fotos stehen im 🪟 Panel
-- 📌 **Pin** (zwischen Foto und Lens): Bereich markieren, Auslöser – der blaue Rahmen bleibt fest in der Welt stehen, man kann drumherum laufen. Schaut man hinein, wird der Text darin übersetzt, genau über dem Original (nur Übersetzen)
-- 🔁 **Lens** (Live-Übersetzung): Rahmen-Symbol mit dem Typ-Trigger auf 🔁 stellen, dann Auslöser – statt eines Fotos wird der Bereich alle 1–10 s neu übersetzt (blauer Rahmen); neuen Rahmen aufziehen beendet es
+- 📌 **Pin** (zwischen Foto und Lens): Bereich markieren, Auslöser – der blaue Rahmen bleibt fest in der Welt stehen, man kann drumherum laufen. Schaut man hinein, wird der Text darin übersetzt, genau über dem Original (nur Übersetzen). Eigener Abstand, auch *nur einmal* möglich – z. B. für feste Schilder
+- 🔁 **Lens** (Live-Übersetzung): Rahmen-Symbol mit dem Typ-Trigger auf 🔁 stellen, dann Auslöser – statt eines Fotos wird der Bereich alle 1–10 s oder *nur einmal* übersetzt (blauer Rahmen); neuen Rahmen aufziehen beendet es. 🔁 Lens und 📌 Pin haben **getrennte Abstände** (*Optionen → VR*, auch im VR-Panel) – Regler ganz links = nur einmal übersetzen
 - 🔀 **Typ-Trigger** (Standard: links) schaltet das Symbol in der Rahmen-Ecke um (Ecke wählbar): automatisch 🪄 Auto → 📌 Pin → 🔁 Lens · ✋ manuell 🖼 → 📝 → 🔳 → 📌 Pin → 🔁 Lens – das Foto wird mit dem Typ getaggt
 - ⚙️ Rahmengröße und Auge ändern sich **live**, auch während das Spiel läuft
 - Läuft mit OpenXR-Spielen und OpenVR-Spielen über xrizer / OpenComposite · Quest/Touch, Pico, Index, Vive, WMR
@@ -152,26 +175,28 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/gallery.png" alt="Galerie mit Filter und Größen-Schieber"></td>
-    <td width="50%"><img src="assets/galerybig.png" alt="Große Ansicht mit Kopieren, Teilen, Hochladen, Info und Löschen"></td>
+    <td width="50%"><img src="assets/screens/viewer_de.png" alt="Große Ansicht in der Galerie"></td>
+    <td width="50%"><img src="assets/screens/vr_gallery_de.png" alt="Galerie im VR-Panel"></td>
   </tr>
   <tr>
-    <td align="center"><b>Galerie</b> – Filter 📝 🔳 🖼, Größen-Schieber, mehrere auswählen</td>
     <td align="center"><b>Große Ansicht</b> – kopieren, teilen, hochladen, Info, löschen</td>
+    <td align="center"><b>🖼 Galerie in VR</b> – nach Monat, Filter, 3–5 Spalten</td>
   </tr>
   <tr>
-    <td width="50%"><img src="assets/trans.png" alt="Übersetzungs-Optionen"></td>
-    <td width="50%"><img src="assets/shot%20settings.png" alt="Shot-Optionen: Rahmengröße, Auge, Auslöser"></td>
+    <td width="50%"><img src="assets/screens/meme_de.png" alt="Meme-Maker im Editor"></td>
+    <td width="50%"><img src="assets/screens/vr_gif_de.png" alt="GIF-Aufnahme-Einstellungen in VR"></td>
   </tr>
   <tr>
-    <td align="center"><b>Übersetzung</b> – LibreTranslate, DeepL, Google, Lingva, eigene API</td>
-    <td align="center"><b>Shot</b> – Rahmengröße, Auge, Auslöser, manueller Modus</td>
+    <td align="center"><b>🖼 Meme-Maker</b> – Rand-Text, Text aufs GIF, Bilder, Schriften</td>
+    <td align="center"><b>🎞 GIF / Video in VR</b> – Endlos-Modus, Stabilisator, schwarze Ränder weg</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="assets/general.png" alt="Allgemeine Optionen: Community, Sprache, Ordner, Aufräumen, Ausgabe, Hintergrund-Dienst"></td>
+    <td width="50%"><img src="assets/screens/lens_station_de.png" alt="Übersetzte Zuganzeige"></td>
+    <td width="50%"><img src="assets/screens/lens_club_de.png" alt="Übersetztes Neon-Schild"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><b>Allgemein</b> – Sprache, Ordner, beim Beenden aufräumen, OSC- / Textdatei-Ausgabe, Hintergrund-Dienst</td>
+    <td align="center"><b>🥽 Overlay</b> – Zuganzeige</td>
+    <td align="center"><b>🥽 Overlay</b> – Neon-Schild in einer Club-Welt</td>
   </tr>
 </table>
 

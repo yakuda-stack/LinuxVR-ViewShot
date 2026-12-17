@@ -26,6 +26,7 @@ pub enum Busy {
 pub struct Live {
     pub id: Option<u64>,
     pub mtime: Option<SystemTime>,
+    pub interval_s: f64,
     pub shown: bool,
     pub busy: bool,
     pub text: String,

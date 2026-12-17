@@ -837,14 +837,29 @@
    "fr": "Panneau"
   },
   "vr_lens_group": {
-   "de": "🔁 Lens",
-   "en": "🔁 Lens",
-   "fr": "🔁 Lens"
+   "de": "🔁 Lens / 📌 Pin",
+   "en": "🔁 Lens / 📌 Pin",
+   "fr": "🔁 Lens / 📌 Pin"
   },
   "vr_live_value": {
-   "de": "Alle {v} s neu übersetzen",
-   "en": "Translate again every {v} s",
-   "fr": "Retraduire toutes les {v} s"
+   "de": "🔁 Lens: alle {v} s neu übersetzen",
+   "en": "🔁 Lens: translate again every {v} s",
+   "fr": "🔁 Lens : retraduire toutes les {v} s"
+  },
+  "vr_live_once": {
+   "de": "🔁 Lens: nur einmal übersetzen",
+   "en": "🔁 Lens: translate only once",
+   "fr": "🔁 Lens : traduire une seule fois"
+  },
+  "vr_pin_value": {
+   "de": "📌 Pin: alle {v} s neu übersetzen",
+   "en": "📌 Pin: translate again every {v} s",
+   "fr": "📌 Pin : retraduire toutes les {v} s"
+  },
+  "vr_pin_once": {
+   "de": "📌 Pin: nur einmal übersetzen",
+   "en": "📌 Pin: translate only once",
+   "fr": "📌 Pin : traduire une seule fois"
   },
   "overlay_card": {
    "de": "🔁 Lens: Übersetzung über dem Original",
@@ -1142,6 +1157,7 @@
   },
   "layer": {
    "live_interval_s": 3,
+   "pin_interval_s": 3,
    "photo_only": false,
    "overlay": false,
    "panel": true,
@@ -1594,11 +1610,23 @@
         "type": "slider",
         "key": "live_interval_s",
         "label": null,
-        "min": 1,
+        "min": 0,
         "max": 10,
         "step": 1,
         "unit": "",
-        "fmt": "vr_live_value"
+        "fmt": "vr_live_value",
+        "fmt_zero": "vr_live_once"
+       },
+       {
+        "type": "slider",
+        "key": "pin_interval_s",
+        "label": null,
+        "min": 0,
+        "max": 10,
+        "step": 1,
+        "unit": "",
+        "fmt": "vr_pin_value",
+        "fmt_zero": "vr_pin_once"
        }
       ]
      },

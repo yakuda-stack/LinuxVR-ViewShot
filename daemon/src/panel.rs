@@ -1893,6 +1893,7 @@ fn setting_item(l: &mut Layout, v: &View, s: &SettingsView, item: &serde_json::V
             let current = if key == "@button_cm" { s.button_cm.map(i64::from) } else { Some(layer_num(&s.layer, key)) };
             let text = match (current, item["fmt"].as_str().filter(|f| !f.is_empty())) {
                 (None, _) => format!("{}  {}", t(label), t("panel_size_later")),
+                (Some(0), Some(_)) if item["fmt_zero"].is_string() => t(item["fmt_zero"].as_str().unwrap_or("")),
                 (Some(c), Some(fmt)) => tr(lang, fmt, &[("v", &c.to_string()), ("inv", &(lo + hi - c).to_string())]),
                 (Some(c), None) => format!("{}:  {c}{}", t(label), item["unit"].as_str().unwrap_or("")),
             };

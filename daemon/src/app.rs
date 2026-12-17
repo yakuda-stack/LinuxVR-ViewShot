@@ -11,7 +11,7 @@ use crate::panel::{self, Action, Choice, GRow, GalleryView, OpenPhoto, Page, Pic
 use crate::render::Fonts;
 use crate::settings::{self, Cfg};
 use crate::tr::{self as trn, llm, METHODS};
-use crate::{actions, log, overlay, paths, stream};
+use crate::{actions, log, overlay, paths, stream, tags};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::net::UdpSocket;
@@ -264,6 +264,7 @@ struct State {
     live_shown: bool,
     live_busy: bool,
     live_mtime: Option<SystemTime>,
+    live_interval_s: f64,
     live_text: String,
     live_result: Option<(String, String, String)>,
     live_lines: Vec<Line>,
@@ -436,9 +437,10 @@ impl State {
         let mtime = file_mtime(&live);
         let photo_only = self.lcfg.b("photo_only"); // 📷 der Layer beendet Lens/Pin selbst
         if self.live_shown && !self.live_busy {
-            let interval = self.lcfg.f("live_interval_s", 3.0).max(1.0);
+            let interval = self.live_interval_s;
             let age = mtime.and_then(|m| m.elapsed().ok()).map(|d| d.as_secs_f64()).unwrap_or(f64::MAX);
-            if photo_only || mtime.is_none() || age > (3.0 * interval).max(STALE_MIN_S) {
+            let old = interval > 0.0 && age > (3.0 * interval.max(1.0)).max(STALE_MIN_S);
+            if photo_only || mtime.is_none() || old {
                 // Lens beendet → wieder das normale Foto
                 self.live_shown = false;
                 self.live_note.clear();
@@ -465,6 +467,7 @@ impl State {
             return;
         }
         self.live_mtime = Some(m);
+        self.live_interval_s = tags::live_interval_s(&live).unwrap_or_else(|| self.lcfg.f("live_interval_s", 3.0));
         if !self.live_shown {
             log::line("Lens/Pin: Live-Bild vom Layer – Dienst übersetzt");
         }
@@ -1604,6 +1607,7 @@ pub fn run(stay: bool) {
         live_shown: false,
         live_busy: false,
         live_mtime: file_mtime(&paths::live_file()), // altes Live-Bild nicht zeigen
+        live_interval_s: 3.0,
         live_text: String::new(),
         live_result: None,
         live_lines: Vec::new(),

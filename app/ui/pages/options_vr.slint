@@ -27,6 +27,7 @@ export global OptionsVrState {
     in-out property <float> picker-val;
     in-out property <string> picker-hex;
     in-out property <float> live-interval: 3;
+    in-out property <float> pin-interval: 3;
     in-out property <bool> overlay;
     callback changed-bool(string, bool);
     callback changed-int(string, int);
@@ -236,15 +237,29 @@ component LensCard inherits Card {
         text: Texts.t("live_hint");
     }
     SliderRow {
-        left: Texts.t("live_every");
-        right: Texts.t1("live_seconds", "s", round(OptionsVrState.live-interval));
-        right-width: 60px;
-        minimum: 1;
+        left: Texts.t("live_lens");
+        right: OptionsVrState.live-interval < 0.5 ? Texts.t("live_once") : Texts.t("live_every") + " " + Texts.t1("live_seconds", "s", round(OptionsVrState.live-interval));
+        right-width: 110px;
+        minimum: 0;
         maximum: 10;
         value <=> OptionsVrState.live-interval;
         changed(v) => {
             OptionsVrState.changed-int("live_interval_s", round(v));
         }
+    }
+    SliderRow {
+        left: Texts.t("live_pin");
+        right: OptionsVrState.pin-interval < 0.5 ? Texts.t("live_once") : Texts.t("live_every") + " " + Texts.t1("live_seconds", "s", round(OptionsVrState.pin-interval));
+        right-width: 110px;
+        minimum: 0;
+        maximum: 10;
+        value <=> OptionsVrState.pin-interval;
+        changed(v) => {
+            OptionsVrState.changed-int("pin_interval_s", round(v));
+        }
+    }
+    Dim {
+        text: Texts.t("live_once_hint");
     }
     Dim {
         text: Texts.t("live_note");
