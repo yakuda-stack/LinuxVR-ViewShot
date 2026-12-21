@@ -90,7 +90,25 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 4. Der Bereich zwischen den Händen landet als PNG in `~/Bilder/LinuxVR-ViewShot/`
 5. **Die Desktop-App muss nicht offen sein:** ein kleiner Hintergrund-Dienst (Rust) startet mit dem VR-Spiel und übersetzt, malt das 🪟 Panel und macht 🔁 Lens / 📌 Pin samt Übersetzung über dem Original – die App ist zum Einstellen und zum Ansehen (Galerie, Verlauf)
 
+## 🧩 Warum ein OpenXR-Layer?
+Unter Linux (WiVRn / Monado) gibt es keine Overlay-Schnittstelle wie bei SteamVR, die das Bild des Spiels lesen kann. Ein **OpenXR-API-Layer** ist eine kleine Bibliothek, die die Runtime ins Spiel lädt: Er sitzt zwischen Spiel und Runtime, liest die Controller für die Geste und kopiert beim Foto das gerenderte Bild. So kommen auch der rote Rahmen und das VR-Panel in dein Blickfeld.
+- Er hängt seine eigenen Actions nur an Controller-Profile, die das Spiel selbst vorschlägt – die Belegung des Spiels bleibt, wie sie ist
+- Für ein Spiel aus: `DISABLE_LINUXVR_VIEWSHOT=1 %command%` · Apps ausnehmen: Optionen → Shot → *Ausnahmen*
+
 ## ✨ Funktionen
+- 📸 **Foto vom Bereich zwischen deinen Händen** – der rote Rahmen ist nie mit drauf
+- 🎞 **GIF und MP4-Video** – auch freihändig mit 📌 Pin, Endlos-Modus, Stabilisator
+- 🌐 **Text im Foto übersetzen** – OCR + Lingva, Google, LibreTranslate, DeepL oder eine KI (auch lokal über Ollama), sogar live über dem Original-Schild in VR (🔁 Lens / 📌 Pin)
+- 🪟 **VR-Panel** mit Übersetzung, Galerie und Einstellungen – klappt auch ohne offene Desktop-App
+- 🔫 **Waffen-Erkennung** (standardmäßig an) – eine zweihändige Waffe im Shooter öffnet nicht aus Versehen den Rahmen
+- ✂ **Editor mit Meme-Maker** – GIFs/Videos kürzen, zusammenfügen, zuschneiden und drehen, Meme-Text wie auf Discord, Text aufs GIF, Bilder und kostenlose Meme-Schriften
+- 🔄 **Converter** – Video → GIF, GIFs auf 10 / 8 / 5 MB komprimieren, damit Discord sie nimmt
+- 🖼 **Galerie** in der Desktop-App und in VR – Filter, Tags, Hochladen & Teilen
+- 🦀 **Komplett Rust:** OpenXR-Layer, Hintergrund-Dienst und Desktop-App (Slint) – kein Python
+- 🌍 English · Deutsch · Français
+
+<details><summary><b>Alle Funktionen</b></summary>
+
 
 **In VR**
 
@@ -156,10 +174,12 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 - 🏷️ **Bild-Erkennung:** jedes Foto bekommt 📝 Text / 🔳 QR / 🖼 Bild – VRChat-Namensschilder zählen nicht als Text; Galerie danach filtern, Tags unter *Info* ändern
 - ☑ **Mehrfach-Auswahl:** Kacheln antippen → alle löschen oder ihren Typ setzen
 - 🧹 **Beim Beenden aufräumen** (optional): QR- / Text-Fotos kommen beim Schließen in den Papierkorb
-- 🥽 Für den VR-Laser gemacht: große Knöpfe, breite Seitenleiste, das Mausrad verstellt keine Dropdowns aus Versehen · EN / DE
+- 🥽 Für den VR-Laser gemacht: große Knöpfe, breite Seitenleiste, das Mausrad verstellt keine Dropdowns aus Versehen · EN / DE / FR
+
+</details>
 
 ## 💡 Tipps
-- Für ein Spiel abschalten: `DISABLE_LINUXVR_VIEWSHOT=1 %command%`
+- Für ein Spiel abschalten: in Steam Rechtsklick aufs Spiel → **Eigenschaften** → **Startoptionen** und `DISABLE_LINUXVR_VIEWSHOT=1 %command%` eintragen (steht dort schon etwas, `DISABLE_LINUXVR_VIEWSHOT=1` einfach davor setzen)
 - Zwei-Hand-Waffen (z. B. Shooter in VRChat): **Rahmen-Geste** steht standardmäßig auf **🔫 Auto** – erkennt eine Waffe (Hände hintereinander, Schuss, oder zweite Hand greift später zu) und lässt den Rahmen zu, bis du loslässt. Oder **Aus** (Optionen → Shot → *Erkennung & Tasten*, auch im VR-Panel ⚙)
 - Ausgenommene Programme (Standard `wayvr`): Optionen → Shot → *Ausnahmen*
 - Log-Datei: `~/.local/state/linuxvr-viewshot/layer.log` · Einstellungen: `~/.config/linuxvr-viewshot/`
@@ -205,42 +225,38 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 ## 🗂️ Aufbau
 ```
 install.sh        curl | bash-Installer (installieren / aktualisieren / entfernen)
-layer/            OpenXR API layer (Rust)
-  src/lib.rs        OpenXR-Hooks (Einstieg)
+layer/            OpenXR API layer (Rust) – läuft im VR-Spiel
+  src/lib.rs        OpenXR-Hooks (Einstieg) · dispatch.rs: nächste Funktionen in der Kette
+  src/bindings.rs   Controller-Eingänge für die Geste (nur an die Profile des Spiels angehängt)
   src/gesture.rs    Geste + Auslöser-Zustandsmaschine (getestet)
-  src/frame.rs      Hände → Bild-Rechteck, Rahmen- + Icon-Quads (getestet)
+  src/frame.rs      Hände → Bildrechteck, Rahmen + Icon-Quads (getestet)
   src/capture.rs    Vulkan-Kopie GPU ↔ RAM
-  src/save.rs       Pixel-Umwandlung + PNG (mit Foto-Typ)
-  src/overlay.rs    🥽 lädt Bilder aus der UI (overlay/overlay.png, panel/panel.png)
-  src/panel.rs      🪟 Panel: Pose-Mathe, Laser-Treffer, Klicken/Verschieben/Größe (getestet)
-  src/icons.rs      manueller Foto-Typ + Rahmen-Icons
+  src/save.rs       Pixel umwandeln + PNG (mit Foto-Typ)
+  src/gifrec.rs     🎞 GIF-Aufnahme · vidrec.rs: 🎬 MP4-Aufnahme
+  src/hud.rs        ⏺ Aufnahme-Anzeige in VR
+  src/overlay.rs    🥽 zeigt Übersetzungs-Overlay und Panel-Bilder
+  src/panel.rs      🪟 Panel: Posen-Mathe, Laser-Treffer, Klick/Verschieben/Größe (getestet)
+  src/icons.rs      Foto-Typ + Rahmen-Icons
   src/config.rs     layer.json (wird live neu geladen)
-  assets/           Rahmen-Icons (Bild / Text / QR)
-daemon/           ⚙ Hintergrund-Dienst viewshot-daemon (Rust) – übersetzt + zeichnet das Panel ohne App
-  src/ocr.rs        Texterkennung: PaddleOCR-Modelle von RapidOCR über onnxruntime (gleiche Ergebnisse)
-  src/tr/           Übersetzer, KI-CLIs, Ollama, Auto-/Manuell-Weiche, Cache translations.json
-  src/panel.rs      🪟 Panel in Rust gezeichnet (tiny-skia + cosmic-text), Klicks per UDP
-  src/app.rs        Hauptschleife: neues Foto / Lens → OCR → übersetzen; pausiert, solange die App offen ist
-  contract.json     Texte, Standardwerte, Cache-Schlüssel, Prompts aus der App
-app/              🦀 Desktop-App in Rust + Slint – die App, die AUR, AppImage und install.sh ausliefern (docs/rust-port.md)
-  src/launch.rs     app_command.json für den Dienst, Wayland-App-ID
-  texts/            Texte DE/EN/FR (base.json + je Seite eine Datei)
-  start.sh          Start (setzt den Prozessnamen, siehe starter.py)
-  core/             Pfade, Einstellungen, EN/DE/FR-Texte, OCR, Übersetzung, Tags, Ausgabe (OSC / Datei),
-                    overlay.py (zeichnet das VR-Übersetzungsbild), vision.py (Ollama-Bild-LLM)
-                    vr_settings.py (⚙ Einstellungs-Seite des VR-Panels – App und Dienst)
-                    stream_cam.py (🎥 Desktop-GIF: ScreenCast-Portal → GStreamer → ffmpeg)
-                    fonts.py (⬇ freie Meme-Schriften für den Editor)
-                    convert.py / editor.py (🔄 Converter, ✂ Editor: schneiden, verbinden, 🖼 Meme mit ffmpeg)
-  ui/vr_panel.py    🪟 unsichtbares Qt-Fenster → panel.png, Klicks aus VR per UDP
-  ui/               Fenster, Stil, Seiten (Main / Galerie / Optionen)
-  ui/pages/main_*.py  Teile der Main-Seite: Übersetzung, Verlauf, Installation, Lens
-  ui/pages/editor_meme.py  🖼 Meme-Karte im Editor (Vorschau, Rand, Text, Bilder)
-  ui/pages/editor_timeline.py  🎞 Timeline mit Griffen fürs ✂ Kürzen
+daemon/           ⚙ viewshot-daemon (Rust) – Hintergrund-Dienst, wird auch von der App genutzt
+  src/app.rs        Hauptschleife: neues Foto / Lens → OCR → übersetzen
+  src/ocr.rs        Texterkennung (RapidOCR-Modelle über onnxruntime)
+  src/tr/           Übersetzer, KI-CLIs, Ollama-Bild-LLM, Regeln, Verteilung
+  src/panel.rs      🪟 VR-Panel in Rust gemalt (tiny-skia + cosmic-text), Klicks über UDP
+  src/overlay.rs    🥽 Übersetzung über dem Original
+  src/convert.rs    🔄 Converter · editor.rs: ✂ Editor · gifshrink.rs: 🗜 komprimieren
+  src/screencast.rs 🎥 Desktop-GIF (ScreenCast-Portal) · stream_rec.rs: Aufnahme
+  src/output.rs     📤 OSC / VRChat-Chatbox / translation.json
+  contract.json     Texte, Standardwerte, Cache-Schlüssel, Prompts
+app/              🦀 Desktop-App (Rust + Slint) – die App, die AUR, AppImage und install.sh ausliefern
+  src/              Fenster-Logik, Seiten (Main, Galerie, Converter, Editor, Optionen), Tour, Willkommen
+  ui/               Slint-Dateien für Fenster und alle Seiten
+  texts/            Texte DE / EN / FR
 manifest/         Vorlage fürs OpenXR-Layer-Manifest
 packaging/        .desktop-Vorlage, aur/PKGBUILD (+ README-AUR.md)
-scripts/          install-layer.sh, build_appimage.sh, fetch_ocr.sh (OCR-Modelle + onnxruntime), bump_version.py
-.github/workflows/ führt bei jedem Push cargo test + clippy aus
+scripts/          install-layer.sh, build_appimage.sh, fetch_ocr.sh, bump_version.py
+docs/             rust-port.md + Code-Notizen
+.github/workflows/ cargo test + clippy bei jedem Push
 assets/           README-Screenshots
 ```
 

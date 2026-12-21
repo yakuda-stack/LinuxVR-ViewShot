@@ -90,7 +90,25 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 4. The area between your hands lands as PNG in `~/Pictures/LinuxVR-ViewShot/`
 5. **The desktop app doesn't have to be open:** a small background service (Rust) starts with the VR game and translates, draws the 🪟 panel and runs 🔁 Lens / 📌 Pin incl. the translation over the original – the app is for settings and for looking at what you did (gallery, history)
 
+## 🧩 Why an OpenXR layer?
+On Linux (WiVRn / Monado) there is no SteamVR-style overlay API that can read the game's picture. An **OpenXR API layer** is a small library the runtime loads into the game: it sits between the game and the runtime, reads the controllers for the gesture and copies the rendered image when you take a photo. That's also how the red frame and the VR panel get into your view.
+- It only adds its own actions to controller profiles the game suggests itself – the game's bindings stay as they are
+- Off for one game: `DISABLE_LINUXVR_VIEWSHOT=1 %command%` · exclude apps: Options → Shot → *Exceptions*
+
 ## ✨ Features
+- 📸 **Photo of the area between your hands** – the red frame is never in the picture
+- 🎞 **GIF and MP4 video** – also hands-free with 📌 Pin, endless mode, stabilizer
+- 🌐 **Translate text in the photo** – OCR + Lingva, Google, LibreTranslate, DeepL or an AI (also local via Ollama), even live over the original sign in VR (🔁 Lens / 📌 Pin)
+- 🪟 **VR panel** with translation, gallery and settings – works without the desktop app open
+- 🔫 **Weapon detection** (on by default) – holding a two-handed gun in a shooter doesn't open the frame by accident
+- ✂ **Editor with meme maker** – trim, join, crop and rotate GIFs/videos, add Discord-style meme text, text on the GIF, images and free meme fonts
+- 🔄 **Converter** – video → GIF, compress GIFs to 10 / 8 / 5 MB so Discord takes them
+- 🖼 **Gallery** in the desktop app and in VR – filters, tags, upload & share
+- 🦀 **All Rust:** OpenXR layer, background service and desktop app (Slint) – no Python
+- 🌍 English · Deutsch · Français
+
+<details><summary><b>All features</b></summary>
+
 
 **In VR**
 
@@ -156,10 +174,12 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 - 🏷️ **Image detection:** every photo gets 📝 text / 🔳 QR / 🖼 image – VRChat nameplates don't count as text; filter the gallery, change tags in *Info*
 - ☑ **Bulk select:** tap tiles → delete them all or set their type
 - 🧹 **Clean up on exit** (optional): QR / text photos go to the trash when you close the app
-- 🥽 Made for the VR laser: big buttons, wide sidebar, the mouse wheel never changes dropdowns by accident · EN / DE
+- 🥽 Made for the VR laser: big buttons, wide sidebar, the mouse wheel never changes dropdowns by accident · EN / DE / FR
+
+</details>
 
 ## 💡 Tips
-- Turn it off for one game: `DISABLE_LINUXVR_VIEWSHOT=1 %command%`
+- Turn it off for one game: in Steam right-click the game → **Properties** → **Launch options** and enter `DISABLE_LINUXVR_VIEWSHOT=1 %command%` (if there's already something, put `DISABLE_LINUXVR_VIEWSHOT=1` in front of it)
 - Two-handed weapons (e.g. VRChat shooters): **Frame gesture** is on **🔫 Auto** by default – it notices a weapon (hands one behind the other, a shot, or the second hand grabs later) and keeps the frame closed until you let go. Or **Off** (Options → Shot → *Detection & buttons*, also in the VR panel ⚙)
 - Excluded apps (default `wayvr`): Options → Shot → *Exceptions*
 - Log file: `~/.local/state/linuxvr-viewshot/layer.log` · settings: `~/.config/linuxvr-viewshot/`
@@ -205,42 +225,38 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 ## 🗂️ Project layout
 ```
 install.sh        curl | bash installer (install / update / uninstall)
-layer/            OpenXR API layer (Rust)
-  src/lib.rs        OpenXR hooks (entry point)
+layer/            OpenXR API layer (Rust) – runs inside the VR game
+  src/lib.rs        OpenXR hooks (entry point) · dispatch.rs: next functions in the chain
+  src/bindings.rs   controller inputs for the gesture (only added to the game's own profiles)
   src/gesture.rs    gesture + trigger state machine (tested)
   src/frame.rs      hands → image rectangle, frame + icon quads (tested)
   src/capture.rs    Vulkan copy GPU ↔ RAM
   src/save.rs       pixel conversion + PNG (with photo type)
-  src/overlay.rs    🥽 loads images from the UI (overlay/overlay.png, panel/panel.png)
+  src/gifrec.rs     🎞 GIF recording · vidrec.rs: 🎬 MP4 recording
+  src/hud.rs        ⏺ recording display in VR
+  src/overlay.rs    🥽 shows the translation overlay and panel images
   src/panel.rs      🪟 panel: pose math, laser hit, click/move/resize (tested)
-  src/icons.rs      manual photo type + frame icons
+  src/icons.rs      photo type + frame icons
   src/config.rs     layer.json (reloaded live)
-  assets/           frame icons (image / text / QR)
-daemon/           ⚙ background service viewshot-daemon (Rust) – translates + draws the panel without the app
-  src/ocr.rs        text recognition: RapidOCR's PaddleOCR models via onnxruntime (same results)
-  src/tr/           translators, AI CLIs, Ollama, auto/manual routing, translations.json cache
-  src/panel.rs      🪟 panel drawn in Rust (tiny-skia + cosmic-text), clicks via UDP
-  src/app.rs        main loop: new photo / Lens → OCR → translate; steps aside while the app is open
-  contract.json     texts, defaults, cache keys, prompts from the app
-app/              🦀 desktop app in Rust + Slint – the app that AUR, AppImage and install.sh ship (docs/rust-port.md)
-  src/launch.rs     app_command.json for the service, Wayland app id
-  texts/            texts DE/EN/FR (base.json + one file per page)
-  start.sh          start (sets the process name, see starter.py)
-  core/             paths, config, EN/DE/FR texts, OCR, translation, tags, output (OSC / file),
-                    overlay.py (draws the VR translation image), vision.py (Ollama image LLM)
-                    vr_settings.py (⚙ settings page of the VR panel – app and service)
-                    stream_cam.py (🎥 desktop GIF: ScreenCast portal → GStreamer → ffmpeg)
-                    fonts.py (⬇ free meme fonts for the Editor)
-                    convert.py / editor.py (🔄 Converter, ✂ Editor: trim, join, 🖼 meme with ffmpeg)
-  ui/vr_panel.py    🪟 invisible Qt window → panel.png, clicks from VR via UDP
-  ui/               window, style, pages (main / gallery / options)
-  ui/pages/main_*.py  Main page parts: translation, history, install, Lens
-  ui/pages/editor_meme.py  🖼 Meme card of the Editor (preview, border, text, images)
-  ui/pages/editor_timeline.py  🎞 timeline with handles for ✂ Trim
+daemon/           ⚙ viewshot-daemon (Rust) – background service, also used by the app
+  src/app.rs        main loop: new photo / Lens → OCR → translate
+  src/ocr.rs        text recognition (RapidOCR models via onnxruntime)
+  src/tr/           translators, AI CLIs, Ollama image LLM, rules, routing
+  src/panel.rs      🪟 VR panel drawn in Rust (tiny-skia + cosmic-text), clicks via UDP
+  src/overlay.rs    🥽 translation over the original
+  src/convert.rs    🔄 Converter · editor.rs: ✂ Editor · gifshrink.rs: 🗜 compress
+  src/screencast.rs 🎥 desktop GIF (ScreenCast portal) · stream_rec.rs: recording
+  src/output.rs     📤 OSC / VRChat chatbox / translation.json
+  contract.json     texts, defaults, cache keys, prompts
+app/              🦀 desktop app (Rust + Slint) – shipped by AUR, AppImage and install.sh
+  src/              window logic, pages (main, gallery, converter, editor, options), tour, welcome
+  ui/               Slint files for the window and every page
+  texts/            texts DE / EN / FR
 manifest/         OpenXR layer manifest template
 packaging/        .desktop template, aur/PKGBUILD (+ README-AUR.md)
-scripts/          install-layer.sh, build_appimage.sh, fetch_ocr.sh (OCR models + onnxruntime), bump_version.py
-.github/workflows/ runs cargo test + clippy on every push
+scripts/          install-layer.sh, build_appimage.sh, fetch_ocr.sh, bump_version.py
+docs/             rust-port.md + code notes
+.github/workflows/ cargo test + clippy on every push
 assets/           README screenshots
 ```
 
