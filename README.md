@@ -211,6 +211,14 @@ On Linux (WiVRn / Monado) there is no SteamVR-style overlay API that can read th
     <td align="center"><b>🎞 GIF / video in VR</b> – endless mode, stabilizer, cut black edges</td>
   </tr>
   <tr>
+    <td width="50%"><img src="assets/screens/converter_en.png" alt="Converter: video to GIF and GIF compression"></td>
+    <td width="50%"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>🔄 Converter</b> – video → GIF, compress GIFs for Discord</td>
+    <td></td>
+  </tr>
+  <tr>
     <td width="50%"><img src="assets/screens/lens_station_en.png" alt="Translated train board"></td>
     <td width="50%"><img src="assets/screens/lens_club_en.png" alt="Translated neon sign"></td>
   </tr>

@@ -211,6 +211,14 @@ Unter Linux (WiVRn / Monado) gibt es keine Overlay-Schnittstelle wie bei SteamVR
     <td align="center"><b>🎞 GIF / Video in VR</b> – Endlos-Modus, Stabilisator, schwarze Ränder weg</td>
   </tr>
   <tr>
+    <td width="50%"><img src="assets/screens/converter_de.png" alt="Converter: Video zu GIF und GIF komprimieren"></td>
+    <td width="50%"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>🔄 Converter</b> – Video → GIF, GIFs für Discord komprimieren</td>
+    <td></td>
+  </tr>
+  <tr>
     <td width="50%"><img src="assets/screens/lens_station_de.png" alt="Übersetzte Zuganzeige"></td>
     <td width="50%"><img src="assets/screens/lens_club_de.png" alt="Übersetztes Neon-Schild"></td>
   </tr>
