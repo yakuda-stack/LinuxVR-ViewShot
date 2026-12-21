@@ -14,21 +14,22 @@
 
 #![allow(clippy::missing_safety_doc)]
 
+pub use viewshot_backend as backend;
 mod bindings;
 mod capture;
-mod config;
+pub mod config;
 mod dispatch;
-mod frame;
-mod gesture;
+pub mod frame;
+pub mod gesture;
 mod gifrec;
 mod vidrec;
 mod hud;
-mod icons;
+pub mod icons;
 #[macro_use]
-mod log;
+pub mod log;
 mod overlay;
-mod panel;
-mod save;
+pub mod panel;
+pub mod save;
 
 use dispatch::Next;
 use openxr_sys as xr;
@@ -112,6 +113,9 @@ struct SessionData {
     frame_sc: Option<xr::Swapchain>,
     /// Rahmen-Anzeige hat einmal nicht geklappt → nicht nochmal versuchen
     frame_failed: bool,
+    frame_retry: Option<Instant>,
+    frame_rejects: u32,
+    frame_reset_seen: Option<u32>,
     /// Swapchain mit den Typ-Symbolen (Ebene = PhotoType::index), manueller Modus
     icon_sc: Option<xr::Swapchain>,
     icon_failed: bool,
@@ -301,6 +305,8 @@ const LENS_OVERLAY_DEPTH: f32 = 2.0;
 const OVERLAY_RETRY: Duration = Duration::from_secs(3);
 /// so oft hintereinander abgelehnt → für diese Session endgültig aus
 const OVERLAY_MAX_REJECTS: u32 = 5;
+const FRAME_RETRY: Duration = Duration::from_secs(3);
+const FRAME_MAX_REJECTS: u32 = 5;
 
 /// Zustand pro OpenXR-Instanz. Ein Programm kann MEHRERE Instanzen
 /// gleichzeitig haben (z. B. wineopenxr erstellt Test-Instanzen parallel).
@@ -444,6 +450,12 @@ unsafe extern "system" fn create_api_layer_instance(
     let process = config::process_name();
     if let Some(hit) = config::get().is_excluded(&[&app, &process]) {
         log!("„{app}“ ({process}) steht auf der Ausnahme-Liste („{hit}“) – ViewShot bleibt hier aus");
+        return res;
+    }
+    let choice = backend::Choice::parse(&config::get().vr_backend);
+    let runtime = backend::active_runtime();
+    if !backend::layer_should_run(choice, runtime) {
+        log!("VR-System: {} (Runtime {runtime:?}) – das macht viewshot-steamvr, der Layer bleibt hier aus", choice.as_str());
         return res;
     }
 
@@ -1073,6 +1085,9 @@ unsafe extern "system" fn create_session(
             last_sync: xr::Result::SUCCESS,
             frame_sc: None,
             frame_failed: false,
+            frame_retry: None,
+            frame_rejects: 0,
+            frame_reset_seen: None,
             icon_sc: None,
             icon_failed: false,
             dot_sc: None,
@@ -1116,6 +1131,7 @@ unsafe extern "system" fn destroy_session(session: xr::Session) -> xr::Result {
     for sc in own {
         (nx.destroy_swapchain)(sc);
     }
+    frame_status(false);
     // Entfernen räumt auch den Vulkan-Kontext auf
     let removed = state().layer_of_session(session).and_then(|l| l.sessions.remove(&session.into_raw()));
     drop(removed);
@@ -1268,6 +1284,7 @@ unsafe extern "system" fn end_frame(session: xr::Session, info: *const xr::Frame
     let with_overlay = !quads.is_empty();
     let mut frame_quads = guard("frame", || build_frame_quads(&nx, session, &*info)).unwrap_or_default();
     frame_quads.retain_mut(sane_quad);
+    let n_frame = frame_quads.len();
     quads.extend(frame_quads);
     if quads.is_empty() {
         return (nx.end_frame)(session, info);
@@ -1285,9 +1302,14 @@ unsafe extern "system" fn end_frame(session: xr::Session, info: *const xr::Frame
 
     let r = (nx.end_frame)(session, &copy);
     if ok(r) {
-        if with_overlay {
+        if with_overlay || n_frame > 0 {
             if let Some(s) = state().session_mut(session) {
-                s.overlay_rejects = 0; // klappt wieder
+                if with_overlay {
+                    s.overlay_rejects = 0; // klappt wieder
+                }
+                if n_frame > 0 {
+                    s.frame_rejects = 0;
+                }
             }
         }
         return r;
@@ -1307,8 +1329,7 @@ unsafe extern "system" fn end_frame(session: xr::Session, info: *const xr::Frame
                 s.overlay_retry = Some(Instant::now() + OVERLAY_RETRY);
             }
         } else {
-            log!("Rahmen-Ebenen abgelehnt ({r:?}) – Rahmen-Anzeige aus");
-            s.frame_failed = true;
+            frame_rejected(s, &format!("Rahmen-Ebenen abgelehnt ({r:?})"));
         }
     }
     (nx.end_frame)(session, info)
@@ -1458,7 +1479,7 @@ unsafe fn ensure_frame_swapchain(nx: &Next, session: xr::Session, s: &mut Sessio
     if let Some(sc) = s.frame_sc {
         return Some(sc);
     }
-    if s.frame_failed || !ensure_vk(s) {
+    if frame_paused(s) || !ensure_vk(s) {
         return None;
     }
     let vk = s.vk.as_ref()?;
@@ -1475,8 +1496,7 @@ unsafe fn ensure_frame_swapchain(nx: &Next, session: xr::Session, s: &mut Sessio
             Some(sc)
         }
         Err(e) => {
-            log!("Rahmen-Anzeige nicht möglich: {e}");
-            s.frame_failed = true;
+            frame_rejected(s, &format!("Rahmen-Anzeige nicht möglich: {e}"));
             None
         }
     }
@@ -1702,6 +1722,9 @@ unsafe fn build_frame_quads(nx: &Next, session: xr::Session, info: &xr::FrameEnd
         left_eye
     };
     s.head = Some((proj.space, head));
+    if frame_paused(s) {
+        return Vec::new();
+    }
     // 🎞 GIF läuft: fester Ausschnitt, blinkt rot/weiß (wie „REC“).
     // ♾ letzte 3 s vor dem nächsten Stück: gelb/weiß im Sekundentakt (3-2-1)
     if let Some(r) = s.gif.as_ref() {
@@ -1766,6 +1789,65 @@ unsafe fn build_frame_quads(nx: &Next, session: xr::Session, info: &xr::FrameEnd
         }
     }
     quads
+}
+
+fn frame_rejected(s: &mut SessionData, why: &str) {
+    s.frame_rejects += 1;
+    if s.frame_rejects >= FRAME_MAX_REJECTS {
+        log!("{why} – {FRAME_MAX_REJECTS}× hintereinander, Rahmen-Anzeige aus (Neustart: Optionen → Shot)");
+        s.frame_failed = true;
+        frame_status(true);
+    } else {
+        log!("{why} – Pause, gleich nochmal");
+        s.frame_retry = Some(Instant::now() + FRAME_RETRY);
+    }
+}
+
+fn frame_check_reset(s: &mut SessionData) {
+    let wanted = config::get().frame_reset;
+    match s.frame_reset_seen {
+        Some(seen) if seen == wanted => {}
+        Some(_) => {
+            log!("Rahmen neu gestartet");
+            s.frame_reset_seen = Some(wanted);
+            s.frame_failed = false;
+            s.frame_retry = None;
+            s.frame_rejects = 0;
+            if let Some(sc) = s.frame_sc.take() {
+                s.overlay_trash.push(sc);
+            }
+            frame_status(false);
+        }
+        None => s.frame_reset_seen = Some(wanted),
+    }
+}
+
+fn frame_paused(s: &mut SessionData) -> bool {
+    frame_check_reset(s);
+    if s.frame_failed {
+        return true;
+    }
+    match s.frame_retry {
+        Some(t) if Instant::now() < t => true,
+        Some(_) => {
+            s.frame_retry = None;
+            false
+        }
+        None => false,
+    }
+}
+
+pub fn frame_status_path() -> Option<std::path::PathBuf> {
+    log::log_file_path().map(|p| p.with_file_name("frame_off"))
+}
+
+fn frame_status(off: bool) {
+    let Some(path) = frame_status_path() else { return };
+    if off {
+        std::fs::write(&path, b"1").ok();
+    } else if path.exists() {
+        std::fs::remove_file(&path).ok();
+    }
 }
 
 /// Overlay/Panel gerade aus? (endgültig kaputt oder Pause nach Ablehnung durch die Runtime)
@@ -2085,7 +2167,7 @@ const DAEMON_PORT: u16 = 47932;
 
 /// Alle 5 s „hello“ + App + Foto-Ordner an den Dienst (startet ihn per systemd-Socket, hält ihn wach);
 /// `bye` = Spiel/Session zu Ende. Nur, wenn er für dieses Spiel an ist (Optionen → Shot).
-fn daemon_hello(bye: bool) {
+pub fn daemon_hello(bye: bool) {
     use std::net::UdpSocket;
     use std::sync::{Mutex, OnceLock};
     static SOCKET: OnceLock<Option<UdpSocket>> = OnceLock::new();

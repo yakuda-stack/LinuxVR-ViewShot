@@ -1,0 +1,21 @@
+{
+  "id": "rename-vr-viewshot",
+  "active": false,
+  "below_version": "",
+  "title": {
+    "de": "LinuxVR-ViewShot heißt jetzt ViewShot",
+    "en": "LinuxVR-ViewShot is now called ViewShot",
+    "fr": "LinuxVR-ViewShot s'appelle maintenant ViewShot"
+  },
+  "text": {
+    "de": "ViewShot kommt bald auch für SteamVR und Windows – deshalb fällt „Linux“ aus dem Namen. Das neue Paket heißt vr-viewshot (AUR). Mit yay/paru wirst du automatisch umgestellt; sonst installiere einfach vr-viewshot.",
+    "en": "ViewShot is coming to SteamVR and Windows soon – so \"Linux\" is leaving the name. The new package is called vr-viewshot (AUR). yay/paru will switch you over automatically; otherwise just install vr-viewshot.",
+    "fr": "ViewShot arrive bientôt sur SteamVR et Windows – « Linux » disparaît donc du nom. Le nouveau paquet s'appelle vr-viewshot (AUR). yay/paru font le changement automatiquement ; sinon installe simplement vr-viewshot."
+  },
+  "link": "https://github.com/yakuda-stack/LinuxVR-ViewShot",
+  "button": {
+    "de": "Mehr erfahren",
+    "en": "Learn more",
+    "fr": "En savoir plus"
+  }
+}

@@ -190,6 +190,8 @@ pub struct LayerConfig {
     pub hud_edit: bool,
     pub daemon: DaemonMode,
     pub daemon_apps: Vec<String>,
+    pub vr_backend: String,
+    pub frame_reset: u32,
 }
 
 impl Default for LayerConfig {
@@ -234,6 +236,8 @@ impl Default for LayerConfig {
             hud_edit: false,
             daemon: DaemonMode::All,
             daemon_apps: vec![],
+            vr_backend: "auto".into(),
+            frame_reset: 0,
         }
     }
 }

@@ -1,0 +1,12 @@
+[package]
+name = "linuxvr-viewshot-backend"
+version = "1.2.6"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Which VR system runs: SteamVR (OpenVR) or OpenXR (WiVRn / Monado)"
+
+[lib]
+name = "viewshot_backend"
+
+[dependencies]
+dirs = "7"

@@ -158,6 +158,12 @@ pub struct Gesture {
     pressed_at: [Option<Instant>; 2],
 }
 
+impl Default for Gesture {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Gesture {
     pub fn new() -> Self {
         Self { cfg: Config::default(), state: State::Idle, pressed_at: [None, None] }

@@ -11,6 +11,7 @@ pub mod imgops;
 pub mod layer_install;
 pub mod log;
 pub mod needs;
+pub mod notice;
 pub mod ocr;
 pub mod output;
 pub mod overlay;

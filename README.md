@@ -113,7 +113,8 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 - 🌍 **Language** (*Options → General*): three buttons with flags – 🇩🇪 Deutsch · 🇬🇧 English · 🇫🇷 Français – instead of a dropdown
 - 🎨 **Design** (*Options → General*): 🌙 Dark · ☀ Light · 💻 System (follows the desktop)
 - 🧭 **Tour** (*Options → General → Start tour*, offered once on the first start): golden ⓘ and a card explain every page step by step
-- 💬 **Feedback / bug report** (*Options → General → 💬 Send feedback / report a bug*): wish, feedback, bug or other – optional name/contact, system info (you see exactly what is sent) and logs. Nothing is sent without your consent tick; a relay delivers it to the developer's Discord, hides the webhook and doesn't pass on your IP
+- 🎮 **SteamVR (OpenVR), first step:** for Valve Index & co. without WiVRn – *Options → VR → VR system* (Auto / SteamVR / OpenXR), press **▶ Start the SteamVR part** once, then it starts together with SteamVR. Frame gesture, red frame and photo work; panel, GIF/video and Lens/Pin are not there yet under SteamVR
+- 💡 **Wishes, feedback & bug reports** (*Options → General → 💡 Make a wish / 🐞 Report a bug / 💬 Feedback*): wish for a feature, give feedback, report a bug or something else – optional name/contact, system info (you see exactly what is sent) and logs. Nothing is sent without your consent tick; a relay delivers it to the developer's Discord, hides the webhook and doesn't pass on your IP
 - 🪟 **Translation panel in VR:** a window with the photo and numbers ①②③ on the text lines, the translations 1, 2, 3 below (long text: ▼ / ▲ pages) – service (+ mode 🤖 automatic / ✋ manual), task and languages by laser (point + trigger, round laser dot) – these sit in a **side panel on the right** that folds away with **›** (then only a slim *Settings* strip is left, tap = open again, the photo gets wider). The side panel also has **frame gesture** (On / 🔫 Auto / Off) and **🥽 Overlay** on/off. **🖼 ▲** at the top hides the photo so the translation gets the whole panel (**🖼 ▼** = photo back).
 - ⚙ **Settings page in the VR panel:** like a VRChat world menu – categories on the left (**📸 Shot:** GIF recording, detection & buttons, icon position, aspect ratio, frame size, eye, exceptions · **🥽 VR:** panel – size per page, opacity, attach to hand/head/world, ✥ move, ⟲ reset · 🔘 button · 🔁 Lens · 🥽 overlay · **🌐 Translation:** mode 🤖 automatic / ✋ manual + decision ⚡ rules / 🧠 main AI + translate new photos · services – main, translate, explain context, answer question, each with its model · languages), tap one → its options on the right. Tap **📸 Shot** / **🥽 VR** / **🌐 Translation** to fold their categories away. Same order as in the desktop options. Favourites and API keys stay in the desktop app
 - 💾 **Free graphics memory after …** (local image LLM): when the Ollama model leaves VRAM after the last request – right away · 30 s · 2 / 5 / 10 / 30 min · never – in *Options → Translation* and in VR (⚙ → 🌐 Translation → 💾). Shorter = your VR game gets the memory back sooner
@@ -145,7 +146,7 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 - ⧉ **Pop out** the translation into its own window (in VR: its own panel)
 - 🔳 **QR codes** in a photo appear as **clickable links** right in the translation (📋 copy)
 - 🔗 **QR links clickable in VR:** the VR panel lists up to 3 QR codes under the translation – tap a link and it opens in the browser on your desktop, tap other codes to copy their text
-- ⬆ **Version & update:** the main page shows the app version top right, an arrow appears when a new release exists (asks GitHub once at start, only for the version number) · a note appears if the installed layer doesn't match the app
+- ⬆ **Version & update:** the main page shows the app version top right, an arrow appears when a new release exists (asks GitHub once at start, only for the version number) · 📢 **notices:** important news (e.g. a new name) can appear once as a pop-up – read from `notice.json` in the repo at the same time · a note appears if the installed layer doesn't match the app
 - 🖥 **Desktop screenshot with a key** (Options → Shot, KDE Plasma, optional): like a snipping tool – default **Alt + Y**, mark an area with the mouse or the WayVR laser, confirm with a double click or Enter · KDE asks for permission when you turn it on, *Change shortcut* opens the KDE dialog · works while the app is open · pictures go to `desktop/` in the photo folder and the gallery · needs `spectacle` (ticking the box helps you install it)
 - 🌐 **VR side panel, sorted:** service, languages, task and *Last AI* are always visible (*translate new photos* is in ⚙ → 🌐 Translation); **Decision**, **Frame gesture** and **Desktop GIF** fold with the **▸ / ▾** box (state is remembered, also with the app closed)
 - 🪟 **One size for all VR pages:** Translation, Gallery and Settings share width and height (⚙ → 🪟 Panel sets all at once). ⚙ **Settings scroll** (▲ ▼ and a bar – tap the bar to jump), one heading open at a time
@@ -167,6 +168,7 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 ## ⚠️ Limits
 - The VR layer always lives in `~/.local` – Steam/Proton games (VRChat) run in Steam's container and can't see a layer in `/usr`
 - Vulkan games only, 8-bit colour formats (RGBA8 / BGRA8)
+- SteamVR part: no panel, GIF/video or Lens/Pin yet; building it needs `cmake` + `clang`
 - The trigger press also reaches the game
 
 ---
@@ -216,6 +218,8 @@ layer/            OpenXR API layer (Rust)
   src/icons.rs      manual photo type + frame icons
   src/config.rs     layer.json (reloaded live)
   assets/           frame icons (image / text / QR)
+steamvr/          🎮 viewshot-steamvr: SteamVR (OpenVR) overlay – input actions, frame overlays, photo from the mirror image, autostart
+backend/          which VR system runs (SteamVR / WiVRn / Monado) – shared by layer, app and steamvr
 daemon/           ⚙ background service viewshot-daemon (Rust) – translates + draws the panel without the app
   src/ocr.rs        text recognition: RapidOCR's PaddleOCR models via onnxruntime (same results)
   src/tr/           translators, AI CLIs, Ollama, auto/manual routing, translations.json cache

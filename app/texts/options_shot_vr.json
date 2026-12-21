@@ -9,5 +9,21 @@
     "de": "Eigene Farbe",
     "en": "Custom colour",
     "fr": "Couleur personnalisée"
-  }
+  },
+  "vr_system_card": {"de": "VR-System", "en": "VR system", "fr": "Système VR"},
+  "vr_system_hint": {"de": "Mit welchem VR-System spielst du? Auto erkennt es selbst: läuft SteamVR, übernimmt das SteamVR-Overlay (z. B. Valve Index), sonst der OpenXR-Layer (WiVRn / Monado).", "en": "Which VR system do you play with? Auto finds out by itself: if SteamVR runs, the SteamVR overlay takes over (e.g. Valve Index), otherwise the OpenXR layer (WiVRn / Monado).", "fr": "Avec quel système VR joues-tu ? Auto le détecte tout seul : si SteamVR tourne, l'overlay SteamVR prend le relais (p. ex. Valve Index), sinon la couche OpenXR (WiVRn / Monado)."},
+  "vr_system": {"de": "System", "en": "System", "fr": "Système"},
+  "vr_system_auto": {"de": "🪄 Auto (empfohlen)", "en": "🪄 Auto (recommended)", "fr": "🪄 Auto (recommandé)"},
+  "vr_system_steamvr": {"de": "SteamVR (OpenVR)", "en": "SteamVR (OpenVR)", "fr": "SteamVR (OpenVR)"},
+  "vr_system_openxr": {"de": "OpenXR (WiVRn / Monado)", "en": "OpenXR (WiVRn / Monado)", "fr": "OpenXR (WiVRn / Monado)"},
+  "vr_status_none": {"de": "⚪ Gerade läuft kein VR-System.", "en": "⚪ No VR system is running right now.", "fr": "⚪ Aucun système VR ne tourne pour l'instant."},
+  "vr_status_steamvr": {"de": "🟢 SteamVR läuft – ViewShot nutzt das SteamVR-Overlay.", "en": "🟢 SteamVR is running – ViewShot uses the SteamVR overlay.", "fr": "🟢 SteamVR tourne – ViewShot utilise l'overlay SteamVR."},
+  "vr_status_steamvr_off": {"de": "🟠 SteamVR läuft, aber OpenXR ist gewählt – in SteamVR bleibt ViewShot aus.", "en": "🟠 SteamVR is running, but OpenXR is selected – ViewShot stays off in SteamVR.", "fr": "🟠 SteamVR tourne, mais OpenXR est choisi – ViewShot reste éteint dans SteamVR."},
+  "vr_status_openxr": {"de": "🟢 WiVRn / Monado läuft – ViewShot nutzt den OpenXR-Layer.", "en": "🟢 WiVRn / Monado is running – ViewShot uses the OpenXR layer.", "fr": "🟢 WiVRn / Monado tourne – ViewShot utilise la couche OpenXR."},
+  "vr_status_openxr_off": {"de": "🟠 WiVRn / Monado läuft, aber SteamVR ist gewählt – der OpenXR-Layer bleibt aus.", "en": "🟠 WiVRn / Monado is running, but SteamVR is selected – the OpenXR layer stays off.", "fr": "🟠 WiVRn / Monado tourne, mais SteamVR est choisi – la couche OpenXR reste éteinte."},
+  "vr_steamvr_start": {"de": "▶  SteamVR-Teil starten", "en": "▶  Start the SteamVR part", "fr": "▶  Lancer la partie SteamVR"},
+  "vr_steamvr_running": {"de": "✔  SteamVR-Teil läuft", "en": "✔  SteamVR part is running", "fr": "✔  La partie SteamVR tourne"},
+  "vr_steamvr_start_tip": {"de": "Einmal starten, während SteamVR läuft – danach startet ViewShot automatisch mit SteamVR.", "en": "Start it once while SteamVR is running – after that ViewShot starts together with SteamVR.", "fr": "Lance-la une fois pendant que SteamVR tourne – ensuite ViewShot démarre automatiquement avec SteamVR."},
+  "vr_steamvr_started": {"de": "Gestartet. Ab jetzt startet ViewShot automatisch mit SteamVR (SteamVR → Einstellungen → Start/Beenden).", "en": "Started. From now on ViewShot starts together with SteamVR (SteamVR → Settings → Startup / Shutdown).", "fr": "Lancée. Désormais ViewShot démarre avec SteamVR (SteamVR → Paramètres → Démarrage / Arrêt)."},
+  "vr_steamvr_missing": {"de": "Der SteamVR-Teil (viewshot-steamvr) ist nicht installiert.", "en": "The SteamVR part (viewshot-steamvr) isn't installed.", "fr": "La partie SteamVR (viewshot-steamvr) n'est pas installée."}
 }

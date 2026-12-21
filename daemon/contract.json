@@ -1158,6 +1158,7 @@
   "layer": {
    "live_interval_s": 3,
    "pin_interval_s": 3,
+   "vr_backend": "auto",
    "photo_only": false,
    "overlay": false,
    "panel": true,

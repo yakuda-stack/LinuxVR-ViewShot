@@ -172,6 +172,14 @@ APP_BIN="$APP_DIR/target/release/$APP_ID"
 [[ -x "$APP_BIN" ]] || fail "$APP_BIN fehlt / missing"
 ok "App: $APP_BIN"
 
+if command -v cmake >/dev/null && command -v clang >/dev/null; then
+    step "Baue den SteamVR-Teil / building the SteamVR part"
+    (cd "$APP_DIR" && cargo build --release --locked -p linuxvr-viewshot-steamvr) && ok "SteamVR: $APP_DIR/target/release/viewshot-steamvr" \
+        || echo "SteamVR-Teil nicht gebaut – OpenXR (WiVRn/Monado) geht trotzdem / SteamVR part not built – OpenXR still works"
+else
+    echo "SteamVR-Teil übersprungen (braucht cmake + clang) / SteamVR part skipped (needs cmake + clang)"
+fi
+
 # ───────────────────────── Texterkennung / text recognition ─────────────────────────
 OCR_DIR="$HOME/.local/lib/linuxvr-viewshot"
 if [[ -n "${VIEWSHOT_NO_OCR:-}" ]]; then

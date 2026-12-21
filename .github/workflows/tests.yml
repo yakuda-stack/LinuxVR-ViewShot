@@ -18,7 +18,7 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: sudo apt-get update && sudo apt-get install -y pkg-config libfontconfig-dev ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y pkg-config libfontconfig-dev ffmpeg cmake clang libclang-dev
       - run: cargo test --locked
       - run: cargo test --locked -p linuxvr-viewshot-app -- --test-threads=1
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings

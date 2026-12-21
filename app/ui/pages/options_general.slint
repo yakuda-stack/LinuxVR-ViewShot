@@ -191,10 +191,26 @@ component FeedbackCard inherits Card {
         text: Texts.t("feedback_card_hint");
     }
     HorizontalLayout {
+        spacing: 8px;
         alignment: start;
         SendButton {
+            text: Texts.t("feedback_btn_wish");
+            clicked => {
+                FeedbackState.kind = 0;
+                FeedbackState.show();
+            }
+        }
+        LinkButton {
+            text: Texts.t("feedback_btn_bug");
+            clicked => {
+                FeedbackState.kind = 2;
+                FeedbackState.show();
+            }
+        }
+        LinkButton {
             text: Texts.t("feedback_btn");
             clicked => {
+                FeedbackState.kind = 1;
                 FeedbackState.show();
             }
         }

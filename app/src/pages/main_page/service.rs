@@ -6,6 +6,7 @@ use viewshot_core::{app::CONTROL_PORT, ocr, paths};
 
 pub const UNIT: &str = "linuxvr-viewshot-daemon";
 pub const BINARY_NAME: &str = "viewshot-daemon";
+pub const STEAMVR_NAME: &str = "viewshot-steamvr";
 
 pub fn binary() -> PathBuf {
     paths::lib_dir().join(BINARY_NAME)
@@ -37,19 +38,23 @@ pub fn service_unit(binary: &Path) -> String {
 }
 
 pub fn binary_candidates(setup: &Setup) -> Vec<PathBuf> {
+    named_candidates(setup, BINARY_NAME)
+}
+
+pub fn named_candidates(setup: &Setup, name: &str) -> Vec<PathBuf> {
     let mut found = Vec::new();
     if let Some(dir) = setup.bundled.as_deref().and_then(Path::parent) {
-        found.push(dir.join(BINARY_NAME));
+        found.push(dir.join(name));
     }
     if let Some(project) = &setup.project {
-        found.push(project.join("target/release").join(BINARY_NAME));
+        found.push(project.join("target/release").join(name));
     }
-    found.push(Path::new(super::install::PACKAGE_DIR).join(BINARY_NAME));
+    found.push(Path::new(super::install::PACKAGE_DIR).join(name));
     // if let Some(project) = &setup.project {
     //     found.push(project.join("target/release").join(BINARY_NAME));
     // }
     if let Some(dir) = std::env::current_exe().ok().as_deref().and_then(Path::parent) {
-        found.push(dir.join(BINARY_NAME));
+        found.push(dir.join(name));
     }
     found
 }

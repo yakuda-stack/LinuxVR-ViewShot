@@ -1,6 +1,7 @@
 mod app;
 mod launch;
 mod needs;
+mod notice;
 mod pages;
 mod prompt;
 mod renderer;

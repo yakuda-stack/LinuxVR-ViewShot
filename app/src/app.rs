@@ -2,7 +2,7 @@ use crate::ui::{AppWindow, Texts};
 // use crate::{pages, texts, theme, tour};
 // use crate::{pages, renderer, texts, theme, tour};
 use crate::{pages, prompt, renderer, texts, theme, tour, welcome};
-use crate::{launch, needs};
+use crate::{launch, needs, notice};
 use slint::ComponentHandle;
 use viewshot_core::settings;
 
@@ -56,5 +56,6 @@ pub fn run() {
     init(&window, &cfg.s("language"), &cfg.s("theme"));
     // tour::maybe_offer(&window);
     welcome::maybe_start(&window);
+    notice::maybe_show(&window);
     window.run().expect("Fenster");
 }

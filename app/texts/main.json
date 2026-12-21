@@ -13,5 +13,15 @@
     "de": "🎥 Desktop-GIF braucht den Hintergrund-Dienst (viewshot-daemon --stream-rec) – nicht gefunden. Einmal bauen (cargo build) oder den Dienst auf der Main-Seite einrichten.",
     "en": "🎥 Desktop GIF needs the background service (viewshot-daemon --stream-rec) – not found. Build it once (cargo build) or set up the service on the main page.",
     "fr": "🎥 Le GIF du bureau a besoin du service en arrière-plan (viewshot-daemon --stream-rec) – introuvable. Compile-le une fois (cargo build) ou installe le service sur la page principale."
+  },
+  "notice_ok": {
+    "de": "OK",
+    "en": "OK",
+    "fr": "OK"
+  },
+  "notice_more": {
+    "de": "Mehr erfahren",
+    "en": "Learn more",
+    "fr": "En savoir plus"
   }
 }

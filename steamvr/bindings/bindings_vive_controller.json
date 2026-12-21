@@ -1,0 +1,93 @@
+{
+  "controller_type": "vive_controller",
+  "description": "ViewShot",
+  "name": "ViewShot Vive",
+  "bindings": {
+    "/actions/viewshot": {
+      "sources": [
+        {
+          "path": "/user/hand/left/input/grip",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/viewshot/in/grip_click"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/left/input/trigger",
+          "mode": "trigger",
+          "inputs": {
+            "pull": {
+              "output": "/actions/viewshot/in/trigger"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/left/input/trackpad",
+          "mode": "trackpad",
+          "inputs": {
+            "click": {
+              "output": "/actions/viewshot/in/buttons"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/grip",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/viewshot/in/grip_click"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/trigger",
+          "mode": "trigger",
+          "inputs": {
+            "pull": {
+              "output": "/actions/viewshot/in/trigger"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/trackpad",
+          "mode": "trackpad",
+          "inputs": {
+            "click": {
+              "output": "/actions/viewshot/in/buttons"
+            }
+          }
+        }
+      ],
+      "poses": [
+        {
+          "output": "/actions/viewshot/in/hand",
+          "path": "/user/hand/left/pose/raw"
+        },
+        {
+          "output": "/actions/viewshot/in/aim",
+          "path": "/user/hand/left/pose/tip"
+        },
+        {
+          "output": "/actions/viewshot/in/hand",
+          "path": "/user/hand/right/pose/raw"
+        },
+        {
+          "output": "/actions/viewshot/in/aim",
+          "path": "/user/hand/right/pose/tip"
+        }
+      ],
+      "haptics": [
+        {
+          "output": "/actions/viewshot/out/haptic",
+          "path": "/user/hand/left/output/haptic"
+        },
+        {
+          "output": "/actions/viewshot/out/haptic",
+          "path": "/user/hand/right/output/haptic"
+        }
+      ]
+    }
+  }
+}

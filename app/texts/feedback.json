@@ -1,28 +1,28 @@
 {
   "feedback_card": {
-    "de": "🐞  Feedback & Bugmeldungen",
-    "en": "🐞  Feedback & bug reports",
-    "fr": "🐞  Avis et signalements de bugs"
+    "de": "💡  Wünsche, Feedback & Bugmeldungen",
+    "en": "💡  Wishes, feedback & bug reports",
+    "fr": "💡  Souhaits, avis et signalements de bugs"
   },
   "feedback_card_hint": {
-    "de": "Etwas geht nicht oder du hast eine Idee? Schick es direkt aus der App.",
-    "en": "Something doesn't work or you have an idea? Send it right from the app.",
-    "fr": "Quelque chose ne marche pas ou tu as une idée ? Envoie-la directement depuis l'application."
+    "de": "Dir fehlt eine Funktion? Wünsch sie dir! Ideen aus der Community landen oft schon im nächsten Update. Auch Fehler und Lob kannst du hier direkt aus der App schicken.",
+    "en": "Missing a feature? Wish for it! Ideas from the community often make it into the next update. You can also send bugs and praise right from the app.",
+    "fr": "Il te manque une fonction ? Fais un souhait ! Les idées de la communauté arrivent souvent dès la prochaine mise à jour. Tu peux aussi envoyer bugs et compliments directement depuis l'application."
   },
   "feedback_btn": {
-    "de": "💬  Feedback / Bug melden",
-    "en": "💬  Send feedback / report a bug",
-    "fr": "💬  Envoyer un avis / signaler un bug"
+    "de": "💬  Feedback",
+    "en": "💬  Feedback",
+    "fr": "💬  Avis"
   },
   "feedback_heading": {
-    "de": "💬 Feedback / Bug melden",
-    "en": "💬 Send feedback / report a bug",
-    "fr": "💬 Envoyer un avis / signaler un bug"
+    "de": "💡 Wunsch, Feedback oder Bug",
+    "en": "💡 Wish, feedback or bug",
+    "fr": "💡 Souhait, avis ou bug"
   },
   "feedback_intro": {
-    "de": "Wunsch, Lob, Kritik oder ein Fehler? Schreib es hier – es landet direkt beim Entwickler auf Discord.",
-    "en": "A wish, praise, criticism or a bug? Write it here – it goes straight to the developer on Discord.",
-    "fr": "Un souhait, un compliment, une critique ou un bug ? Écris-le ici – il arrive directement chez le développeur sur Discord."
+    "de": "Neue Funktion gewünscht, Lob, Kritik oder ein Fehler? Schreib es hier – es landet direkt beim Entwickler auf Discord.",
+    "en": "Want a new feature, have praise, criticism or a bug? Write it here – it goes straight to the developer on Discord.",
+    "fr": "Une nouvelle fonction, un compliment, une critique ou un bug ? Écris-le ici – il arrive directement chez le développeur sur Discord."
   },
   "feedback_kind_wish": {
     "de": "Wunsch",
@@ -203,5 +203,15 @@
     "de": "✘  Unerwartete Antwort vom Relay.",
     "en": "✘  Unexpected reply from the relay.",
     "fr": "✘  Réponse inattendue du relais."
+  },
+  "feedback_btn_wish": {
+    "de": "💡  Wunsch einreichen",
+    "en": "💡  Make a wish",
+    "fr": "💡  Faire un souhait"
+  },
+  "feedback_btn_bug": {
+    "de": "🐞  Bug melden",
+    "en": "🐞  Report a bug",
+    "fr": "🐞  Signaler un bug"
   }
 }

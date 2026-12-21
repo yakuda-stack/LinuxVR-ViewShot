@@ -3,6 +3,13 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.2.6 – 2026-12-21
+
+- **🟥 Fix: the red frame no longer disappears for good:** if the VR runtime refuses it once, ViewShot now tries again after a few seconds instead of keeping it off until you restart the game. Update the layer and restart the game.
+- **🎮 SteamVR support (first step):** Valve Index & other SteamVR users on Linux can now use the frame gesture and take photos – no WiVRn needed. Pick the VR system in *Options → VR* (Auto works for most), press **▶ Start the SteamVR part** once, and ViewShot starts with SteamVR from then on. Panel, GIF/video and Lens/Pin follow later. Still untested on real Index hardware – please tell us how it goes!
+- **💡 Wish for features:** *Options → General* now has a big **💡 Make a wish** button next to *Report a bug* – tell us what you're missing!
+- **📢 Notices:** important news (like a new name) can now show up once in the app, without waiting for an update.
+
 ## v1.2.5 – 2026-12-17
 
 - **⏱ Lens and Pin each get their own interval:** set 📌 Pin and 🔁 Lens separately (Options → VR or in the VR panel). Slider at **0 = translate only once** – great for static signs with Pin while Lens keeps live-translating. Update the layer and restart the game.
