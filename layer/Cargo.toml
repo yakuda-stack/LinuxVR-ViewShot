@@ -1,16 +1,15 @@
 [package]
 name = "linuxvr-viewshot-layer"
-version = "1.2.6"
+version = "1.2.7"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "OpenXR API layer: take photos in VR with a hand-frame gesture"
 
 [lib]
 name = "linuxvr_viewshot_layer"
-crate-type = ["cdylib", "rlib"]
+crate-type = ["cdylib"]
 
 [dependencies]
-linuxvr-viewshot-backend = { path = "../backend" }
 openxr-sys = "0.14"
 ash = "0.38"
 png = "0.18"

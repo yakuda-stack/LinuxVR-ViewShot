@@ -113,7 +113,6 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 - 🌍 **Sprache** (*Optionen → Allgemein*): drei Knöpfe mit Flagge – 🇩🇪 Deutsch · 🇬🇧 English · 🇫🇷 Français – statt Dropdown
 - 🎨 **Design** (*Optionen → General*): 🌙 Dunkel · ☀ Hell · 💻 System (folgt dem Desktop)
 - 🧭 **Tour** (*Optionen → General → Tour starten*, beim ersten Start einmal angeboten): goldenes ⓘ und eine Karte erklären Schritt für Schritt jede Seite
-- 🎮 **SteamVR (OpenVR), erster Schritt:** für Valve Index & Co. ohne WiVRn – *Optionen → VR → VR-System* (Auto / SteamVR / OpenXR), einmal **▶ SteamVR-Teil starten** drücken, danach startet es mit SteamVR. Rahmen-Geste, roter Rahmen und Foto gehen; Panel, GIF/Video und Lens/Pin gibt es unter SteamVR noch nicht
 - 💡 **Wünsche, Feedback & Bugmeldungen** (*Optionen → General → 💡 Wunsch einreichen / 🐞 Bug melden / 💬 Feedback*): Funktion wünschen, Feedback geben, Bug melden oder Sonstiges – optional Name/Kontakt, Systeminfos (du siehst genau, was mitgeht) und Logs. Ohne dein Einverständnis-Häkchen wird nichts gesendet; ein Relay bringt es zum Discord des Entwicklers, versteckt den Webhook und gibt deine IP nicht weiter
 - 🪟 **Übersetzungs-Panel in VR:** Fenster mit dem Foto und Nummern ①②③ auf den Textzeilen, darunter die Übersetzungen 1, 2, 3 (langer Text: ▼ / ▲ blättern) – Dienst (+ Modus 🤖 Automatisch / ✋ Manuell), Aufgabe und Sprachen per Laser (zeigen + Trigger, runder Laser-Punkt) – die stehen in einem **Seitenpanel rechts**, das sich mit **›** einklappen lässt (dann bleibt nur eine schmale Leiste *Einstellungen*, antippen = wieder auf, das Foto wird breiter). Im Seitenpanel gibt es auch **Rahmen-Geste** (An / 🔫 Auto / Aus) und **🥽 Overlay** an/aus. **🖼 ▲** oben blendet das Foto aus, dann hat die Übersetzung das ganze Panel (**🖼 ▼** = Foto wieder da).
 - ⚙ **Einstellungs-Seite im VR-Panel:** wie ein VRChat-Weltmenü – links die Kategorien (**📸 Shot:** GIF-Aufnahme, Erkennung & Tasten, Symbol-Position, Seitenverhältnis, Rahmengröße, Auge, Ausnahmen · **🥽 VR:** Panel – Größe je Seite, Deckkraft, hängt an Hand/Kopf/Welt, ✥ Verschieben, ⟲ Position · 🔘 Knopf · 🔁 Lens · 🥽 Overlay · **🌐 Übersetzung:** Modus 🤖 Automatisch / ✋ Manuell + Entscheidung ⚡ Regeln / 🧠 Main-KI + neue Fotos übersetzen · Dienste – Main, Übersetzen, Kontext erklären, Frage beantworten, je mit Modell · Sprachen), antippen → rechts die Einstellungen dazu. **📸 Shot** / **🥽 VR** / **🌐 Übersetzung** antippen klappt ihre Kategorien ein. Gleiche Reihenfolge wie in den Desktop-Optionen. Favoriten und API-Keys gibt es nur in der Desktop-App
@@ -168,7 +167,6 @@ cd LinuxVR-ViewShot && ./install.sh          # ./install.sh uninstall
 ## ⚠️ Grenzen
 - Der VR-Layer liegt immer in `~/.local` – Steam-/Proton-Spiele (VRChat) laufen im Steam-Container und sehen einen Layer in `/usr` nicht
 - Nur Vulkan-Spiele, 8-Bit-Farbformate (RGBA8 / BGRA8)
-- SteamVR-Teil: noch kein Panel, GIF/Video oder Lens/Pin; zum Bauen braucht es `cmake` + `clang`
 - Der Trigger-Druck kommt auch im Spiel an
 
 ---
@@ -218,8 +216,6 @@ layer/            OpenXR API layer (Rust)
   src/icons.rs      manueller Foto-Typ + Rahmen-Icons
   src/config.rs     layer.json (wird live neu geladen)
   assets/           Rahmen-Icons (Bild / Text / QR)
-steamvr/          🎮 viewshot-steamvr: SteamVR-(OpenVR-)Overlay – Input-Actions, Rahmen-Overlays, Foto aus dem Spiegelbild, Autostart
-backend/          welches VR-System läuft (SteamVR / WiVRn / Monado) – geteilt von Layer, App und steamvr
 daemon/           ⚙ Hintergrund-Dienst viewshot-daemon (Rust) – übersetzt + zeichnet das Panel ohne App
   src/ocr.rs        Texterkennung: PaddleOCR-Modelle von RapidOCR über onnxruntime (gleiche Ergebnisse)
   src/tr/           Übersetzer, KI-CLIs, Ollama, Auto-/Manuell-Weiche, Cache translations.json

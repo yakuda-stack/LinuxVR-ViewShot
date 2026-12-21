@@ -131,7 +131,7 @@ chmod +x "$RUNTIME"
 # 2. OpenXR-Layer bauen
 echo "[1/6] Baue den OpenXR-Layer (Rust)..."
 # cargo build --release --locked
-cargo build --release --locked -p linuxvr-viewshot-layer -p linuxvr-viewshot-daemon -p linuxvr-viewshot-app -p linuxvr-viewshot-steamvr
+cargo build --release --locked -p linuxvr-viewshot-layer -p linuxvr-viewshot-daemon -p linuxvr-viewshot-app
 APPBIN="target/release/$ID"
 [ -s "$APPBIN" ] || { echo "FEHLER: $APPBIN fehlt nach cargo build."; exit 1; }
 SO="target/release/liblinuxvr_viewshot_layer.so"
@@ -162,7 +162,6 @@ mkdir -p "$BUILD_DIR/usr/bin" "$SHARE/bin" "$SHARE/lib" "$SHARE/manifest" \
 install -m 755 "$APPBIN" "$SHARE/bin/$ID"                         # → install.rs detect(): AppImage-Modus
 install -m 755 "$SO" "$SHARE/lib/liblinuxvr_viewshot_layer.so"   # → paths.APPIMAGE_LAYER
 install -m 755 target/release/viewshot-daemon "$SHARE/lib/viewshot-daemon"  # → daemon.APPIMAGE_BINARY
-install -m 755 target/release/viewshot-steamvr "$SHARE/lib/viewshot-steamvr"  # → steamvr.rs start(): nach ~/.local/lib kopiert
 cp manifest/linuxvr_viewshot.json.in "$SHARE/manifest/"          # → paths.MANIFEST_TEMPLATE
 cp CHANGELOG.md LICENSE README.md "$SHARE/" 2>/dev/null || true
 # find "$SHARE" -name '__pycache__' -type d -exec rm -rf {} + 2>/dev/null || true

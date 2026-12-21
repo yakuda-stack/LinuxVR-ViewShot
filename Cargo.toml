@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["backend", "layer", "daemon", "app", "steamvr"]
+members = ["layer", "daemon", "app"]
 default-members = ["layer", "daemon"]
 
 [profile.release]

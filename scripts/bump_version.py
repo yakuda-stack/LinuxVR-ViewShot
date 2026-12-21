@@ -79,19 +79,6 @@ ZIELE = [
          muster=r'^name = "linuxvr-viewshot-app"\nversion = "([^"]+)"',
          alle=False, pflicht=True, pkg=False),
 
-    dict(datei="backend/Cargo.toml",
-         muster=r'^version\s*=\s*"([^"]+)"',
-         alle=False, pflicht=True, pkg=False),
-    dict(datei="Cargo.lock",
-         muster=r'^name = "linuxvr-viewshot-backend"\nversion = "([^"]+)"',
-         alle=False, pflicht=True, pkg=False),
-    dict(datei="steamvr/Cargo.toml",
-         muster=r'^version\s*=\s*"([^"]+)"',
-         alle=False, pflicht=True, pkg=False),
-    dict(datei="Cargo.lock",
-         muster=r'^name = "linuxvr-viewshot-steamvr"\nversion = "([^"]+)"',
-         alle=False, pflicht=True, pkg=False),
-
     # pkg=True: Unterstrich-Form (0.5.0_alpha), pkgver verbietet Bindestriche.
     # Der PKGBUILD macht daraus selbst wieder den Tag v0.5.0-alpha.
     dict(datei="packaging/aur/PKGBUILD",

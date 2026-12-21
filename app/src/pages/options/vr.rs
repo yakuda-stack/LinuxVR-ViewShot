@@ -1,17 +1,14 @@
 mod color;
-mod steamvr;
 
 use super::shot::layer;
 use crate::ui::{AppWindow, OptionsVrState};
 use serde_json::Value;
 use slint::{ComponentHandle, ModelRc, VecModel};
 use viewshot_core::settings::{self, Cfg};
-use viewshot_backend::{self as backend, Choice};
 use viewshot_core::{overlay, panel, paths};
 
 thread_local! {
     static WATCH: slint::Timer = slint::Timer::default();
-    static STATUS: slint::Timer = slint::Timer::default();
 }
 
 pub fn setup(window: &AppWindow) {
@@ -31,21 +28,6 @@ pub fn setup(window: &AppWindow) {
             }
         })
     });
-    let weak = window.as_weak();
-    STATUS.with(|t| {
-        t.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(3), move || {
-            if let Some(w) = weak.upgrade() {
-                refresh_status(&w, Choice::parse(&layer::load().s("vr_backend")));
-            }
-        })
-    });
-}
-
-fn refresh_status(window: &AppWindow, choice: Choice) {
-    let s = window.global::<OptionsVrState>();
-    s.set_vr_status_key(steamvr::status_key(choice, backend::detected()).into());
-    s.set_steamvr_found(steamvr::binary().is_some());
-    s.set_steamvr_running(steamvr::running());
 }
 
 fn connect(window: &AppWindow, watcher: &layer::Watcher) {
@@ -113,13 +95,6 @@ fn connect(window: &AppWindow, watcher: &layer::Watcher) {
         }
         r();
     });
-    let weak = window.as_weak();
-    state.on_start_steamvr(move || {
-        if let Some(w) = weak.upgrade() {
-            let started = steamvr::start();
-            w.global::<OptionsVrState>().set_steamvr_note(if started { "vr_steamvr_started" } else { "vr_steamvr_missing" }.into());
-        }
-    });
     connect_picker(window, refresh);
 }
 
@@ -181,8 +156,6 @@ pub fn apply(window: &AppWindow, cfg: &Cfg) {
     s.set_live_interval(cfg.f("live_interval_s", 3.0).clamp(0.0, 10.0) as f32);
     s.set_pin_interval(cfg.f("pin_interval_s", 3.0).clamp(0.0, 10.0) as f32);
     s.set_overlay(cfg.b("overlay"));
-    s.set_vr_backend(layer::index(cfg, "vr_backend"));
-    refresh_status(window, Choice::parse(&cfg.s("vr_backend")));
 }
 
 pub fn apply_sizes(window: &AppWindow, panel_cm: Option<i32>, button_cm: Option<i32>) {

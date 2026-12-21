@@ -17,7 +17,6 @@ pub fn choices(key: &str) -> &'static [&'static str] {
         "gif_stabilize" => &["off", "smooth", "lock"],
         "hud_pos" => &["top_right", "bottom_right", "bottom_left", "top_center"],
         "panel_anchor" => &["left", "right", "head", "world"],
-        "vr_backend" => &["auto", "steamvr", "openxr"],
         _ => &[],
     }
 }

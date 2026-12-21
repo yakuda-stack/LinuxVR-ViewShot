@@ -3,6 +3,10 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.2.7 – unreleased
+
+- **🎮 SteamVR part paused:** SteamVR on Linux doesn't let other programs read the VR image yet, so photos were unreliable. It's out for now and will come back once Valve fixes it. If you play OpenXR games with SteamVR as runtime: ViewShot works there again like before 1.2.6. If you started the SteamVR part in 1.2.6, you can remove its entry under *SteamVR → Settings → Startup / Shutdown*.
+
 ## v1.2.6 – 2026-12-21
 
 - **🟥 Fix: the red frame no longer disappears for good:** if the VR runtime refuses it once, ViewShot now tries again after a few seconds instead of keeping it off until you restart the game. Update the layer and restart the game.

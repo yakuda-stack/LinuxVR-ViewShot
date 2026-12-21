@@ -67,7 +67,6 @@ pub const UI_DEFAULTS: &str = r#"{
 pub const LAYER_DEFAULTS: &str = r##"{
   "live_interval_s": 3,
   "pin_interval_s": 3,
-  "vr_backend": "auto",
   "photo_only": false,
   "overlay": false,
   "panel": true,

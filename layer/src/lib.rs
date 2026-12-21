@@ -14,22 +14,21 @@
 
 #![allow(clippy::missing_safety_doc)]
 
-pub use viewshot_backend as backend;
 mod bindings;
 mod capture;
-pub mod config;
+mod config;
 mod dispatch;
-pub mod frame;
-pub mod gesture;
+mod frame;
+mod gesture;
 mod gifrec;
 mod vidrec;
 mod hud;
-pub mod icons;
+mod icons;
 #[macro_use]
-pub mod log;
+mod log;
 mod overlay;
-pub mod panel;
-pub mod save;
+mod panel;
+mod save;
 
 use dispatch::Next;
 use openxr_sys as xr;
@@ -450,12 +449,6 @@ unsafe extern "system" fn create_api_layer_instance(
     let process = config::process_name();
     if let Some(hit) = config::get().is_excluded(&[&app, &process]) {
         log!("„{app}“ ({process}) steht auf der Ausnahme-Liste („{hit}“) – ViewShot bleibt hier aus");
-        return res;
-    }
-    let choice = backend::Choice::parse(&config::get().vr_backend);
-    let runtime = backend::active_runtime();
-    if !backend::layer_should_run(choice, runtime) {
-        log!("VR-System: {} (Runtime {runtime:?}) – das macht viewshot-steamvr, der Layer bleibt hier aus", choice.as_str());
         return res;
     }
 
@@ -2167,7 +2160,7 @@ const DAEMON_PORT: u16 = 47932;
 
 /// Alle 5 s „hello“ + App + Foto-Ordner an den Dienst (startet ihn per systemd-Socket, hält ihn wach);
 /// `bye` = Spiel/Session zu Ende. Nur, wenn er für dieses Spiel an ist (Optionen → Shot).
-pub fn daemon_hello(bye: bool) {
+fn daemon_hello(bye: bool) {
     use std::net::UdpSocket;
     use std::sync::{Mutex, OnceLock};
     static SOCKET: OnceLock<Option<UdpSocket>> = OnceLock::new();

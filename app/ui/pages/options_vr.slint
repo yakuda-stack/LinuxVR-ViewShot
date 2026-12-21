@@ -29,11 +29,6 @@ export global OptionsVrState {
     in-out property <float> live-interval: 3;
     in-out property <float> pin-interval: 3;
     in-out property <bool> overlay;
-    in-out property <int> vr-backend;
-    in-out property <string> vr-status-key: "vr_status_none";
-    in-out property <bool> steamvr-found;
-    in-out property <bool> steamvr-running;
-    in-out property <string> steamvr-note;
     callback changed-bool(string, bool);
     callback changed-int(string, int);
     callback changed-choice(string, int);
@@ -46,53 +41,6 @@ export global OptionsVrState {
     callback picker-changed(float, float, float);
     callback picker-hex-entered(string);
     callback picker-ok();
-    callback start-steamvr();
-}
-
-component VrSystemCard inherits Card {
-    title: "🥽  " + Texts.t("vr_system_card");
-    Dim {
-        text: Texts.t("vr_system_hint");
-    }
-    HorizontalLayout {
-        spacing: 12px;
-        RowLabel {
-            text: Texts.t("vr_system");
-        }
-        ComboBox {
-            horizontal-stretch: 1;
-            model: [
-                Texts.t("vr_system_auto"),
-                Texts.t("vr_system_steamvr"),
-                Texts.t("vr_system_openxr")
-            ];
-            current-index <=> OptionsVrState.vr-backend;
-            selected => {
-                OptionsVrState.changed-choice("vr_backend", self.current-index);
-            }
-        }
-    }
-    Dim {
-        text: Texts.t(OptionsVrState.vr-status-key);
-    }
-    if OptionsVrState.vr-backend != 2: HorizontalLayout {
-        spacing: 10px;
-        alignment: start;
-        LinkButton {
-            text: OptionsVrState.steamvr-running ? Texts.t("vr_steamvr_running") : Texts.t("vr_steamvr_start");
-            enabled: OptionsVrState.steamvr-found && !OptionsVrState.steamvr-running;
-            tip: Texts.t("vr_steamvr_start_tip");
-            clicked => {
-                OptionsVrState.start-steamvr();
-            }
-        }
-    }
-    if OptionsVrState.vr-backend != 2 && !OptionsVrState.steamvr-found: Dim {
-        text: Texts.t("vr_steamvr_missing");
-    }
-    if OptionsVrState.steamvr-note != "" && OptionsVrState.steamvr-found: Dim {
-        text: Texts.t(OptionsVrState.steamvr-note);
-    }
 }
 
 component PanelCard inherits Card {
@@ -335,7 +283,6 @@ component OverlayCard inherits Card {
 export component OptionsVr inherits VerticalLayout {
     // spacing: 16px;
     spacing: 12px;
-    VrSystemCard { }
     PanelCard { }
     LensCard { }
     OverlayCard { }

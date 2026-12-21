@@ -7,7 +7,7 @@ mod live;
 mod lock;
 mod photos;
 pub mod popout;
-pub mod service;
+mod service;
 mod stream;
 mod translation;
 mod work;
