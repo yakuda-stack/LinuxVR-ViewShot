@@ -31,7 +31,13 @@ pub fn maybe_start(window: &AppWindow) {
 pub fn run(window: &AppWindow) {
     let l = lang(window);
     let t = |key: &str| texts::t(key, &l);
-    prompt::ask(window, INFO, t("welcome_title"), t("welcome_1"), vec![t("welcome_next")], |w, _| {
+    let buttons = vec![t("welcome_next"), "English".into(), "Deutsch".into(), "Français".into()];
+    prompt::ask(window, INFO, t("welcome_title"), t("welcome_1"), buttons, |w, i| {
+        if i > 0 {
+            crate::app::set_first_language(w, ["en", "de", "fr"][i - 1]);
+            run(w);
+            return;
+        }
         if main_page::needs_install() {
             install_step(w);
         } else {
@@ -69,7 +75,7 @@ fn tour_step(window: &AppWindow) {
     prompt::ask(window, QUESTION, t("tour_offer_title"), t("tour_offer_text"), buttons, |w, i| {
         if i == 0 {
             save(&[("welcome_done", true.into())]);
-            tour::start(w);
+            tour::start_first(w);
         } else {
             translators_step(w);
         }

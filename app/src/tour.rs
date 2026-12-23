@@ -1,8 +1,10 @@
 use crate::ui::{AppWindow, Nav, OptionsState, Texts, Tour};
-use crate::texts;
+use crate::{app, texts, tutorial};
 use slint::ComponentHandle;
 use std::cell::Cell;
 use viewshot_core::settings;
+
+const VIDEO: &str = "video";
 
 pub struct Step {
     pub id: &'static str,
@@ -11,7 +13,7 @@ pub struct Step {
     pub target: &'static str,
 }
 
-pub const STEPS: [Step; 13] = [
+pub const STEPS: [Step; 14] = [
     Step { id: "intro", page: None, tab: None, target: "" },
     Step { id: "status", page: Some(0), tab: None, target: "status" },
     Step { id: "howto", page: Some(0), tab: None, target: "howto" },
@@ -25,10 +27,12 @@ pub const STEPS: [Step; 13] = [
     Step { id: "vr", page: Some(4), tab: Some(2), target: "vr" },
     Step { id: "vr_panel", page: None, tab: None, target: "" },
     Step { id: "translation", page: Some(4), tab: Some(3), target: "translation" },
+    Step { id: VIDEO, page: None, tab: None, target: "" },
 ];
 
 thread_local! {
     static INDEX: Cell<usize> = const { Cell::new(0) };
+    static FIRST_START: Cell<bool> = const { Cell::new(false) };
 }
 
 pub fn plain(text: &str) -> String {
@@ -65,21 +69,34 @@ pub fn show(window: &AppWindow) {
     tour.set_first(index == 0);
     tour.set_last(index == STEPS.len() - 1);
     tour.set_languages(index == 0);
+    tour.set_video(step.id == VIDEO);
     let next = if index == STEPS.len() - 1 { t("tour_finish") } else { format!("{}  →", t("tour_next")) };
     tour.set_next_text(next.into());
     tour.set_back_text(t("tour_back").into());
     tour.set_skip_text(t("tour_skip").into());
     tour.set_active(true);
+    if step.id == VIDEO {
+        tutorial::start(window);
+    } else {
+        tutorial::stop(window);
+    }
 }
 
 pub fn start(window: &AppWindow) {
     mark_asked();
+    FIRST_START.with(|f| f.set(false));
     INDEX.with(|i| i.set(0));
     window.global::<Tour>().set_offer(false);
     show(window);
 }
 
+pub fn start_first(window: &AppWindow) {
+    start(window);
+    FIRST_START.with(|f| f.set(true));
+}
+
 pub fn stop(window: &AppWindow) {
+    tutorial::stop(window);
     let tour = window.global::<Tour>();
     tour.set_active(false);
     tour.set_target("".into());
@@ -134,7 +151,11 @@ pub fn setup(window: &AppWindow) {
     let weak = window.as_weak();
     tour.on_pick_language(move |code| {
         if let Some(w) = weak.upgrade() {
-            crate::app::set_language(&w, &code);
+            if FIRST_START.with(Cell::get) {
+                app::set_first_language(&w, &code);
+            } else {
+                app::set_language(&w, &code);
+            }
             show(&w);
         }
     });
@@ -171,7 +192,17 @@ mod tests {
         }
         assert!(tour.get_last());
         assert_eq!(window.global::<OptionsState>().get_tab(), 3);
+        let v = window.global::<crate::ui::TutorialVideo>();
+        assert!(tour.get_video());
+        v.set_frame(tutorial::tests::picture("de", 24.9));
+        v.set_progress(0.3);
+        v.set_time("0:25 / 1:24".into());
+        v.set_playing(true);
         crate::shots::shot(&window, 4, "tour_last");
+        v.set_playing(false);
+        crate::shots::shot(&window, 4, "tour_last_paused");
+        window.global::<Nav>().set_page(4);
+        crate::shots::render(760, 520).save(std::env::temp_dir().join("tour_small.png")).ok();
         INDEX.with(|i| i.set(1));
         show(&window);
         crate::shots::shot(&window, 0, "tour_status");

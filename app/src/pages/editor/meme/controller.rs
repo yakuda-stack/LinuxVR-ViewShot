@@ -175,8 +175,10 @@ impl Meme {
         if !has(&want) {
             want = DEFAULT_FONTS.iter().find(|f| has(f)).map(|f| f.to_string()).unwrap_or_else(|| self.engine().sans());
         }
-        let note = if has("Impact") { String::new() } else { tr(w, "edit_meme_no_impact") };
-        w.global::<EditorMemeState>().set_font_note(note.into());
+        let key = if has("Impact") { "" } else { "edit_meme_no_impact" };
+        let st = w.global::<EditorMemeState>();
+        st.set_font_note("".into());
+        st.set_font_note_key(key.into());
         self.fill_fonts(w, &families, &want);
         self.scene.font.family = want;
         self.fill_styles(w);
@@ -237,12 +239,14 @@ impl Meme {
         let files = match result {
             Ok(files) => files,
             Err(e) => {
+                st.set_font_note_key("".into());
                 st.set_font_note(format!("{}: {e}", tr(w, "edit_failed")).into());
                 return;
             }
         };
         self.engine().load_files(&files);
         let note = texts::t_args("edit_meme_fonts_done", &lang(w), &[("names", &super::fonts::names())]);
+        st.set_font_note_key("".into());
         st.set_font_note(note.into());
         let families = self.engine().families();
         let has = |name: &str| families.iter().any(|f| f == name);

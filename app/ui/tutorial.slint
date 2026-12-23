@@ -1,0 +1,102 @@
+export global TutorialVideo {
+    in-out property <image> frame;
+    in-out property <bool> playing;
+    in-out property <float> progress;
+    in-out property <string> time;
+    callback toggle();
+    callback seek(float);
+}
+
+export component TutorialPlayer inherits VerticalLayout {
+    in property <length> video-width;
+    spacing: 8px;
+    Rectangle {
+        width: root.video-width;
+        height: root.video-width * 9 / 16;
+        background: #14171e;
+        border-radius: 8px;
+        clip: true;
+        Image {
+            width: 100%;
+            height: 100%;
+            source: TutorialVideo.frame;
+            image-fit: contain;
+            image-rendering: smooth;
+        }
+        video-area := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                TutorialVideo.toggle();
+            }
+        }
+        if !TutorialVideo.playing && TutorialVideo.time != "": Rectangle {
+            width: 84px;
+            height: 84px;
+            border-radius: 42px;
+            background: #000000a0;
+            Text {
+                x: (parent.width - self.width) / 2 + 3px;
+                text: "▶";
+                font-size: 36px;
+                color: #ebcb8b;
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        Rectangle {
+            width: 34px;
+            height: 28px;
+            border-radius: 6px;
+            background: button-area.has-hover ? #4c566a : #3b4252;
+            if TutorialVideo.playing: HorizontalLayout {
+                alignment: center;
+                spacing: 4px;
+                padding: 8px;
+                Rectangle { width: 4px; background: #eceff4; }
+                Rectangle { width: 4px; background: #eceff4; }
+            }
+            if !TutorialVideo.playing: Text {
+                text: "▶";
+                color: #eceff4;
+                font-size: 14px;
+            }
+            button-area := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    TutorialVideo.toggle();
+                }
+            }
+        }
+        bar := Rectangle {
+            horizontal-stretch: 1;
+            height: 28px;
+            Rectangle {
+                height: 6px;
+                border-radius: 3px;
+                background: #3b4252;
+            }
+            Rectangle {
+                x: 0px;
+                width: bar.width * TutorialVideo.progress;
+                height: 6px;
+                border-radius: 3px;
+                background: #ebcb8b;
+            }
+            bar-area := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    TutorialVideo.seek(self.mouse-x / self.width);
+                }
+            }
+        }
+        Text {
+            min-width: 76px;
+            text: TutorialVideo.time;
+            color: #d8dee9;
+            font-size: 13px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+}

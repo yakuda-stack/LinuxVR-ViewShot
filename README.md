@@ -129,6 +129,8 @@ On Linux (WiVRn / Monado) there is no SteamVR-style overlay API that can read th
 - 🗂 **Tidy photo folder:** new photos go to `picture/`, GIFs and videos to `gif_vid/`, Converter results to `gif_vid/convert/`. On the first start the app offers once to sort older files in; later via *Options → General → Folders & files → 🗂 Sort pictures*. Both galleries show all folders
 - 🟠 **Out-of-date warning:** if the installed layer doesn't match the app, an orange **!** appears next to *Layer is installed* (click = what to do), and in VR an orange **i** at the top of the panel – tap it for the hint *please rebuild and install*
 - 🌍 **Language** (*Options → General*): three buttons with flags – 🇩🇪 Deutsch · 🇬🇧 English · 🇫🇷 Français – instead of a dropdown
+- 🚀 **Language on first start:** the welcome popup offers 🇬🇧 English (default), 🇩🇪 Deutsch and 🇫🇷 Français – the translation target follows it (change it any time under *Translate to*)
+- 🎬 **Tutorial video in the app:** last step of the 🧭 tour – shows the hand gesture, the right trigger, GIF, modes and the 🪟 panel on the hand with photo + translation (German / English)
 - 🎨 **Design** (*Options → General*): 🌙 Dark · ☀ Light · 💻 System (follows the desktop)
 - 🧭 **Tour** (*Options → General → Start tour*, offered once on the first start): golden ⓘ and a card explain every page step by step
 - 💡 **Wishes, feedback & bug reports** (*Options → General → 💡 Make a wish / 🐞 Report a bug / 💬 Feedback*): wish for a feature, give feedback, report a bug or something else – optional name/contact, system info (you see exactly what is sent) and logs. Nothing is sent without your consent tick; a relay delivers it to the developer's Discord, hides the webhook and doesn't pass on your IP

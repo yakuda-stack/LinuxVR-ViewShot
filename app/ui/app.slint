@@ -3,6 +3,7 @@ import { Theme } from "theme.slint";
 import { Texts } from "texts.slint";
 import { NavButton, LinkButton, SendButton, TabButton } from "widgets.slint";
 import { Tour } from "tour.slint";
+import { TutorialVideo, TutorialPlayer } from "tutorial.slint";
 import { Prompt, PromptOverlay } from "prompt.slint";
 import { NeedsState, NeedItem } from "needs.slint";
 import { FeedbackState, FeedbackOverlay } from "pages/options_general_feedback.slint";
@@ -15,7 +16,7 @@ import { OptionsPage, OptionsState, OptionsGeneralState, OptionsShotState, Optio
 
 // export { PopWindow, Prompt }
 export { PopWindow, Prompt, FeedbackState, NeedsState, NeedItem }
-export { Theme, Texts, Tour, MainState, GalleryState, ConverterState, EditorState, EditorTrimState, EditorMemeState, OptionsState, OptionsGeneralState, OptionsShotState, OptionsVrState, OptionsTranslationState }
+export { Theme, Texts, Tour, TutorialVideo, MainState, GalleryState, ConverterState, EditorState, EditorTrimState, EditorMemeState, OptionsState, OptionsGeneralState, OptionsShotState, OptionsVrState, OptionsTranslationState }
 
 export global Nav {
     in-out property <int> page: 0;
@@ -111,7 +112,8 @@ export component AppWindow inherits Window {
 
     if Tour.active: Rectangle {
         property <bool> centered: Tour.target == "";
-        width: 420px;
+        property <length> video-width: max(320px, min(960px, min(root.width - 76px, (root.height - 270px) * 16 / 9)));
+        width: Tour.video ? video-width + 36px : 420px;
         height: tour-box.preferred-height;
         x: centered ? (root.width - self.width) / 2 : root.width - self.width - 24px;
         y: centered ? (root.height - self.height) / 2 : root.height - self.height - 24px;
@@ -153,6 +155,9 @@ export component AppWindow inherits Window {
                         Tour.pick-language(entry.code);
                     }
                 }
+            }
+            if Tour.video: TutorialPlayer {
+                video-width: video-width;
             }
             Text {
                 text: Tour.text;

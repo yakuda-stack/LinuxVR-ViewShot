@@ -276,7 +276,8 @@ Plan / Schritte: [rust-port.md](rust-port.md)
 | `app/src/texts.rs` | Texte DE/EN/FR: `t(key, lang)`, `t_args(…)` für `{name}` – fehlt eine Sprache, kommt Englisch |
 | `app/texts/*.json` | `base.json` = alle Texte der Python-App (`scripts/export_texts.py` erzeugt sie aus `UI/core/i18n.py`), dazu neue Texte je Seite. `build.rs` fügt alles zusammen |
 | `app/src/theme.rs` | 🌙/☀/💻: `apply`, `choose` (speichert `theme` in ui.json), `system_dark` (KDE `kdeglobals`, sonst GNOME `gsettings`) |
-| `app/src/tour.rs` | 🧭 Tour: 13 Schritte wie `UI/core/tour_steps.py`, Seite/Tab wechseln, Texte setzen, Angebot beim ersten Start (`tour_asked`) |
+| `app/src/tour.rs` | 🧭 Tour: 14 Schritte (13 wie `UI/core/tour_steps.py` + 🎬 Video), Seite/Tab wechseln, Texte setzen, Angebot beim ersten Start (`tour_asked`). `start_first` = Tour direkt nach dem Willkommen: die Sprachwahl dort setzt auch die Zielsprache / language choice also sets the translation target |
+| `app/src/tutorial.rs` + `app/ui/tutorial.slint` | 🎬 Tutorial-Video, siehe unten / tutorial video, see below |
 | `app/src/shots.rs` | nur für Tests: zeichnet das Fenster ohne Bildschirm (Software-Renderer) und speichert PNGs (`VIEWSHOT_SHOTS=/ordner cargo test -p linuxvr-viewshot-app -- --test-threads=1`) |
 | `app/ui/app.slint` | Fenster, Seitenleiste, Seitenwechsel (`Nav.page`), Tour-Karte, Tour-Angebot |
 | `app/ui/theme.slint` | `Theme`: alle Farben für Dunkel/Hell (wie `UI/ui/style.py`) |
@@ -292,6 +293,12 @@ Plan / Schritte: [rust-port.md](rust-port.md)
 - **EN:** Every page has its own Slint global; Rust fills it in the page's `setup(window)`. Long work runs in threads and comes back via `invoke_from_event_loop`.
 - **Hintergrund-Dienst / background service:** Die Rust-App hält `app.lock` **nicht** (das VR-Panel zeichnet sie noch nicht – das macht weiter der Dienst). Ist der Dienst eingerichtet, übersetzt er neue Fotos, und die Main-Seite zeigt nur sein Ergebnis aus dem Cache (`check_awaited`), statt doppelt zu übersetzen. Ohne Dienst übersetzt die App selbst. / The Rust app does not hold app.lock; with the service set up, Main shows the service's result instead of translating twice.
 - **Galerie → Editor:** „✂ Bearbeiten“ ruft `pages::editor::trim::open_file` und wechselt zur Editor-Seite.
+
+### 🎬 Tutorial-Video / tutorial video (`app/src/tutorial.rs`)
+
+- **DE:** Die Videos (`app/assets/tutorial_de.mp4`, `tutorial_en.mp4`, 1280×720) stecken per `include_bytes!` im Programm. `Movie::open` liest mit `mp4` alle Bilder ein, `annex_b` tauscht die Längenangaben gegen Startcodes (so will es OpenH264), `Movie::step` dekodiert das nächste Bild, `Movie::seek` springt zum letzten Schlüsselbild davor und dekodiert bis zur Stelle. `play` läuft in einem eigenen Thread und wartet zwischen den Bildern auf Befehle (`Cmd::Toggle`, `Cmd::Seek`). `Screen` schickt Bilder ans Fenster; `busy` lässt Bilder aus, wenn das Fenster nicht nachkommt, `alive` verwirft Bilder nach `stop`. Neues Video: ohne B-Frames kodieren (`-profile:v main -bf 0 -g 60`, Farbmatrix BT.601).
+- **EN:** The videos are embedded with `include_bytes!`. `Movie` reads the MP4, converts it to Annex B and decodes with OpenH264; `play` runs in its own thread and waits for commands between frames. `busy` skips frames if the window is too slow, `alive` drops frames after `stop`. New video: encode without B-frames (`-profile:v main -bf 0 -g 60`, BT.601 matrix).
+- **Erste Sprache / first language:** `app::set_first_language` ändert `tr_target` nur, wenn es noch gleich `language` ist – eine selbst gewählte Zielsprache bleibt / changes `tr_target` only while it still equals `language`.
 
 ### Seiten / pages (Details je Seite / details per page)
 

@@ -1,6 +1,6 @@
 [package]
 name = "linuxvr-viewshot-app"
-version = "1.2.7"
+version = "1.2.8"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Desktop app (Slint) – replaces the Python UI step by step"
@@ -20,6 +20,8 @@ cosmic-text = "0.14"
 chrono = "0.4"
 dirs = "7"
 rfd = "0.15"
+openh264 = "0.9"
+mp4 = "0.14"
 
 [build-dependencies]
 slint-build = "1.19"

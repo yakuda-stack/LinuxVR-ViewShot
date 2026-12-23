@@ -231,7 +231,8 @@ fn connect_jobs(window: &AppWindow) {
         let Some(w) = weak.upgrade() else { return };
         let st = w.global::<EditorMemeState>();
         st.set_fonts_busy(true);
-        st.set_font_note(tr(&w, "edit_meme_fonts_busy").into());
+        st.set_font_note("".into());
+        st.set_font_note_key("edit_meme_fonts_busy".into());
         let weak = weak.clone();
         std::thread::spawn(move || {
             let result = fonts::install(&fonts::font_dir());

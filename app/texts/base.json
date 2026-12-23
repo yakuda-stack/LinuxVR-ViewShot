@@ -2630,14 +2630,24 @@
   "fr": "ÉTAPE {n} / {total}"
  },
  "tour_translation_text": {
-  "de": "Zum Schluss das Wichtigste: richte hier deine Übersetzer ein – Online-Dienste oder lokal über Ollama, für jede Aufgabe mit eigenem Modell.\n\nDanach kannst du die App schließen und alles in VR machen. Viel Spaß! 🎉",
-  "en": "Last and most important: set up your translators here – online services or local with Ollama, each task with its own model.\n\nAfter that you can close the app and do everything in VR. Have fun! 🎉",
-  "fr": "Pour finir, le plus important : configure ici tes traducteurs – services en ligne ou en local avec Ollama, chaque tâche avec son propre modèle.\n\nEnsuite tu peux fermer l'application et tout faire en VR. Amuse-toi bien ! 🎉"
+  "de": "Das Wichtigste: richte hier deine Übersetzer ein – Online-Dienste oder lokal über Ollama, für jede Aufgabe mit eigenem Modell.",
+  "en": "Most important: set up your translators here – online services or local with Ollama, each task with its own model.",
+  "fr": "Le plus important : configure ici tes traducteurs – services en ligne ou en local avec Ollama, chaque tâche avec son propre modèle."
  },
  "tour_translation_title": {
   "de": "Optionen → Übersetzung",
   "en": "Options → Translation",
   "fr": "Options → Traduction"
+ },
+ "tour_video_text": {
+  "de": "Danach kannst du die App schließen und alles in VR machen. Viel Spaß! 🎉",
+  "en": "After that you can close the app and do everything in VR. Have fun! 🎉",
+  "fr": "(Vidéo en anglais.) Ensuite tu peux fermer l'application et tout faire en VR. Amuse-toi bien ! 🎉"
+ },
+ "tour_video_title": {
+  "de": "Zum Schluss: so geht's in VR (kurzes Video)",
+  "en": "Finally: how it works in VR (short video)",
+  "fr": "Pour finir : comment ça marche en VR (courte vidéo)"
  },
  "tour_vr_panel_text": {
   "de": "Im Spiel hast du ein eigenes Panel mit <b>🌐 Übersetzung</b>, <b>🖼 Galerie</b> und <b>⚙ Einstellungen</b>. Das meiste klappt auch, wenn diese App zu ist – dann übernimmt der Hintergrund-Dienst.",

@@ -289,8 +289,8 @@ export component EditorMeme inherits VerticalLayout {
                 }
             }
         }
-        if EditorMemeState.font-note != "": Dim {
-            text: EditorMemeState.font-note;
+        if EditorMemeState.font-note-key != "" || EditorMemeState.font-note != "": Dim {
+            text: EditorMemeState.font-note-key != "" ? Texts.t(EditorMemeState.font-note-key) : EditorMemeState.font-note;
         }
         HorizontalLayout {
             spacing: 8px;

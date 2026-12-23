@@ -1,7 +1,7 @@
 use crate::ui::{AppWindow, Texts};
 // use crate::{pages, texts, theme, tour};
 // use crate::{pages, renderer, texts, theme, tour};
-use crate::{pages, prompt, renderer, texts, theme, tour, welcome};
+use crate::{pages, prompt, renderer, texts, theme, tour, tutorial, welcome};
 use crate::{launch, needs, notice};
 use slint::ComponentHandle;
 use viewshot_core::settings;
@@ -30,16 +30,25 @@ pub fn set_language(window: &AppWindow, lang: &str) {
     settings::update_file(&settings::ui_file(), &[("language", lang.into())]).ok();
 }
 
+pub fn set_first_language(window: &AppWindow, lang: &str) {
+    let cfg = settings::load_ui();
+    if cfg.s("tr_target") == cfg.s("language") {
+        settings::update_file(&settings::ui_file(), &[("tr_target", lang.into())]).ok();
+    }
+    set_language(window, lang);
+}
+
 pub fn init(window: &AppWindow, lang: &str, mode: &str) {
     window.set_logo(logo());
     window.set_version(VERSION.into());
     let tx = window.global::<Texts>();
     tx.on_lookup(|key, lang| texts::t(&key, &lang).into());
     tx.on_format(|key, lang, name, value| texts::t_args(&key, &lang, &[(&name, &value)]).into());
-    tx.set_lang(if lang.is_empty() { "de" } else { lang }.into());
+    tx.set_lang(if lang.is_empty() { "en" } else { lang }.into());
     theme::apply(window, if mode.is_empty() { "dark" } else { mode });
     pages::setup(window);
     tour::setup(window);
+    tutorial::setup(window);
     prompt::setup(window);
     needs::setup(window);
 }

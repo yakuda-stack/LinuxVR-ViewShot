@@ -2678,13 +2678,15 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "linuxvr-viewshot-app"
-version = "1.2.7"
+version = "1.2.8"
 dependencies = [
  "chrono",
  "cosmic-text",
  "dirs",
  "image",
  "linuxvr-viewshot-daemon",
+ "mp4",
+ "openh264",
  "rfd",
  "serde_json",
  "slint",
@@ -2694,7 +2696,7 @@ dependencies = [
 
 [[package]]
 name = "linuxvr-viewshot-daemon"
-version = "1.2.7"
+version = "1.2.8"
 dependencies = [
  "async-io",
  "base64 0.22.1",
@@ -2719,7 +2721,7 @@ dependencies = [
 
 [[package]]
 name = "linuxvr-viewshot-layer"
-version = "1.2.7"
+version = "1.2.8"
 dependencies = [
  "ash",
  "bytes",

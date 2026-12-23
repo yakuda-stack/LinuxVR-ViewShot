@@ -173,7 +173,9 @@ pub fn layer_file() -> PathBuf {
     crate::paths::config_dir().join("layer.json")
 }
 
-pub const NEW_INSTALL: [(&str, &str); 4] = [
+pub const NEW_INSTALL: [(&str, &str); 6] = [
+    ("language", "en"),
+    ("tr_target", "en"),
     ("tr_method", "libre_online"),
     ("tr_libre_online_url", "https://translate.adminforge.de"),
     ("tr_route", "auto"),
@@ -252,6 +254,7 @@ mod tests {
         let f = dir.join("ui.json");
         assert!(seed_new_install(&f).unwrap());
         let c = Cfg::with_defaults(UI_DEFAULTS, Some(&f));
+        assert_eq!((c.s("language"), c.s("tr_target")), ("en".into(), "en".into()));
         assert_eq!(c.s("tr_method"), "libre_online");
         assert!(crate::tr::is_configured("libre_online", &c));
         assert_eq!(crate::tr::route_mode(&c), "manual");

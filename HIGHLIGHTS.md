@@ -3,6 +3,13 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.2.8 – unreleased
+
+- **🎬 Tutorial video in the app:** the tour now ends with a short video that shows the hand gesture, which button takes the photo, and the panel on your hand with your picture and its translation. Already installed? *Options → General → Start tour*.
+- **🚀 Pick your language on first start:** English, Deutsch or Français right in the welcome window – translations go into that language too. New installs start in English.
+- **🌍 Fix:** the font hint in the meme editor now switches language together with the rest of the app.
+- **📖 New README:** short overview, real screenshots and a quick explanation why ViewShot is an OpenXR layer.
+
 ## v1.2.7 – unreleased
 
 - **🎮 SteamVR part paused:** SteamVR on Linux doesn't let other programs read the VR image yet, so photos were unreliable. It's out for now and will come back once Valve fixes it. If you play OpenXR games with SteamVR as runtime: ViewShot works there again like before 1.2.6. If you started the SteamVR part in 1.2.6, you can remove its entry under *SteamVR → Settings → Startup / Shutdown*.

@@ -10,6 +10,7 @@ mod shots;
 mod texts;
 mod theme;
 mod tour;
+mod tutorial;
 mod ui;
 mod welcome;
 
