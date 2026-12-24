@@ -1,14 +1,23 @@
 # Changelog
 
 
-## [v1.2.8] – unreleased
+## [v1.2.9] – 2026-12-24
+- **📺 VR mirror (off by default):** new tab *Options → VR mirror* – opens a window that shows what you see in the headset, made for OBS / live streams. Also works with games that show no picture on the PC. Only the game's picture is copied: WayVR, the red frame and the ViewShot panel are never in it. The game doesn't wait for the copy, and while the mirror is off nothing is copied. Vulkan games only (`layer/src/mirror/`, `app/src/mirror.rs`, `app/src/pages/options/mirror.rs`, details in `docs/parts/mirror.md`)
+- **👁 Left or right eye dominant:** left eye only, right eye only, or **both eyes with one dominant** – the dominant eye is the main picture, the other one only fills in the edge, so the picture is wider and nothing is blended half and half. Plus zoom, height and smoothing against head shake
+- **⚙ Quality:** **1080p / 60 fps** by default, up to 4K / 120 at your own risk. Full screen with double-click or F11, Esc = back
+- **🎯 Use only the VR mirror:** one switch turns off frame gesture, panel, hand button, translation, recording display and background service in VR – for people who only want the mirror. All settings are kept (`mirror_only` in `layer.json`, `layer/src/config.rs` `applied`)
+- **⌨ Open it without the app:** `linuxvr-viewshot --mirror` opens just the mirror window, e.g. from a terminal or a keyboard shortcut
+- **💡 Good to know:** some games (e.g. Portal 2) slow down when their window on the PC isn't active – click into the game window once and keep the mirror on the second screen
+- **Needs the new layer:** update the layer once and restart the VR game
+
+## [v1.2.8] –  23.12.26
 - **🚀 Choose the language on first start:** the welcome popup now has the buttons *English / Deutsch / Français*, and new installs start in **English** instead of German (existing settings are not changed). The **translation target follows the chosen language** on the first start – as long as it still matches the app language; it can be changed any time under *Translate to* (`app/src/welcome.rs` `run`, `app/src/app.rs` `set_first_language`, `app/src/tour.rs` `start_first`, `daemon/src/settings.rs` `NEW_INSTALL`). Idea from the community
 - **🎬 Tutorial video inside the app:** new last step of the 🧭 tour (14 instead of 13) plays a 96 s video: which finger on grip and trigger, hands apart → red frame, tap the right trigger = photo, hold = GIF, left trigger = mode, what to do if no frame appears, and the 🪟 panel on the hand: photo with numbers on top, translation below, open/close it with the button + laser. German and English (French shows the English one), with play/pause and a clickable progress bar. No ffmpeg needed – the app decodes it itself with `openh264` + `mp4`, which the layer already uses (`app/src/tutorial.rs`, `app/ui/tutorial.slint`, `app/assets/tutorial_*.mp4`). Idea from the community
 - **🌍 Meme editor hint follows the language:** the note *Impact isn't installed …* (and *Downloading fonts …*) stayed in the language the app had when the fonts were loaded – switching the language in *Options* left it in English/German. The note now stores its text key and Slint translates it live (`app/src/pages/editor/meme/controller.rs` `install_engine`, `fonts_done`, `app/src/pages/editor/meme.rs` `on_install_fonts`, new property `font-note-key` in `app/ui/pages/editor_meme_state.slint`, `app/ui/pages/editor_meme.slint`)
 - **📖 README updated for the Rust app:** short feature overview at the top (incl. 🔫 weapon detection, ✂ editor with meme maker, 🔄 converter), the full list folds away under *All features*, new section *Why an OpenXR layer?*, the project layout lists the real Rust files (`layer/`, `daemon/`, `app/`) instead of the old Python ones, and the tip *turn it off for one game* explains where the Steam launch option goes
 - **📷 Real screenshots:** main page, gallery, editor, meme maker and the new converter picture are now taken from the app itself, EN + DE (`assets/screens/`)
 
-## [v1.2.7] – unreleased
+## [v1.2.7] –  23.12.26
 - **🎮 SteamVR part removed for now:** on Linux SteamVR currently gives an overlay app neither a readable mirror texture (`GetMirrorTextureGL` returns scrambled stripes on AMD) nor screenshots (`TakeStereoScreenshot` → "Failed to get the correct textures", the built-in screenshot fails too). Capturing the "VR View" window worked, but only with the window open and the crop was unreliable. So `viewshot-steamvr`, the `backend/` crate, the *VR system* card in *Options → VR* and the `vr_backend` setting are gone again; the OpenXR layer works with every runtime again, **including SteamVR as OpenXR runtime** (in 1.2.6 the layer stepped aside there). Reported to Valve; the work is kept in the git branch `steamvr-wip` and comes back once SteamVR is fixed. Building no longer needs `cmake` / `clang`
 
 ## [v1.2.6] – 2026-12-21

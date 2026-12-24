@@ -1,5 +1,6 @@
 mod app;
 mod launch;
+mod mirror;
 mod needs;
 mod notice;
 mod pages;

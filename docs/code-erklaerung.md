@@ -309,6 +309,7 @@ Plan / Schritte: [rust-port.md](rust-port.md)
 - Editor – Meme & Zuschneiden / meme & crop: [parts/editor_meme.md](parts/editor_meme.md)
 - Optionen General + Übersetzung: [parts/options_general_translation.md](parts/options_general_translation.md)
 - Optionen Shot + VR: [parts/options_shot_vr.md](parts/options_shot_vr.md)
+- VR-Spiegel / VR mirror: [parts/mirror.md](parts/mirror.md)
 
 ---
 

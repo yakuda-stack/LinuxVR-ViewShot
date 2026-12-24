@@ -3,6 +3,13 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.2.9 – 2026-12-24
+
+- **📺 VR mirror for streaming:** shows what you see in the headset in its own window on your PC – perfect for OBS and live streams, even if the game shows no picture on the PC. WayVR and the ViewShot panel stay out of the picture. Turn it on in *Options → VR mirror*; update the layer and restart the game first.
+- **👁 Nice wide picture:** pick left or right eye as the main one, the other eye only fills in the edge. 1080p at 60 fps by default, more if your PC can take it.
+- **🎯 Only want the mirror?** One switch turns off everything else in VR – no frame, no panel, no translation. Your settings stay saved.
+- **⌨ No app needed:** `linuxvr-viewshot --mirror` opens the mirror window directly.
+
 ## v1.2.8 – unreleased
 
 - **🎬 Tutorial video in the app:** the tour now ends with a short video that shows the hand gesture, which button takes the photo, and the panel on your hand with your picture and its translation. Already installed? *Options → General → Start tour*.

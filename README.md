@@ -104,6 +104,7 @@ On Linux (WiVRn / Monado) there is no SteamVR-style overlay API that can read th
 - ✂ **Editor with meme maker** – trim, join, crop and rotate GIFs/videos, add Discord-style meme text, text on the GIF, images and free meme fonts
 - 🔄 **Converter** – video → GIF, compress GIFs to 10 / 8 / 5 MB so Discord takes them
 - 🖼 **Gallery** in the desktop app and in VR – filters, tags, upload & share
+- 📺 **VR mirror** (off by default) – shows the headset picture in its own window for OBS and live streams
 - 🦀 **All Rust:** OpenXR layer, background service and desktop app (Slint) – no Python
 - 🌍 English · Deutsch · Français
 
@@ -171,6 +172,7 @@ On Linux (WiVRn / Monado) there is no SteamVR-style overlay API that can read th
 - 🪟 **One size for all VR pages:** Translation, Gallery and Settings share width and height (⚙ → 🪟 Panel sets all at once). ⚙ **Settings scroll** (▲ ▼ and a bar – tap the bar to jump), one heading open at a time
 - 🎥 **Desktop GIF (stream camera):** button in the 🌐 side panel in VR and on the main page – records what the game window shows (e.g. the VRChat stream camera pointed at you) after a **3 s countdown**, hands free for gestures; the frame gesture is paused meanwhile and the VR panel isn't in the picture. Length via one **⏱ Timer** button (opens a list in VR): **5 / 10 / 15 s** (⏹ stops early) or **✋** until ⏹ (max. 15 s). 🎞 GIF / 🎬 VID applies, GIFs use the Converter settings and land in `gif_vid/`. The first time your desktop asks which window (pick **VRChat**, not the whole screen), then it remembers – or do it once via **🖥 window setup** on the main page (🪟 asks again). Works with the app open or only the background service running (the service records by itself now, no Python needed there). Needs `gst-plugin-pipewire`, `ffmpeg` and the screen portal of your desktop (`xdg-desktop-portal-kde` / `-gnome` / `-hyprland` …). Tested on KDE Plasma; other desktops with a ScreenCast portal and PipeWire should work but are untested (wlroots/Sway portals can only record a whole monitor)
 - ⏺ **Recording display in VR** (on by default): a small line in your view while recording – `● 0:04 / 0:10`, with ♾ `▶▶ 3` before the next piece. For frame GIFs/videos and the 🎥 desktop GIF. Top right / bottom right / bottom left / top centre, *Edit position* shows a preview in VR, move it with ◀ ▲ ▼ ▶ (⚙ → 📸 Shot → ⏺ in VR or *Options → Shot*)
+- 📺 **VR mirror** (*Options → VR mirror*): own window with the VR picture for OBS (window capture), full screen with double-click / F11. Without the app: `linuxvr-viewshot --mirror`. Left / right eye or **both with a dominant eye**, zoom, height, smoothing. Switch **Only the VR mirror**: frame, panel and everything else are off in VR. Default 1080p / 60, up to 4K / 120 at your own risk. Vulkan games only; overlays like WayVR and the ViewShot panel are not in the picture
 - 🖼 **Gallery:** equal tiles with size slider, large view with ‹ ›, **Copy · Share · Upload & copy link** ([directupload.eu](https://www.directupload.eu/), incl. delete link) **· Info · Delete** (trash)
 - 📁 **Gallery folders** (⚙ in the gallery): photo folder + more folders (e.g. `~/Pictures/VRChat`), each with *include subfolders* – desktop and VR gallery, month dividers. Only ViewShot photos are translated
 - 🏷️ **Image detection:** every photo gets 📝 text / 🔳 QR / 🖼 image – VRChat nameplates don't count as text; filter the gallery, change tags in *Info*
@@ -181,6 +183,7 @@ On Linux (WiVRn / Monado) there is no SteamVR-style overlay API that can read th
 </details>
 
 ## 💡 Tips
+- Game stutters with the VR mirror open? Some games (e.g. Portal 2) slow down when their window on the PC isn't active – click into the game window once and keep the mirror on the second screen
 - Turn it off for one game: in Steam right-click the game → **Properties** → **Launch options** and enter `DISABLE_LINUXVR_VIEWSHOT=1 %command%` (if there's already something, put `DISABLE_LINUXVR_VIEWSHOT=1` in front of it)
 - Two-handed weapons (e.g. VRChat shooters): **Frame gesture** is on **🔫 Auto** by default – it notices a weapon (hands one behind the other, a shot, or the second hand grabs later) and keeps the frame closed until you let go. Or **Off** (Options → Shot → *Detection & buttons*, also in the VR panel ⚙)
 - Excluded apps (default `wayvr`): Options → Shot → *Exceptions*

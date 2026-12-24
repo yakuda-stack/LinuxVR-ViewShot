@@ -1188,6 +1188,13 @@
    "aspect": "free",
    "frame_inset_cm": 7,
    "eye_mix": 50,
+   "mirror_only": false,
+   "mirror_view": "both_left",
+   "mirror_height": 1080,
+   "mirror_fps": 60,
+   "mirror_zoom": 110,
+   "mirror_shift": 0,
+   "mirror_smooth": 0,
    "excluded_apps": [
     "wayvr"
    ]

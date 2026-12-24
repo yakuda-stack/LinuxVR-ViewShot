@@ -26,6 +26,7 @@ mod hud;
 mod icons;
 #[macro_use]
 mod log;
+mod mirror;
 mod overlay;
 mod panel;
 mod save;
@@ -92,6 +93,7 @@ struct SessionData {
     /// Zeige-Posen (Laser) – -Z = Richtung
     aim_spaces: [xr::Space; 2],
     vk_binding: Option<VkBinding>,
+    mirror: mirror::Mirror,
     vk: Option<capture::VkCtx>,
     vk_failed: bool,
     swapchains: HashMap<u64, SwapchainInfo>,
@@ -907,6 +909,9 @@ unsafe fn update_gesture(nx: &Next, session: xr::Session) {
     let lens = buttons.mode.is_some() && kind == icons::PhotoType::Lens && !cfg.photo_only;
     let pin = buttons.mode.is_some() && kind == icons::PhotoType::Pin;
     s.gesture.cfg.mode = cfg.gesture_mode();
+    if cfg.mirror_only {
+        stop_gif(&mut s.gif, &mut s.gif_start);
+    }
     let was_blocked = matches!(s.gesture.state, gesture::State::Blocked(_));
     let mut event = s.gesture.update(&inputs, Instant::now(), &buttons);
     if let (gesture::State::Blocked(why), false) = (s.gesture.state, was_blocked) {
@@ -1065,6 +1070,7 @@ unsafe extern "system" fn create_session(
             gif_pin: false,
             gif: None,
             vk_binding,
+            mirror: mirror::Mirror::default(),
             vk: None,
             vk_failed: false,
             swapchains: HashMap::new(),
@@ -1107,6 +1113,7 @@ unsafe extern "system" fn destroy_session(session: xr::Session) -> xr::Result {
     let own: Vec<xr::Swapchain> = state()
         .session_mut(session)
         .map(|s| {
+            s.mirror.stop();
             if s.live.take().is_some() {
                 save::remove_live_png();
             }
@@ -1264,6 +1271,7 @@ unsafe extern "system" fn end_frame(session: xr::Session, info: *const xr::Frame
     // 1) Foto – nur aus den Ebenen des Spiels, der Rahmen ist also nie im Bild
     guard("capture", || try_capture(&nx, session, &*info));
     guard("gif", || try_gif(&nx, session, &*info));
+    guard("mirror", || try_mirror(session, &*info));
 
     // 2) 🥽 Übersetzung über dem Original, darüber der sichtbare Rahmen
     let mut quads = guard("overlay", || build_overlay_quads(&nx, session, &*info)).unwrap_or_default();
@@ -2523,6 +2531,54 @@ unsafe fn grab(s: &mut SessionData, view: &xr::CompositionLayerProjectionView, r
     let vk = s.vk.as_ref().ok_or("kein Vulkan")?;
     use ash::vk::Handle as _;
     vk.copy_region(ash::vk::Image::from_raw(image), sub.image_array_index, (rect.x, rect.y, rect.w as u32, rect.h as u32))
+}
+
+fn mirror_source(s: &SessionData, view: &xr::CompositionLayerProjectionView) -> Option<mirror::gpu::Source> {
+    let sub = view.sub_image;
+    let sc = s.swapchains.get(&sub.swapchain.into_raw())?;
+    if !sc.transfer_ok || sc.sample_count > 1 {
+        return None;
+    }
+    let image = sc.last_released.and_then(|i| sc.images.get(i as usize)).copied()?;
+    let r = image_rect(view);
+    (r.w > 0 && r.h > 0).then_some(mirror::gpu::Source {
+        image,
+        format: sc.format,
+        layer: sub.image_array_index,
+        rect: (r.x, r.y, r.w as u32, r.h as u32),
+    })
+}
+
+unsafe fn try_mirror(session: xr::Session, info: &xr::FrameEndInfo) {
+    let mut g = state();
+    let Some(s) = g.session_mut(session) else { return };
+    let (cfg, now) = (config::get(), Instant::now());
+    if s.overlay || !s.mirror.wanted(&cfg, now) {
+        return;
+    }
+    let Some(b) = s.vk_binding else { return s.mirror.status(mirror::shm::STATUS_NO_VULKAN) };
+    let Some(proj) = find_projection(info) else { return };
+    let left = &*proj.views;
+    let right = if proj.view_count > 1 { &*proj.views.add(1) } else { left };
+    let eye = |v: &xr::CompositionLayerProjectionView| mirror::view::Eye::new(v.pose, v.fov);
+    let (Some(l), Some(r)) = (eye(left), eye(right)) else { return };
+    let (Some(sl), Some(sr)) = (mirror_source(s, left), mirror_source(s, right)) else {
+        return s.mirror.status(mirror::shm::STATUS_UNSUPPORTED);
+    };
+    let input = mirror::Input {
+        handles: Some(mirror::gpu::Handles {
+            instance: b.instance,
+            physical_device: b.physical_device,
+            device: b.device,
+            queue_family: b.queue_family,
+            queue_index: b.queue_index,
+        }),
+        space: proj.space.into_raw(),
+        eyes: [l, r],
+        sources: [sl, sr],
+        right_exists: proj.view_count > 1,
+    };
+    s.mirror.frame(&cfg, input, now);
 }
 
 /// 🎯 Stabilisator „Glätten“: so schnell (Zeitkonstante in s) folgt der gedachte Rahmen dem Kopf

@@ -1,0 +1,69 @@
+import { Texts } from "texts.slint";
+
+export component MirrorWindow inherits Window {
+    in property <image> logo;
+    in property <image> picture;
+    in property <bool> has-picture;
+    in property <string> message;
+    in property <string> hint;
+    callback toggle-fullscreen();
+    callback leave-fullscreen();
+    title: "LinuxVR-ViewShot – VR Mirror";
+    icon: root.logo;
+    preferred-width: 1280px;
+    preferred-height: 720px;
+    min-width: 320px;
+    min-height: 180px;
+    background: #000000;
+    forward-focus: keys;
+
+    if root.has-picture: Image {
+        width: 100%;
+        height: 100%;
+        source: root.picture;
+        image-fit: contain;
+    }
+    if !root.has-picture: VerticalLayout {
+        alignment: center;
+        spacing: 14px;
+        padding: 24px;
+        Image {
+            source: root.logo;
+            height: 96px;
+            image-fit: contain;
+        }
+        Text {
+            text: root.message;
+            color: #d7dbe2;
+            font-size: 20px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.hint;
+            color: #7a8290;
+            font-size: 14px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    TouchArea {
+        double-clicked => {
+            root.toggle-fullscreen();
+        }
+    }
+    keys := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.F11 || e.text == "f" || e.text == "F" {
+                root.toggle-fullscreen();
+                return accept;
+            }
+            if e.text == Key.Escape {
+                root.leave-fullscreen();
+                return accept;
+            }
+            reject
+        }
+    }
+}

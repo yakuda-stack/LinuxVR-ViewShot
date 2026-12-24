@@ -191,6 +191,13 @@ pub struct LayerConfig {
     pub daemon: DaemonMode,
     pub daemon_apps: Vec<String>,
     pub frame_reset: u32,
+    pub mirror_only: bool,
+    pub mirror_view: String,
+    pub mirror_height: u32,
+    pub mirror_fps: f32,
+    pub mirror_zoom: f32,
+    pub mirror_shift: f32,
+    pub mirror_smooth: f32,
 }
 
 impl Default for LayerConfig {
@@ -236,6 +243,13 @@ impl Default for LayerConfig {
             daemon: DaemonMode::All,
             daemon_apps: vec![],
             frame_reset: 0,
+            mirror_only: false,
+            mirror_view: "both_left".into(),
+            mirror_height: 1080,
+            mirror_fps: 60.0,
+            mirror_zoom: 110.0,
+            mirror_shift: 0.0,
+            mirror_smooth: 0.0,
         }
     }
 }
@@ -318,6 +332,42 @@ impl LayerConfig {
         (self.eye_mix / 100.0).clamp(0.0, 1.0)
     }
 
+    pub fn applied(mut self) -> LayerConfig {
+        if self.mirror_only {
+            self.gesture_mode = "off".into();
+            self.photo_only = true;
+            self.overlay = false;
+            self.panel = false;
+            self.panel_button = false;
+            self.hud = false;
+            self.hud_edit = false;
+            self.daemon = DaemonMode::Off;
+        }
+        self
+    }
+
+    pub fn mirror_size(&self) -> (u32, u32) {
+        match self.mirror_height {
+            0..=720 => (1280, 720),
+            721..=1080 => (1920, 1080),
+            1081..=1440 => (2560, 1440),
+            _ => (3840, 2160),
+        }
+    }
+
+    pub fn mirror_interval(&self) -> Duration {
+        Duration::from_secs_f32(1.0 / self.mirror_fps.clamp(15.0, 144.0))
+    }
+
+    pub fn mirror_eyes(&self) -> (bool, bool) {
+        match self.mirror_view.as_str() {
+            "left" => (false, false),
+            "right" => (true, false),
+            "both_right" => (true, true),
+            _ => (false, true),
+        }
+    }
+
     /// Soll der Hintergrund-Dienst für dieses Spiel laufen? (Namen wie bei is_excluded)
     pub fn daemon_wanted(&self, names: &[&str]) -> bool {
         match self.daemon {
@@ -369,7 +419,7 @@ pub fn get() -> LayerConfig {
             if modified != cache.modified {
                 cache.modified = modified;
                 cache.config = match std::fs::read_to_string(&p) {
-                    Ok(text) => match serde_json::from_str(&text) {
+                    Ok(text) => match serde_json::from_str::<LayerConfig>(&text).map(LayerConfig::applied) {
                         Ok(c) => {
                             crate::log!("Einstellungen geladen: {c:?}");
                             c
@@ -495,6 +545,25 @@ mod tests {
         assert_eq!(c.gesture_mode(), Mode::Off);
         let c: LayerConfig = serde_json::from_str(r#"{"gesture_mode": "on", "stream_rec": true}"#).unwrap();
         assert_eq!(c.gesture_mode(), Mode::Off, "🎥 Desktop-GIF pausiert den Rahmen");
+    }
+
+    #[test]
+    fn mirror_defaults_and_choices() {
+        let d = LayerConfig::default();
+        assert_eq!((d.mirror_size(), d.mirror_fps, d.mirror_eyes()), ((1920, 1080), 60.0, (false, true)));
+        let c: LayerConfig = serde_json::from_str(r#"{"mirror_view": "right", "mirror_height": 2160, "mirror_fps": 999}"#).unwrap();
+        assert_eq!((c.mirror_size(), c.mirror_eyes()), ((3840, 2160), (true, false)));
+        assert!(c.mirror_interval() >= Duration::from_micros(6900));
+    }
+
+    #[test]
+    fn mirror_only_switches_everything_else_off() {
+        let c: LayerConfig = serde_json::from_str(r#"{"mirror_only": true, "overlay": true, "gesture_mode": "on"}"#).unwrap();
+        let c = c.applied();
+        assert_eq!(c.gesture_mode(), crate::gesture::Mode::Off);
+        assert!(!c.panel && !c.panel_button && !c.overlay && !c.hud && !c.daemon_wanted(&["VRChat"]));
+        let d = LayerConfig::default().applied();
+        assert!(d.panel && d.panel_button && d.hud && d.daemon_wanted(&["VRChat"]));
     }
 
     #[test]

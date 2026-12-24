@@ -1,0 +1,190 @@
+import { ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { OptCard as Card, Dim, LinkButton, CheckBox } from "../widgets.slint";
+import { RowLabel, SliderRow } from "options_shot_vr_widgets.slint";
+
+export global OptionsMirrorState {
+    in-out property <bool> open;
+    in-out property <bool> only;
+    in-out property <string> status;
+    in-out property <int> view: 2;
+    in-out property <float> zoom: 110;
+    in-out property <float> shift;
+    in-out property <float> smooth;
+    in-out property <int> size: 1;
+    in-out property <int> fps: 1;
+    callback toggled(bool);
+    callback changed-bool(string, bool);
+    callback changed-int(string, int);
+    callback changed-choice(string, int);
+    callback reset-picture();
+    callback reset-quality();
+}
+
+component SwitchCard inherits Card {
+    title: "📺  " + Texts.t("mirror_card");
+    Dim {
+        text: Texts.t("mirror_hint");
+    }
+    CheckBox {
+        text: Texts.t("mirror_on");
+        checked <=> OptionsMirrorState.open;
+        toggled => {
+            OptionsMirrorState.toggled(self.checked);
+        }
+    }
+    if OptionsMirrorState.status != "": Dim {
+        text: OptionsMirrorState.status;
+        color: Theme.bad;
+    }
+    Dim {
+        text: Texts.t("mirror_obs");
+    }
+    Dim {
+        text: Texts.t("mirror_command");
+    }
+    CheckBox {
+        text: Texts.t("mirror_only");
+        checked <=> OptionsMirrorState.only;
+        toggled => {
+            OptionsMirrorState.changed-bool("mirror_only", self.checked);
+        }
+    }
+    Dim {
+        text: Texts.t("mirror_only_hint");
+    }
+}
+
+component PictureCard inherits Card {
+    title: "👁  " + Texts.t("mirror_picture");
+    HorizontalLayout {
+        spacing: 12px;
+        RowLabel {
+            text: Texts.t("mirror_view");
+        }
+        ComboBox {
+            horizontal-stretch: 1;
+            model: [
+                Texts.t("mirror_view_left"),
+                Texts.t("mirror_view_right"),
+                Texts.t("mirror_view_both_left"),
+                Texts.t("mirror_view_both_right")
+            ];
+            current-index <=> OptionsMirrorState.view;
+            selected => {
+                OptionsMirrorState.changed-choice("mirror_view", self.current-index);
+            }
+        }
+    }
+    Dim {
+        text: Texts.t("mirror_view_hint");
+    }
+    SliderRow {
+        left: Texts.t("mirror_zoom");
+        right: round(OptionsMirrorState.zoom) + " %";
+        right-width: 60px;
+        minimum: 100;
+        maximum: 200;
+        step: 5;
+        value <=> OptionsMirrorState.zoom;
+        changed(v) => {
+            OptionsMirrorState.changed-int("mirror_zoom", round(v));
+        }
+    }
+    SliderRow {
+        left: Texts.t("mirror_shift");
+        right: round(OptionsMirrorState.shift) + " %";
+        right-width: 60px;
+        minimum: -100;
+        maximum: 100;
+        step: 5;
+        value <=> OptionsMirrorState.shift;
+        changed(v) => {
+            OptionsMirrorState.changed-int("mirror_shift", round(v));
+        }
+    }
+    SliderRow {
+        left: Texts.t("mirror_smooth");
+        right: OptionsMirrorState.smooth < 1 ? Texts.t("mirror_off") : round(OptionsMirrorState.smooth) + " %";
+        right-width: 60px;
+        minimum: 0;
+        maximum: 100;
+        step: 5;
+        value <=> OptionsMirrorState.smooth;
+        changed(v) => {
+            OptionsMirrorState.changed-int("mirror_smooth", round(v));
+        }
+    }
+    Dim {
+        text: Texts.t("mirror_picture_hint");
+    }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: "↺  " + Texts.t("reset");
+            clicked => {
+                OptionsMirrorState.reset-picture();
+            }
+        }
+    }
+}
+
+component QualityCard inherits Card {
+    title: "⚙  " + Texts.t("mirror_quality");
+    GridLayout {
+        spacing-horizontal: 12px;
+        spacing-vertical: 8px;
+        Row {
+            RowLabel {
+                text: Texts.t("mirror_size");
+            }
+            ComboBox {
+                horizontal-stretch: 1;
+                model: ["720p", "1080p  ·  " + Texts.t("mirror_default"), "1440p", "2160p (4K)"];
+                current-index <=> OptionsMirrorState.size;
+                selected => {
+                    OptionsMirrorState.changed-choice("mirror_height", self.current-index);
+                }
+            }
+        }
+        Row {
+            RowLabel {
+                text: Texts.t("mirror_fps");
+            }
+            ComboBox {
+                model: ["30", "60  ·  " + Texts.t("mirror_default"), "90", "120"];
+                current-index <=> OptionsMirrorState.fps;
+                selected => {
+                    OptionsMirrorState.changed-choice("mirror_fps", self.current-index);
+                }
+            }
+        }
+    }
+    Dim {
+        text: Texts.t("mirror_focus_hint");
+    }
+    if OptionsMirrorState.size > 1 || OptionsMirrorState.fps > 1: Dim {
+        text: "⚠  " + Texts.t("mirror_risk");
+        color: Theme.warn;
+    }
+    Dim {
+        text: Texts.t("mirror_quality_hint");
+    }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: "↺  " + Texts.t("reset");
+            clicked => {
+                OptionsMirrorState.reset-quality();
+            }
+        }
+    }
+}
+
+export component OptionsMirror inherits VerticalLayout {
+    spacing: 12px;
+    SwitchCard { }
+    PictureCard { }
+    QualityCard { }
+}

@@ -16,6 +16,7 @@ pub fn choices(key: &str) -> &'static [&'static str] {
         "shutter" | "mode_button" => &COMBOS,
         "gif_stabilize" => &["off", "smooth", "lock"],
         "hud_pos" => &["top_right", "bottom_right", "bottom_left", "top_center"],
+        "mirror_view" => &["left", "right", "both_left", "both_right"],
         "panel_anchor" => &["left", "right", "head", "world"],
         _ => &[],
     }

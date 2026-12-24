@@ -104,6 +104,7 @@ Unter Linux (WiVRn / Monado) gibt es keine Overlay-Schnittstelle wie bei SteamVR
 - ✂ **Editor mit Meme-Maker** – GIFs/Videos kürzen, zusammenfügen, zuschneiden und drehen, Meme-Text wie auf Discord, Text aufs GIF, Bilder und kostenlose Meme-Schriften
 - 🔄 **Converter** – Video → GIF, GIFs auf 10 / 8 / 5 MB komprimieren, damit Discord sie nimmt
 - 🖼 **Galerie** in der Desktop-App und in VR – Filter, Tags, Hochladen & Teilen
+- 📺 **VR-Spiegel** (standardmäßig aus) – zeigt das Bild aus der Brille in einem eigenen Fenster für OBS und Livestreams
 - 🦀 **Komplett Rust:** OpenXR-Layer, Hintergrund-Dienst und Desktop-App (Slint) – kein Python
 - 🌍 English · Deutsch · Français
 
@@ -171,6 +172,7 @@ Unter Linux (WiVRn / Monado) gibt es keine Overlay-Schnittstelle wie bei SteamVR
 - 🪟 **Eine Größe für alle VR-Seiten:** Übersetzung, Galerie und Einstellungen sind gleich breit und hoch (⚙ → 🪟 Panel stellt alle zugleich ein). ⚙ **Einstellungen scrollen** (▲ ▼ und eine Leiste – antippen springt), immer nur eine Überschrift offen
 - 🎥 **Desktop-GIF (Streamkamera):** Knopf im 🌐 Seitenpanel in VR und auf der Main-Seite – nimmt nach **3 s Countdown** auf, was das Spiel-Fenster zeigt (z. B. die VRChat-Streamkamera, die dich filmt), Hände frei für Gesten; die Rahmen-Geste ist so lange pausiert, das VR-Panel ist nicht im Bild. Dauer über einen **⏱ Timer**-Knopf (öffnet in VR eine Liste): **5 / 10 / 15 s** (⏹ beendet früher) oder **✋** bis ⏹ (höchstens 15 s). 🎞 GIF / 🎬 VID gilt, GIFs nutzen die Converter-Einstellungen und landen in `gif_vid/`. Beim ersten Mal fragt dein Desktop nach dem Fenster (**VRChat** wählen, nicht den ganzen Bildschirm), danach merkt es sich die Wahl – oder einmal über **🖥 Fenster-Setup** auf der Main-Seite (🪟 fragt neu). Geht mit offener App oder nur mit dem Hintergrund-Dienst (der Dienst nimmt jetzt selbst auf, ohne Python). Braucht `gst-plugin-pipewire`, `ffmpeg` und das Bildschirm-Portal deines Desktops (`xdg-desktop-portal-kde` / `-gnome` / `-hyprland` …). Getestet auf KDE Plasma; andere Desktops mit ScreenCast-Portal und PipeWire sollten gehen, sind aber ungetestet (Portale von wlroots/Sway können nur einen ganzen Monitor aufnehmen)
 - ⏺ **Aufnahme-Anzeige in VR** (standardmäßig an): eine kleine Zeile im Blickfeld während der Aufnahme – `● 0:04 / 0:10`, bei ♾ `▶▶ 3` vor dem nächsten Stück. Für Rahmen-GIFs/-Videos und das 🎥 Desktop-GIF. Oben rechts / unten rechts / unten links / oben Mitte, *Position bearbeiten* zeigt eine Vorschau in VR, verschieben mit ◀ ▲ ▼ ▶ (⚙ → 📸 Shot → ⏺ in VR oder *Optionen → Shot*)
+- 📺 **VR-Spiegel** (*Optionen → VR-Spiegel*): eigenes Fenster mit dem VR-Bild für OBS (Fensteraufnahme), Vollbild per Doppelklick / F11. Ohne die App: `linuxvr-viewshot --mirror`. Linkes / rechtes Auge oder **beide mit dominantem Auge**, Zoom, Höhe, Glätten. Schalter **Nur VR-Spiegel**: Rahmen, Panel und alles andere sind in VR aus. Standard 1080p / 60, bis 4K / 120 auf eigenes Risiko. Nur Vulkan-Spiele; Overlays wie WayVR und das ViewShot-Panel sind nicht im Bild
 - 🖼 **Galerie:** gleich große Kacheln mit Größen-Slider, große Ansicht mit ‹ ›, **Kopieren · Teilen · Hochladen & Link kopieren** ([directupload.eu](https://www.directupload.eu/), inkl. Lösch-Link) **· Info · Löschen** (Papierkorb)
 - 📁 **Galerie-Ordner** (⚙ in der Galerie): Foto-Ordner + weitere Ordner (z. B. `~/Bilder/VRChat`), je mit *Unterordner einbeziehen* – Desktop- und VR-Galerie, Monats-Trenner. Übersetzt wird nur, was ViewShot fotografiert
 - 🏷️ **Bild-Erkennung:** jedes Foto bekommt 📝 Text / 🔳 QR / 🖼 Bild – VRChat-Namensschilder zählen nicht als Text; Galerie danach filtern, Tags unter *Info* ändern
@@ -182,6 +184,7 @@ Unter Linux (WiVRn / Monado) gibt es keine Overlay-Schnittstelle wie bei SteamVR
 
 ## 💡 Tipps
 - Für ein Spiel abschalten: in Steam Rechtsklick aufs Spiel → **Eigenschaften** → **Startoptionen** und `DISABLE_LINUXVR_VIEWSHOT=1 %command%` eintragen (steht dort schon etwas, `DISABLE_LINUXVR_VIEWSHOT=1` einfach davor setzen)
+- Spiel ruckelt mit offenem VR-Spiegel? Manche Spiele (z. B. Portal 2) bremsen, wenn ihr Fenster am PC nicht aktiv ist – einmal ins Spielfenster klicken und den Spiegel auf den zweiten Bildschirm legen
 - Zwei-Hand-Waffen (z. B. Shooter in VRChat): **Rahmen-Geste** steht standardmäßig auf **🔫 Auto** – erkennt eine Waffe (Hände hintereinander, Schuss, oder zweite Hand greift später zu) und lässt den Rahmen zu, bis du loslässt. Oder **Aus** (Optionen → Shot → *Erkennung & Tasten*, auch im VR-Panel ⚙)
 - Ausgenommene Programme (Standard `wayvr`): Optionen → Shot → *Ausnahmen*
 - Log-Datei: `~/.local/state/linuxvr-viewshot/layer.log` · Einstellungen: `~/.config/linuxvr-viewshot/`

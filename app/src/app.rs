@@ -2,7 +2,7 @@ use crate::ui::{AppWindow, Texts};
 // use crate::{pages, texts, theme, tour};
 // use crate::{pages, renderer, texts, theme, tour};
 use crate::{pages, prompt, renderer, texts, theme, tour, tutorial, welcome};
-use crate::{launch, needs, notice};
+use crate::{launch, mirror, needs, notice};
 use slint::ComponentHandle;
 use viewshot_core::settings;
 
@@ -56,6 +56,9 @@ pub fn init(window: &AppWindow, lang: &str, mode: &str) {
 pub fn run() {
     if launch::helper_requested(&std::env::args().collect::<Vec<_>>()) {
         std::process::exit(launch::refuse_helper());
+    }
+    if mirror::requested(&std::env::args().collect::<Vec<_>>()) {
+        std::process::exit(mirror::run());
     }
     settings::seed_new_install(&settings::ui_file()).ok();
     let cfg = settings::load_ui();

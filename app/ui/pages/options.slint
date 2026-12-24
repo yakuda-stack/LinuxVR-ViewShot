@@ -1,13 +1,14 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Texts } from "../texts.slint";
-import { PageTitle, TabButton } from "../widgets.slint";
+import { Dim, PageTitle, TabButton } from "../widgets.slint";
 import { OptionsGeneral, OptionsGeneralState } from "options_general.slint";
 import { OptionsShot, OptionsShotState } from "options_shot.slint";
 import { OptionsVr, OptionsVrState } from "options_vr.slint";
+import { OptionsMirror, OptionsMirrorState } from "options_mirror.slint";
 import { OptionsTranslation, OptionsTranslationState } from "options_translation.slint";
 
-export { OptionsGeneralState, OptionsShotState, OptionsVrState, OptionsTranslationState }
+export { OptionsGeneralState, OptionsShotState, OptionsVrState, OptionsMirrorState, OptionsTranslationState }
 
 export global OptionsState {
     in-out property <int> tab: 0;
@@ -30,7 +31,7 @@ export component OptionsPage inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
-                for key[i] in ["tab_general", "tab_shot", "tab_vr", "tab_translation"]: TabButton {
+                for key[i] in ["tab_general", "tab_shot", "tab_vr", "tab_translation", "tab_mirror"]: TabButton {
                     text: Texts.t(key);
                     checked: OptionsState.tab == i;
                     clicked => {
@@ -38,10 +39,15 @@ export component OptionsPage inherits Rectangle {
                     }
                 }
             }
+            if OptionsMirrorState.only && OptionsState.tab != 4: Dim {
+                text: "⚠  " + Texts.t("mirror_only_note");
+                color: Theme.warn;
+            }
             if OptionsState.tab == 0: OptionsGeneral { }
             if OptionsState.tab == 1: OptionsShot { }
             if OptionsState.tab == 2: OptionsVr { }
             if OptionsState.tab == 3: OptionsTranslation { }
+            if OptionsState.tab == 4: OptionsMirror { }
         }
     }
 }

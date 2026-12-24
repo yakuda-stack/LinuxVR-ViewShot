@@ -9,14 +9,15 @@ import { NeedsState, NeedItem } from "needs.slint";
 import { FeedbackState, FeedbackOverlay } from "pages/options_general_feedback.slint";
 import { MainPage, MainState } from "pages/main.slint";
 import { PopWindow } from "pages/main_popout.slint";
+import { MirrorWindow } from "mirror.slint";
 import { GalleryPage, GalleryState } from "pages/gallery.slint";
 import { ConverterPage, ConverterState } from "pages/converter.slint";
 import { EditorPage, EditorState, EditorTrimState, EditorMemeState } from "pages/editor.slint";
-import { OptionsPage, OptionsState, OptionsGeneralState, OptionsShotState, OptionsVrState, OptionsTranslationState } from "pages/options.slint";
+import { OptionsPage, OptionsState, OptionsGeneralState, OptionsShotState, OptionsVrState, OptionsMirrorState, OptionsTranslationState } from "pages/options.slint";
 
 // export { PopWindow, Prompt }
-export { PopWindow, Prompt, FeedbackState, NeedsState, NeedItem }
-export { Theme, Texts, Tour, TutorialVideo, MainState, GalleryState, ConverterState, EditorState, EditorTrimState, EditorMemeState, OptionsState, OptionsGeneralState, OptionsShotState, OptionsVrState, OptionsTranslationState }
+export { PopWindow, MirrorWindow, Prompt, FeedbackState, NeedsState, NeedItem }
+export { Theme, Texts, Tour, TutorialVideo, MainState, GalleryState, ConverterState, EditorState, EditorTrimState, EditorMemeState, OptionsState, OptionsGeneralState, OptionsShotState, OptionsVrState, OptionsMirrorState, OptionsTranslationState }
 
 export global Nav {
     in-out property <int> page: 0;

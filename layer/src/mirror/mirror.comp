@@ -1,0 +1,68 @@
+#version 450
+layout(local_size_x = 16, local_size_y = 16) in;
+layout(binding = 0) uniform sampler2D main_eye;
+layout(binding = 1) uniform sampler2D side_eye;
+layout(std430, binding = 2) writeonly buffer Pixels { uint data[]; };
+layout(push_constant) uniform Push {
+    vec4 q[2];
+    vec4 t[2];
+    vec4 fov[2];
+    vec4 window;
+    uvec2 size;
+    float inset;
+    float feather;
+} p;
+
+vec3 rotate(vec4 q, vec3 v) {
+    vec3 c = cross(q.xyz, v);
+    return v + 2.0 * (q.w * c + cross(q.xyz, c));
+}
+
+vec2 eye_uv(vec4 q, vec3 t, vec4 fov, vec3 ray) {
+    vec3 e = rotate(q, ray) + t;
+    if (e.z >= -0.0001) {
+        return vec2(-1.0);
+    }
+    vec2 s = e.xy / -e.z;
+    return vec2((s.x - fov.x) / (fov.y - fov.x), (fov.z - s.y) / (fov.z - fov.w));
+}
+
+bool inside(vec2 uv) {
+    return all(greaterThanEqual(uv, vec2(-0.002))) && all(lessThanEqual(uv, vec2(1.002)));
+}
+
+uvec3 pixel(uvec2 at) {
+    vec2 n = (vec2(at) + 0.5) / vec2(p.size) * 2.0 - 1.0;
+    vec3 ray = vec3(p.window.x + n.x * p.window.z, p.window.y - n.y * p.window.w, -1.0);
+    vec2 a = eye_uv(p.q[0], p.t[0].xyz, p.fov[0], ray);
+    bool in_a = inside(a);
+    float weight = in_a ? 1.0 : 0.0;
+    vec3 color = in_a ? textureLod(main_eye, a, 0.0).rgb : vec3(0.0);
+    if (p.t[1].w > 0.5) {
+        vec2 b = eye_uv(p.q[1], p.t[1].xyz, p.fov[1], ray);
+        if (inside(b)) {
+            float edge = min(a.x, 1.0 - a.x);
+            weight = in_a ? smoothstep(p.inset, p.inset + p.feather, edge) : 0.0;
+            color = mix(textureLod(side_eye, b, 0.0).rgb, color, weight);
+        }
+    }
+    color = clamp(color, 0.0, 1.0);
+    vec3 srgb = mix(1.055 * pow(color, vec3(1.0 / 2.4)) - 0.055, color * 12.92, lessThanEqual(color, vec3(0.0031308)));
+    return uvec3(srgb * 255.0 + 0.5);
+}
+
+void main() {
+    uint x = gl_GlobalInvocationID.x * 4u;
+    uint y = gl_GlobalInvocationID.y;
+    if (x >= p.size.x || y >= p.size.y) {
+        return;
+    }
+    uvec3 a = pixel(uvec2(x, y));
+    uvec3 b = pixel(uvec2(x + 1u, y));
+    uvec3 c = pixel(uvec2(x + 2u, y));
+    uvec3 d = pixel(uvec2(x + 3u, y));
+    uint i = (y * p.size.x + x) / 4u * 3u;
+    data[i] = a.r | a.g << 8 | a.b << 16 | b.r << 24;
+    data[i + 1u] = b.g | b.b << 8 | c.r << 16 | c.g << 24;
+    data[i + 2u] = c.b | d.r << 8 | d.g << 16 | d.b << 24;
+}
