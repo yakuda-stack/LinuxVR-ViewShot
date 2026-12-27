@@ -2533,7 +2533,7 @@ unsafe fn grab(s: &mut SessionData, view: &xr::CompositionLayerProjectionView, r
     vk.copy_region(ash::vk::Image::from_raw(image), sub.image_array_index, (rect.x, rect.y, rect.w as u32, rect.h as u32))
 }
 
-fn mirror_source(s: &SessionData, view: &xr::CompositionLayerProjectionView) -> Option<mirror::gpu::Source> {
+fn mirror_source(s: &SessionData, view: &xr::CompositionLayerProjectionView, eye: usize) -> Option<mirror::gpu::Source> {
     let sub = view.sub_image;
     let sc = s.swapchains.get(&sub.swapchain.into_raw())?;
     if !sc.transfer_ok || sc.sample_count > 1 {
@@ -2546,6 +2546,8 @@ fn mirror_source(s: &SessionData, view: &xr::CompositionLayerProjectionView) -> 
         format: sc.format,
         layer: sub.image_array_index,
         rect: (r.x, r.y, r.w as u32, r.h as u32),
+        eye,
+        crop: [0.0; 2],
     })
 }
 
@@ -2562,7 +2564,7 @@ unsafe fn try_mirror(session: xr::Session, info: &xr::FrameEndInfo) {
     let right = if proj.view_count > 1 { &*proj.views.add(1) } else { left };
     let eye = |v: &xr::CompositionLayerProjectionView| mirror::view::Eye::new(v.pose, v.fov);
     let (Some(l), Some(r)) = (eye(left), eye(right)) else { return };
-    let (Some(sl), Some(sr)) = (mirror_source(s, left), mirror_source(s, right)) else {
+    let (Some(sl), Some(sr)) = (mirror_source(s, left, 0), mirror_source(s, right, 1)) else {
         return s.mirror.status(mirror::shm::STATUS_UNSUPPORTED);
     };
     let input = mirror::Input {

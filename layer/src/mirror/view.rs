@@ -90,6 +90,11 @@ impl Eye {
         (ok && (eye.right - eye.left).abs() > 0.01 && (eye.up - eye.down).abs() > 0.01).then_some(eye)
     }
 
+    pub fn cropped(self, crop: [f32; 2]) -> Eye {
+        let wide = self.right - self.left;
+        Eye { left: self.left + wide * crop[0], right: self.right - wide * crop[1], ..self }
+    }
+
     fn sees(&self, q: Q, t: [f32; 4], ray: [f32; 3]) -> bool {
         let r = rotate(q, ray);
         let p = [r[0] + t[0], r[1] + t[1], r[2] + t[2]];
@@ -222,6 +227,16 @@ pub mod tests {
         assert!((one.hw - 1.05).abs() < 1e-3 && (one.cx + 0.15).abs() < 1e-3);
         assert!((both.hw - 1.2).abs() < 1e-3 && both.cx.abs() < 1e-3);
         assert!((both.hw / both.hh - 16.0 / 9.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_cropped_inner_edge_keeps_the_wide_picture() {
+        let (l, r) = eyes();
+        let cut = r.cropped([0.1, 0.0]);
+        assert!((cut.left + 0.69).abs() < 1e-3 && cut.right == r.right);
+        let (before, after) = (window(&r, &l, &shot(true)), window(&cut, &l, &shot(true)));
+        assert!((before.hw - after.hw).abs() < 1e-3 && (before.cx - after.cx).abs() < 1e-3);
+        assert!(window(&cut, &l, &shot(false)).hw < 1.0);
     }
 
     #[test]

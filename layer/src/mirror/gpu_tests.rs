@@ -118,9 +118,9 @@ fn both_eyes_become_one_seamless_picture() {
         .unwrap();
         let (image, memory) = vk.game_image(w, h, vk::Format::B8G8R8A8_SRGB);
         ctx.upload_layers(image, &[painted(&e[0], w, h, 0), painted(&e[1], w, h, 200)], w, h).unwrap();
-        let mut gpu = Gpu::new(vk.handles(), layer.clone()).unwrap();
+        let mut gpu = Gpu::new(vk.handles(), layer.clone(), Arc::new(Borders::default())).unwrap();
         let format = vk::Format::B8G8R8A8_SRGB.as_raw() as i64;
-        let source = |layer| Source { image: image.as_raw(), format, layer, rect: (0, 0, w, h) };
+        let source = |layer| Source { image: image.as_raw(), format, layer, rect: (0, 0, w, h), eye: layer as usize, crop: [0.0; 2] };
         let mut seq = 0;
         for (name, main, both, size, density) in [
             ("links.png", 0usize, false, (1280u32, 720u32), 1.0),
@@ -171,6 +171,74 @@ fn both_eyes_become_one_seamless_picture() {
         let shot = Shot { both: false, zoom: 1.0, shift: 0.0, smooth: 0.0, aspect: 16.0 / 9.0 };
         let push = view::push(&e[0], &e[1], &shot, (1920, 1080), &mut Smoother::default(), 1, 1.0);
         assert!(matches!(gpu.frame(&[bad], 1.0, &push), Err(Fail::Unsupported(_))));
+        drop(gpu);
+        drop(ctx);
+        vk.device.device_wait_idle().unwrap();
+        vk.device.destroy_image(image, None);
+        vk.device.free_memory(memory, None);
+        vk.device.destroy_device(None);
+        vk.instance.destroy_instance(None);
+    }
+    app.close();
+}
+
+#[test]
+fn a_black_edge_from_the_game_disappears() {
+    let Some(vk) = (unsafe { Vk::new() }) else { return };
+    let file = std::path::PathBuf::from(format!("/dev/shm/viewshot-test-edge-{}", std::process::id()));
+    let app = Shared::create(&file).unwrap();
+    let layer = Arc::new(Shared::open(&file).unwrap());
+    let (w, h) = (1400u32, 1400u32);
+    let e = eyes(0.0);
+    let banded = |eye: &Eye, id: u8, left: bool| {
+        let mut out = painted(eye, w, h, id);
+        for row in out.chunks_exact_mut(w as usize * 4) {
+            let start = if left { 0 } else { (w - 140) as usize * 4 };
+            row[start..start + 140 * 4].fill(0);
+        }
+        out
+    };
+    unsafe {
+        let hs = vk.handles();
+        let ctx = crate::capture::VkCtx::new(hs.instance, hs.physical_device, hs.device, vk.family, 0).unwrap();
+        let (image, memory) = vk.game_image(w, h, vk::Format::B8G8R8A8_SRGB);
+        ctx.upload_layers(image, &[banded(&e[0], 0, false), banded(&e[1], 200, true)], w, h).unwrap();
+        let borders = Arc::new(Borders::default());
+        let mut gpu = Gpu::new(vk.handles(), layer.clone(), borders.clone()).unwrap();
+        let format = vk::Format::B8G8R8A8_SRGB.as_raw() as i64;
+        let mut seq = 0;
+        for (name, main, both) in [("rand_rechts", 1usize, true), ("rand_links", 0, true), ("rand_ein_auge", 1, false)] {
+            let mut show = |label: &str| {
+                let crops = [borders.crop(0), borders.crop(1)];
+                let cut = [0, 1].map(|i| e[i].cropped(crops[i]));
+                let shot = Shot { both, zoom: 1.0, shift: 0.0, smooth: 0.0, aspect: 16.0 / 9.0 };
+                let push = view::push(&cut[main], &cut[1 - main], &shot, (1280, 720), &mut Smoother::default(), 1, 1.0);
+                let source = |i: usize| Source { image: image.as_raw(), format, layer: i as u32, rect: (0, 0, w, h), eye: i, crop: crops[i] };
+                let order = [source(main), source(1 - main)];
+                while !gpu.frame(if both { &order[..] } else { &order[..1] }, 1.0, &push).unwrap() {
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                let p = picture(&app, &mut seq);
+                save(&format!("{name}_{label}.png"), &p);
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                let win = push.window;
+                let mut worst = 0.0f32;
+                for x in 2..1278u32 {
+                    let i = ((360 * 1280 + x) * 3) as usize;
+                    let want = world(win[0] + ((x as f32 + 0.5) / 640.0 - 1.0) * win[2], 0.0);
+                    worst = worst.max((p.2[i] as f32 - want[0]).abs());
+                }
+                worst
+            };
+            if name == "rand_rechts" {
+                assert!(show("vorher") > 40.0);
+            }
+            (0..4).for_each(|_| {
+                show("lernt");
+            });
+            let worst = show("nachher");
+            assert!(worst < 3.0, "{name}: {worst}");
+        }
         drop(gpu);
         drop(ctx);
         vk.device.device_wait_idle().unwrap();

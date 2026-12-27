@@ -1,3 +1,4 @@
+use super::border::{self, Borders, Crop, PROBE, PROBE_BYTES};
 use super::shm::{self, Shared};
 use super::view::Push;
 use ash::vk::{self, Handle};
@@ -5,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender};
 use std::sync::Arc;
 use std::thread::JoinHandle;
+use std::time::Instant;
 
 const SLOTS: usize = 3;
 const FENCE_NS: u64 = 1_000_000_000;
@@ -26,6 +28,8 @@ pub struct Source {
     pub format: i64,
     pub layer: u32,
     pub rect: (i32, i32, u32, u32),
+    pub eye: usize,
+    pub crop: Crop,
 }
 
 #[derive(Debug, PartialEq)]
@@ -57,6 +61,7 @@ struct Slot {
 struct Targets {
     out: (u32, u32),
     eyes: Vec<EyeImage>,
+    probes: Vec<EyeImage>,
     pixels: Buffer,
     slots: Vec<Slot>,
 }
@@ -65,6 +70,7 @@ struct Job {
     fence: vk::Fence,
     ptr: usize,
     size: (u32, u32),
+    eyes: [Option<usize>; 2],
     busy: Arc<AtomicBool>,
 }
 
@@ -91,7 +97,7 @@ fn gpu<T>(what: &str, r: Result<T, vk::Result>) -> Result<T, Fail> {
     r.map_err(|e| Fail::Gpu(format!("{what}: {e}")))
 }
 
-fn work(device: ash::Device, shared: Arc<Shared>, failed: Arc<AtomicBool>, jobs: Receiver<Job>) {
+fn work(device: ash::Device, shared: Arc<Shared>, borders: Arc<Borders>, failed: Arc<AtomicBool>, jobs: Receiver<Job>) {
     for job in jobs {
         let done = unsafe { device.wait_for_fences(&[job.fence], true, FENCE_NS) };
         match done {
@@ -99,6 +105,15 @@ fn work(device: ash::Device, shared: Arc<Shared>, failed: Arc<AtomicBool>, jobs:
                 let bytes = job.size.0 as usize * job.size.1 as usize * 3;
                 let pixels = unsafe { std::slice::from_raw_parts(job.ptr as *const u8, bytes) };
                 shared.publish(job.size.0, job.size.1, pixels);
+                for (i, eye) in job.eyes.iter().enumerate() {
+                    let Some(eye) = *eye else { continue };
+                    let start = (job.ptr + bytes + i * PROBE_BYTES) as *const u8;
+                    let rows = unsafe { std::slice::from_raw_parts(start, PROBE_BYTES) };
+                    if let Some([l, r]) = borders.update(eye, rows, Instant::now()) {
+                        let name = if eye == 0 { "links" } else { "rechts" };
+                        crate::log!("VR-Spiegel: schwarzer Rand, Auge {name}: {:.1} % / {:.1} % abgeschnitten", l * 100.0, r * 100.0);
+                    }
+                }
                 job.busy.store(false, Ordering::Release);
             }
             Err(_) => failed.store(true, Ordering::Release),
@@ -111,7 +126,7 @@ pub fn scaled(size: (u32, u32), density: f32) -> (u32, u32) {
 }
 
 impl Gpu {
-    pub unsafe fn new(h: Handles, shared: Arc<Shared>) -> Result<Gpu, Fail> {
+    pub unsafe fn new(h: Handles, shared: Arc<Shared>, borders: Arc<Borders>) -> Result<Gpu, Fail> {
         let entry = ash::Entry::load().map_err(|e| Fail::Gpu(format!("libvulkan: {e}")))?;
         let instance = ash::Instance::load(entry.static_fn(), vk::Instance::from_raw(h.instance as u64));
         let device = ash::Device::load(instance.fp_v1_0(), vk::Device::from_raw(h.device as u64));
@@ -146,7 +161,7 @@ impl Gpu {
         let device = g.device.clone();
         let worker = std::thread::Builder::new()
             .name("viewshot-mirror".into())
-            .spawn(move || work(device, shared, failed, rx))
+            .spawn(move || work(device, shared, borders, failed, rx))
             .map_err(|e| Fail::Gpu(format!("Thread: {e}")))?;
         g.jobs = Some(tx);
         g.worker = Some(worker);
@@ -255,7 +270,7 @@ impl Gpu {
             .array_layers(1)
             .samples(vk::SampleCountFlags::TYPE_1)
             .tiling(vk::ImageTiling::OPTIMAL)
-            .usage(vk::ImageUsageFlags::TRANSFER_DST | vk::ImageUsageFlags::SAMPLED);
+            .usage(vk::ImageUsageFlags::TRANSFER_DST | vk::ImageUsageFlags::TRANSFER_SRC | vk::ImageUsageFlags::SAMPLED);
         let image = gpu("Bild", d.create_image(&info, None))?;
         let mut eye = EyeImage { image, memory: vk::DeviceMemory::null(), view: vk::ImageView::null(), size };
         let wishes = [vk::MemoryPropertyFlags::DEVICE_LOCAL, vk::MemoryPropertyFlags::empty()];
@@ -323,7 +338,7 @@ impl Gpu {
     unsafe fn free_targets(&mut self) {
         let Some(t) = self.targets.take() else { return };
         t.slots.iter().for_each(|s| self.free_slot(s));
-        t.eyes.iter().for_each(|e| self.free_eye(e));
+        t.eyes.iter().chain(&t.probes).for_each(|e| self.free_eye(e));
         self.free_buffer(&t.pixels);
     }
 
@@ -332,7 +347,7 @@ impl Gpu {
         let wishes = [vk::MemoryPropertyFlags::DEVICE_LOCAL, vk::MemoryPropertyFlags::empty()];
         let usage = vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_SRC;
         let pixels = self.make_buffer(bytes, usage, &wishes)?;
-        self.targets = Some(Targets { out, eyes: Vec::new(), pixels, slots: Vec::new() });
+        self.targets = Some(Targets { out, eyes: Vec::new(), probes: Vec::new(), pixels, slots: Vec::new() });
         let made = self.fill_targets(eyes, bytes);
         if made.is_err() {
             self.free_targets();
@@ -346,9 +361,13 @@ impl Gpu {
             if let Some(t) = self.targets.as_mut() {
                 t.eyes.push(eye);
             }
+            let probe = self.make_eye(PROBE)?;
+            if let Some(t) = self.targets.as_mut() {
+                t.probes.push(probe);
+            }
         }
         for _ in 0..SLOTS {
-            let slot = self.make_slot(bytes)?;
+            let slot = self.make_slot(bytes + (eyes.len() * PROBE_BYTES) as u64)?;
             if let Some(t) = self.targets.as_mut() {
                 t.slots.push(slot);
             }
@@ -415,7 +434,7 @@ impl Gpu {
         let submit = [vk::SubmitInfo::default().command_buffers(&cmds)];
         gpu("Submit", self.device.queue_submit(self.queue, &submit, slot.fence))?;
         slot.busy.store(true, Ordering::Release);
-        let job = Job { fence: slot.fence, ptr: slot.ptr, size: out, busy: slot.busy.clone() };
+        let job = Job { fence: slot.fence, ptr: slot.ptr, size: out, eyes: [0, 1].map(|i| sources.get(i).map(|s| s.eye)), busy: slot.busy.clone() };
         let sent = self.jobs.as_ref().is_some_and(|j| j.try_send(job).is_ok());
         if !sent {
             self.failed.store(true, Ordering::Release);
@@ -455,11 +474,11 @@ impl Gpu {
             }
         }
         let mut before: Vec<_> = game.iter().map(|(i, l)| barrier(*i, *l, color, read)).collect();
-        before.extend(t.eyes.iter().map(|e| barrier(e.image, 0, (L::UNDEFINED, A::empty()), write)));
+        before.extend(t.eyes.iter().chain(&t.probes).map(|e| barrier(e.image, 0, (L::UNDEFINED, A::empty()), write)));
         let none = vk::DependencyFlags::empty();
         d.cmd_pipeline_barrier(cmd, S::COLOR_ATTACHMENT_OUTPUT | S::COMPUTE_SHADER, S::TRANSFER, none, &[], &[], &before);
-        for (s, e) in sources.iter().zip(&t.eyes) {
-            let (x, y, w, h) = s.rect;
+        let blit = |s: &Source, e: &EyeImage, rect: (i32, i32, u32, u32), filter: vk::Filter| {
+            let (x, y, w, h) = rect;
             let sub = |layer| {
                 vk::ImageSubresourceLayers::default()
                     .aspect_mask(vk::ImageAspectFlags::COLOR)
@@ -478,10 +497,25 @@ impl Gpu {
                     vk::Offset3D { x: e.size.0 as i32, y: e.size.1 as i32, z: 1 },
                 ]);
             let image = vk::Image::from_raw(s.image);
-            d.cmd_blit_image(cmd, image, read.0, e.image, write.0, &[blit], vk::Filter::LINEAR);
+            d.cmd_blit_image(cmd, image, read.0, e.image, write.0, &[blit], filter);
+        };
+        for (s, (e, probe)) in sources.iter().zip(t.eyes.iter().zip(&t.probes)) {
+            blit(s, e, border::cut(s.rect, s.crop), vk::Filter::LINEAR);
+            blit(s, probe, s.rect, vk::Filter::NEAREST);
         }
         let back: Vec<_> = game.iter().map(|(i, l)| barrier(*i, *l, read, color)).collect();
         d.cmd_pipeline_barrier(cmd, S::TRANSFER, S::COLOR_ATTACHMENT_OUTPUT, none, &[], &[], &back);
+        let probed: Vec<_> = t.probes.iter().map(|e| barrier(e.image, 0, write, read)).collect();
+        d.cmd_pipeline_barrier(cmd, S::TRANSFER, S::TRANSFER, none, &[], &[], &probed);
+        let bytes_out = t.out.0 as u64 * t.out.1 as u64 * 3;
+        for (i, e) in t.probes.iter().enumerate() {
+            let layers = vk::ImageSubresourceLayers::default().aspect_mask(vk::ImageAspectFlags::COLOR).layer_count(1);
+            let copy = vk::BufferImageCopy::default()
+                .buffer_offset(bytes_out + (i * PROBE_BYTES) as u64)
+                .image_subresource(layers)
+                .image_extent(vk::Extent3D { width: PROBE.0, height: PROBE.1, depth: 1 });
+            d.cmd_copy_image_to_buffer(cmd, e.image, read.0, slot.host.buffer, &[copy]);
+        }
         let ready: Vec<_> = t.eyes.iter().map(|e| barrier(e.image, 0, write, sample)).collect();
         let buffer = |from, to| {
             [vk::BufferMemoryBarrier::default()
@@ -501,7 +535,7 @@ impl Gpu {
         d.cmd_dispatch(cmd, (t.out.0 / 4).div_ceil(16), t.out.1.div_ceil(16), 1);
         let drawn = buffer(A::SHADER_WRITE, A::TRANSFER_READ);
         d.cmd_pipeline_barrier(cmd, S::COMPUTE_SHADER, S::TRANSFER, none, &[], &drawn, &[]);
-        let copy = vk::BufferCopy { src_offset: 0, dst_offset: 0, size: t.out.0 as u64 * t.out.1 as u64 * 3 };
+        let copy = vk::BufferCopy { src_offset: 0, dst_offset: 0, size: bytes_out };
         d.cmd_copy_buffer(cmd, t.pixels.buffer, slot.host.buffer, &[copy]);
         let host = [vk::MemoryBarrier::default().src_access_mask(A::TRANSFER_WRITE).dst_access_mask(A::HOST_READ)];
         d.cmd_pipeline_barrier(cmd, S::TRANSFER, S::HOST, none, &host, &[], &[]);

@@ -24,7 +24,7 @@
 #   usr/share/linuxvr-viewshot/bin/linuxvr-viewshot   die App (Ordner darüber = AppImage-Modus, install.rs)
 #   usr/share/linuxvr-viewshot/lib/                    Layer, viewshot-daemon, libonnxruntime.so.*
 #   usr/share/linuxvr-viewshot/ocr-models/             PP-OCRv6 (scripts/fetch_ocr.sh)
-# Benötigt jetzt nur: cargo, curl oder wget (VS_NO_OCR=1 → ohne Texterkennung)
+# Benötigt jetzt nur: cargo, zig, cargo-zigbuild, curl oder wget (VS_NO_OCR=1 → ohne Texterkennung, siehe docs/appimage.md)
 
 set -e
 
@@ -86,6 +86,25 @@ command -v cargo >/dev/null || [ -x "$HOME/.cargo/bin/cargo" ] || {
 }
 [ -d "$HOME/.cargo/bin" ] && PATH="$HOME/.cargo/bin:$PATH"
 
+GLIBC="2.35"
+TRIPLE="${ARCH}-unknown-linux-gnu"
+if [ -n "${VS_NATIVE:-}" ]; then
+    CARGO_BUILD=(cargo build)
+    RELEASE="target/release"
+else
+    if ! command -v cargo-zigbuild >/dev/null || { ! command -v zig >/dev/null && ! python3 -m ziglang version >/dev/null 2>&1; }; then
+        echo "FEHLER: zig oder cargo-zigbuild fehlt – ohne sie startet die AppImage nur auf ganz neuen Systemen."
+        echo "        Installieren:  sudo pacman -S --needed zig cargo-zigbuild"
+        exit 1
+    fi
+    CARGO_BUILD=(cargo zigbuild --target "$TRIPLE.$GLIBC")
+    RELEASE="target/$TRIPLE/release"
+fi
+command -v objdump >/dev/null || {
+    echo "FEHLER: objdump fehlt (sudo pacman -S binutils) – ohne es lässt sich die glibc-Version nicht prüfen."
+    exit 1
+}
+
 # 0. build/ frisch anlegen
 echo "[0/6] Leere build/ ..."
 mkdir -p "$OUT_DIR"
@@ -131,25 +150,23 @@ chmod +x "$RUNTIME"
 # 2. OpenXR-Layer bauen
 echo "[1/6] Baue den OpenXR-Layer (Rust)..."
 # cargo build --release --locked
-cargo build --release --locked -p linuxvr-viewshot-layer -p linuxvr-viewshot-daemon -p linuxvr-viewshot-app
-APPBIN="target/release/$ID"
+"${CARGO_BUILD[@]}" --release --locked -p linuxvr-viewshot-layer -p linuxvr-viewshot-daemon -p linuxvr-viewshot-app
+APPBIN="$RELEASE/$ID"
 [ -s "$APPBIN" ] || { echo "FEHLER: $APPBIN fehlt nach cargo build."; exit 1; }
-SO="target/release/liblinuxvr_viewshot_layer.so"
+SO="$RELEASE/liblinuxvr_viewshot_layer.so"
 [ -s "$SO" ] || { echo "FEHLER: $SO fehlt nach cargo build."; exit 1; }
 
-# glibc-Check: die .so läuft nur auf Systemen mit mindestens dieser glibc.
-# Auf Arch gebaut ist das meist 2.34 – passt für Ubuntu 22.04 / Mint 21+.
-if command -v objdump >/dev/null; then
-    GLIBC_MAX="$(objdump -T "$SO" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -1)"
-    echo "[Info] Layer braucht mindestens glibc $GLIBC_MAX"
-    if [ "$(printf '%s\n2.35\n' "$GLIBC_MAX" | sort -V | tail -1)" != "2.35" ]; then
-        echo "[Warn] glibc $GLIBC_MAX ist neuer als 2.35 – auf Ubuntu 22.04 / Mint 21 lädt der Layer dann nicht."
+for file in "$APPBIN" "$RELEASE/viewshot-daemon" "$SO"; do
+    NEEDS="$(objdump -T "$file" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -1)"
+    if [ "$(printf '%s\n%s\n' "$NEEDS" "$GLIBC" | sort -V | tail -1)" = "$GLIBC" ]; then
+        echo "✔ $(basename "$file") braucht glibc $NEEDS"
+    elif [ -n "${VS_NATIVE:-}" ]; then
+        echo "[Warn] $(basename "$file") braucht glibc $NEEDS – läuft nicht auf älteren Systemen, nicht veröffentlichen."
+    else
+        echo "FEHLER: $(basename "$file") braucht glibc $NEEDS, erlaubt ist höchstens $GLIBC."
+        exit 1
     fi
-fi
-if command -v objdump >/dev/null; then
-    APP_GLIBC="$(objdump -T "$APPBIN" target/release/viewshot-daemon | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -1)"
-    echo "[Info] App + Dienst brauchen mindestens glibc $APP_GLIBC"
-fi
+done
 
 # 3. AppDir: App + Layer + Manifest-Vorlage
 echo "[2/6] Erstelle AppDir..."
@@ -161,7 +178,7 @@ mkdir -p "$BUILD_DIR/usr/bin" "$SHARE/bin" "$SHARE/lib" "$SHARE/manifest" \
          "$BUILD_DIR/usr/share/applications" "$BUILD_DIR/usr/share/icons/hicolor/512x512/apps"
 install -m 755 "$APPBIN" "$SHARE/bin/$ID"                         # → install.rs detect(): AppImage-Modus
 install -m 755 "$SO" "$SHARE/lib/liblinuxvr_viewshot_layer.so"   # → paths.APPIMAGE_LAYER
-install -m 755 target/release/viewshot-daemon "$SHARE/lib/viewshot-daemon"  # → daemon.APPIMAGE_BINARY
+install -m 755 "$RELEASE/viewshot-daemon" "$SHARE/lib/viewshot-daemon"  # → daemon.APPIMAGE_BINARY
 cp manifest/linuxvr_viewshot.json.in "$SHARE/manifest/"          # → paths.MANIFEST_TEMPLATE
 cp CHANGELOG.md LICENSE README.md "$SHARE/" 2>/dev/null || true
 # find "$SHARE" -name '__pycache__' -type d -exec rm -rf {} + 2>/dev/null || true

@@ -1,8 +1,10 @@
+pub mod border;
 pub mod gpu;
 pub mod shm;
 pub mod view;
 
 use crate::config::LayerConfig;
+use border::Borders;
 use gpu::{Fail, Gpu, Handles, Source};
 use shm::Shared;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -18,6 +20,7 @@ pub struct Mirror {
     shared: Option<Arc<Shared>>,
     looked: Option<Instant>,
     gpu: Option<Gpu>,
+    borders: Arc<Borders>,
     failed: Option<u32>,
     next: Option<Instant>,
     last: Option<Instant>,
@@ -54,6 +57,7 @@ impl Default for Mirror {
             shared: None,
             looked: None,
             gpu: None,
+            borders: Arc::new(Borders::default()),
             failed: None,
             next: None,
             last: None,
@@ -125,7 +129,7 @@ impl Mirror {
     unsafe fn draw(&mut self, cfg: &LayerConfig, input: Input, now: Instant, shared: &Arc<Shared>) -> Result<bool, Fail> {
         if self.gpu.is_none() {
             let handles = input.handles.ok_or_else(|| Fail::Unsupported("kein Vulkan".into()))?;
-            self.gpu = Some(Gpu::new(handles, shared.clone())?);
+            self.gpu = Some(Gpu::new(handles, shared.clone(), self.borders.clone())?);
         }
         let (right, both) = cfg.mirror_eyes();
         let (main, side) = if right && input.right_exists { (1, 0) } else { (0, 1) };
@@ -140,11 +144,13 @@ impl Mirror {
         };
         let dt = self.last.map_or(1.0, |t| now.saturating_duration_since(t).as_secs_f32());
         self.last = Some(now);
-        let (m, s) = (&input.eyes[main], &input.eyes[if input.right_exists { side } else { main }]);
+        let crops = [self.borders.crop(0), self.borders.crop(1)];
+        let eyes = [0, 1].map(|i| input.eyes[i].cropped(crops[i]));
+        let (m, s) = (&eyes[main], &eyes[if input.right_exists { side } else { main }]);
         let push = view::push(m, s, &shot, size, &mut self.smoother, input.space, dt);
-        let shown = push.window[2] * 2.0 / (m.right - m.left).abs();
+        let shown = push.window[2] * 2.0 / (input.eyes[main].right - input.eyes[main].left).abs();
         let density = input.sources[main].rect.2 as f32 * shown / size.0 as f32;
-        let sources = [input.sources[main], input.sources[side]];
+        let sources = [main, side].map(|i| Source { crop: crops[i], ..input.sources[i] });
         let used = if both { &sources[..] } else { &sources[..1] };
         let Some(gpu) = self.gpu.as_mut() else { return Ok(false) };
         gpu.frame(used, density, &push)

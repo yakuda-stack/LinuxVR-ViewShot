@@ -3,6 +3,11 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.3.0 – 2026-12-27
+
+- **⬛ VR mirror without black bars:** some games (e.g. Cyberpunk VR) deliver a black strip at the side of the picture. ViewShot now finds it and cuts it off on its own – good for your live stream. Update the layer and restart the game first.
+- **📦 AppImage fix:** the AppImage starts on older systems again (Ubuntu 22.04 / Mint 21 and newer).
+
 ## v1.2.9 – 2026-12-24
 
 - **📺 VR mirror for streaming:** shows what you see in the headset in its own window on your PC – perfect for OBS and live streams, even if the game shows no picture on the PC. WayVR and the ViewShot panel stay out of the picture. Turn it on in *Options → VR mirror*; update the layer and restart the game first.

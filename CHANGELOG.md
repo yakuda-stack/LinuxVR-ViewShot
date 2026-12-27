@@ -1,6 +1,10 @@
 # Changelog
 
 
+## [v1.3.0] – 2026-12-27
+- **⬛ VR mirror: no more black bar (Cyberpunk VR):** some games deliver the eye picture with a black strip at the side. With *both eyes* the mirror blended into that strip, so a black bar was in the stream. The layer now finds such a strip on its own and cuts it off before the eyes are put together – with *both eyes* the other eye fills the gap, with one eye the picture gets a little narrower. Dark scenes don't count as a strip (`layer/src/mirror/border.rs`, `gpu.rs` `record` / `work`, `mod.rs` `draw`, `view.rs` `cropped`). **Needs the new layer:** update the layer once and restart the VR game
+- **📦 AppImage starts on older systems again:** the 1.2.9 AppImage needed a very new glibc. It is now built with `cargo zigbuild` against glibc 2.35, and the build stops if a program needs more (`scripts/build_appimage.sh`, `docs/appimage.md`)
+
 ## [v1.2.9] – 2026-12-24
 - **📺 VR mirror (off by default):** new tab *Options → VR mirror* – opens a window that shows what you see in the headset, made for OBS / live streams. Also works with games that show no picture on the PC. Only the game's picture is copied: WayVR, the red frame and the ViewShot panel are never in it. The game doesn't wait for the copy, and while the mirror is off nothing is copied. Vulkan games only (`layer/src/mirror/`, `app/src/mirror.rs`, `app/src/pages/options/mirror.rs`, details in `docs/parts/mirror.md`)
 - **👁 Left or right eye dominant:** left eye only, right eye only, or **both eyes with one dominant** – the dominant eye is the main picture, the other one only fills in the edge, so the picture is wider and nothing is blended half and half. Plus zoom, height and smoothing against head shake
