@@ -1,0 +1,405 @@
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { OptCard as Card, Dim, LinkButton, SendButton } from "../widgets.slint";
+
+export struct WayvrButton {
+    index: int,
+    key: string,
+    name: string,
+    action: string,
+    icon: image,
+    has-icon: bool,
+    important: bool,
+}
+
+export struct WayvrRow {
+    buttons: [WayvrButton],
+}
+
+export struct WayvrZone {
+    name: string,
+    time: string,
+}
+
+export global WayvrState {
+    in-out property <int> design;
+    in-out property <bool> installed;
+    in-out property <string> code;
+    in-out property <string> note;
+    in-out property <string> detail;
+    in-out property <bool> good;
+    in-out property <[WayvrButton]> buttons;
+    in-out property <[WayvrRow]> clock-rows;
+    in-out property <[WayvrRow]> bottom-rows;
+    in-out property <[WayvrZone]> zones;
+    in-out property <string> time;
+    in-out property <string> date;
+    in-out property <int> kind;
+    in-out property <int> index;
+    in-out property <int> last-bottom: -1;
+    in-out property <bool> asking;
+    out property <bool> replaces-important: root.kind == 1 && root.index < root.buttons.length && root.buttons[root.index].important;
+    callback install();
+    callback copy();
+    callback undo();
+    public function select(kind: int, index: int) {
+        root.kind = kind;
+        root.index = index;
+        root.asking = false;
+        root.note = "";
+    }
+    public pure function selected(kind: int, index: int) -> bool {
+        return root.kind == kind && root.index == index;
+    }
+    public pure function label(button: WayvrButton) -> string {
+        return button.name != "" ? button.name : Texts.t(button.key);
+    }
+    public pure function choice() -> string {
+        if root.kind == 1 || root.kind == 2 {
+            return Texts.t1(root.kind == 1 ? "wayvr_pick_replace" : "wayvr_pick_beside", "name", root.label(root.buttons[root.index]));
+        }
+        return Texts.t(root.kind == 3 ? "wayvr_pick_above" : root.kind == 4 ? "wayvr_pick_left" : root.kind == 5 ? "wayvr_pick_under" : "wayvr_pick_none");
+    }
+}
+
+global WatchColors {
+    out property <color> box: #012a3c;
+    out property <color> key: #0b4866;
+    out property <color> edge: #1c6c94;
+    out property <color> icon: #b4c8cc;
+    out property <color> clock: #e6f4f6;
+    out property <color> zone: #ffca53;
+}
+
+component Slot inherits Rectangle {
+    in property <bool> plus;
+    in property <bool> chosen;
+    in property <image> icon;
+    in property <bool> has-icon: true;
+    in property <string> letter;
+    callback clicked();
+    out property <bool> hover: area.has-hover;
+    width: 54px;
+    height: 54px;
+    border-radius: 9px;
+    border-width: 2px;
+    border-color: root.chosen ? #ffffff : area.has-hover ? Theme.warn : root.plus ? Theme.dim : WatchColors.edge;
+    background: root.chosen ? Theme.accent : root.plus ? transparent : WatchColors.key;
+    if root.chosen || (!root.plus && root.has-icon): Image {
+        width: 36px;
+        height: 36px;
+        source: root.chosen ? @image-url("../icons/wayvr/screen.svg") : root.icon;
+        colorize: root.chosen ? #ffffff : WatchColors.icon;
+        image-fit: contain;
+    }
+    if !root.chosen && (root.plus || !root.has-icon): Text {
+        text: root.plus ? "+" : root.letter;
+        color: area.has-hover ? Theme.warn : root.plus ? Theme.dim : WatchColors.icon;
+        font-size: 24px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component PlusSlot inherits Slot {
+    in property <int> kind;
+    in property <int> index;
+    plus: true;
+    chosen: WayvrState.selected(root.kind, root.index);
+    clicked => {
+        WayvrState.select(root.kind, root.index);
+    }
+}
+
+component ButtonRow inherits HorizontalLayout {
+    in property <WayvrRow> items;
+    in property <bool> bottom;
+    out property <string> hovered;
+    spacing: 8px;
+    alignment: start;
+    for button in root.items.buttons: HorizontalLayout {
+        spacing: 8px;
+        slot := Slot {
+            icon: button.icon;
+            has-icon: button.has-icon;
+            letter: "?";
+            chosen: WayvrState.selected(1, button.index);
+            clicked => {
+                WayvrState.select(1, button.index);
+            }
+            changed hover => {
+                root.hovered = self.hover ? WayvrState.label(button) : "";
+            }
+        }
+        if root.bottom && button.index == WayvrState.last-bottom: PlusSlot {
+            kind: 2;
+            index: button.index;
+        }
+    }
+}
+
+component Watch inherits VerticalLayout {
+    property <string> hovered;
+    spacing: 8px;
+    HorizontalLayout {
+        alignment: start;
+        PlusSlot {
+            kind: 3;
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Rectangle {
+            background: WatchColors.box;
+            border-width: 2px;
+            border-color: WatchColors.edge;
+            border-radius: 10px;
+            HorizontalLayout {
+                padding: 10px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    PlusSlot {
+                        kind: 4;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    Text {
+                        text: WayvrState.time;
+                        color: WatchColors.clock;
+                        font-size: 38px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: WayvrState.date;
+                        color: WatchColors.icon;
+                        font-size: 13px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                    }
+                    HorizontalLayout {
+                        alignment: space-around;
+                        spacing: 14px;
+                        for zone in WayvrState.zones: VerticalLayout {
+                            Text {
+                                text: zone.name;
+                                color: WatchColors.zone;
+                                font-size: 12px;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: zone.time;
+                                color: WatchColors.zone;
+                                font-size: 20px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        PlusSlot {
+                            kind: 5;
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    for line in WayvrState.clock-rows: ButtonRow {
+                        items: line;
+                        changed hovered => {
+                            root.hovered = self.hovered;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for line in WayvrState.bottom-rows: ButtonRow {
+        items: line;
+        bottom: true;
+        changed hovered => {
+            root.hovered = self.hovered;
+        }
+    }
+    Dim {
+        text: root.hovered != "" ? Texts.t1("wayvr_hover_replace", "name", root.hovered) : Texts.t("wayvr_watch_hint");
+        color: root.hovered != "" ? Theme.warn : Theme.dim;
+    }
+}
+
+component PickButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> chosen;
+    callback clicked();
+    width: label.preferred-width + 28px;
+    height: 32px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: root.chosen || area.has-hover ? Theme.accent : Theme.border;
+    background: root.chosen ? Theme.accent : Theme.button;
+    label := Text {
+        text: root.text;
+        color: root.chosen ? #ffffff : Theme.text;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component ButtonList inherits VerticalLayout {
+    spacing: 4px;
+    Dim {
+        text: Texts.t("wayvr_list_hint");
+    }
+    for button in WayvrState.buttons: Rectangle {
+        border-radius: 8px;
+        background: (WayvrState.kind == 1 || WayvrState.kind == 2) && WayvrState.index == button.index ? Theme.nav-checked : Theme.field;
+        HorizontalLayout {
+            padding: 8px;
+            padding-left: 12px;
+            spacing: 8px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: WayvrState.label(button);
+                    color: Theme.text;
+                    overflow: elide;
+                }
+                Text {
+                    text: button.action;
+                    color: Theme.dim;
+                    font-size: 12px;
+                    overflow: elide;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                PickButton {
+                    text: "⇄  " + Texts.t("wayvr_replace");
+                    chosen: WayvrState.selected(1, button.index);
+                    clicked => {
+                        WayvrState.select(1, button.index);
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                PickButton {
+                    text: "+  " + Texts.t("wayvr_beside");
+                    chosen: WayvrState.selected(2, button.index);
+                    clicked => {
+                        WayvrState.select(2, button.index);
+                    }
+                }
+            }
+        }
+    }
+    Dim {
+        text: Texts.t("wayvr_list_risk");
+    }
+}
+
+export component WayvrCard inherits Card {
+    title: "⌚  " + Texts.t("wayvr_card");
+    Dim {
+        text: Texts.t("wayvr_hint");
+    }
+    Text {
+        text: WayvrState.design == 2 ? Texts.t("wayvr_design_cubee") : WayvrState.design == 1 ? Texts.t("wayvr_design_standard") : WayvrState.buttons.length > 0 ? Texts.t1("wayvr_design_other", "n", WayvrState.buttons.length) : Texts.t("wayvr_design_unknown");
+        color: WayvrState.design == 0 ? Theme.warn : Theme.ok;
+        wrap: word-wrap;
+    }
+    if WayvrState.design != 0: Watch { }
+    if WayvrState.design == 0 && WayvrState.buttons.length > 0: ButtonList { }
+    if WayvrState.buttons.length > 0: Text {
+        text: Texts.t1(WayvrState.installed ? "wayvr_picked_now" : "wayvr_picked", "place", WayvrState.choice());
+        color: Theme.text;
+        font-weight: 600;
+        wrap: word-wrap;
+    }
+    if WayvrState.buttons.length == 0 && !WayvrState.installed: Rectangle {
+        background: Theme.field;
+        border-width: 1px;
+        border-color: Theme.border;
+        border-radius: 8px;
+        VerticalLayout {
+            padding: 10px;
+            Text {
+                text: WayvrState.code;
+                color: Theme.text;
+                font-family: "monospace";
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+    }
+    if WayvrState.asking: Text {
+        text: Texts.t1("wayvr_ask", "name", WayvrState.label(WayvrState.buttons[WayvrState.index]));
+        color: Theme.warn;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        if WayvrState.asking: SendButton {
+            text: Texts.t("wayvr_ask_yes");
+            clicked => {
+                WayvrState.asking = false;
+                WayvrState.install();
+            }
+        }
+        if WayvrState.asking: LinkButton {
+            text: Texts.t("wayvr_ask_no");
+            clicked => {
+                WayvrState.asking = false;
+            }
+        }
+        if !WayvrState.asking && WayvrState.buttons.length > 0: SendButton {
+            text: "⚙  " + Texts.t(WayvrState.installed ? "wayvr_move" : "wayvr_install");
+            enabled: WayvrState.kind != 0;
+            clicked => {
+                if WayvrState.replaces-important {
+                    WayvrState.asking = true;
+                } else {
+                    WayvrState.install();
+                }
+            }
+        }
+        if !WayvrState.asking: LinkButton {
+            text: "📋  " + Texts.t("wayvr_copy");
+            clicked => {
+                WayvrState.copy();
+            }
+        }
+        if !WayvrState.asking && WayvrState.installed: LinkButton {
+            text: "↺  " + Texts.t("wayvr_undo");
+            clicked => {
+                WayvrState.undo();
+            }
+        }
+    }
+    if WayvrState.note != "": Dim {
+        text: Texts.t1(WayvrState.note, "detail", WayvrState.detail);
+        color: WayvrState.good ? Theme.ok : Theme.bad;
+    }
+}

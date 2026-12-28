@@ -57,6 +57,9 @@ pub fn run() {
     if launch::helper_requested(&std::env::args().collect::<Vec<_>>()) {
         std::process::exit(launch::refuse_helper());
     }
+    if let Some(source) = mirror::switch::requested(&std::env::args().collect::<Vec<_>>()) {
+        std::process::exit(mirror::switch::run(source));
+    }
     if mirror::requested(&std::env::args().collect::<Vec<_>>()) {
         std::process::exit(mirror::run());
     }

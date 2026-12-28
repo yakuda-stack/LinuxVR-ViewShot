@@ -148,7 +148,11 @@ pub fn forget_window() {
 }
 
 pub fn load_token() -> String {
-    std::fs::read_to_string(token_file()).map(|t| t.trim().to_string()).unwrap_or_default()
+    load_token_from(&token_file())
+}
+
+pub fn load_token_from(file: &std::path::Path) -> String {
+    std::fs::read_to_string(file).map(|t| t.trim().to_string()).unwrap_or_default()
 }
 
 pub fn save_token(token: &str) {

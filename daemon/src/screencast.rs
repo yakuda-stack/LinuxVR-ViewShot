@@ -1,6 +1,7 @@
 use crate::portal::{self, Options, Portal, PortalError, Results, PORTAL_PATH};
 use crate::stream;
 use std::os::fd::{AsRawFd, OwnedFd, RawFd};
+use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
@@ -47,12 +48,32 @@ pub struct ScreenCast {
     portal: Option<Portal>,
     session: String,
     fd: Option<OwnedFd>,
+    token_file: PathBuf,
+    ask: bool,
     pub node: u32,
 }
 
 impl ScreenCast {
     pub fn new(stop: Arc<AtomicBool>) -> ScreenCast {
-        ScreenCast { stop, portal: None, session: String::new(), fd: None, node: 0 }
+        ScreenCast {
+            stop,
+            portal: None,
+            session: String::new(),
+            fd: None,
+            token_file: stream::token_file(),
+            ask: false,
+            node: 0,
+        }
+    }
+
+    pub fn with_token(mut self, file: PathBuf) -> ScreenCast {
+        self.token_file = file;
+        self
+    }
+
+    pub fn pick_again(mut self) -> ScreenCast {
+        self.ask = true;
+        self
     }
 
     pub fn fd(&self) -> Option<RawFd> {
@@ -72,14 +93,15 @@ impl ScreenCast {
             return Err(PortalError::Failed("keine Sitzung bekommen".into()));
         }
         let session = ObjectPath::try_from(self.session.as_str())?;
-        let select = select_options(version, &stream::load_token());
+        let token = if self.ask { String::new() } else { stream::load_token_from(&self.token_file) };
+        let select = select_options(version, &token);
         portal.request(SCREENCAST_IFACE, "SelectSources", &(&session, select), timeout, STOPPED, |_| {})?;
         let start = portal::request_options();
         let results = portal.request(SCREENCAST_IFACE, "Start", &(&session, "", start), timeout, STOPPED, |_| {})?;
         self.node = first_node_of(&results).ok_or_else(|| PortalError::Cancelled("kein Fenster gewählt".into()))?;
         let token = portal::result_text(&results, "restore_token");
         if !token.is_empty() {
-            stream::save_token(&token);
+            stream::save_token_to(&self.token_file, &token);
         }
         let reply = portal
             .call(PORTAL_PATH, SCREENCAST_IFACE, "OpenPipeWireRemote", &(&session, Options::new()))

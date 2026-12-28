@@ -3,6 +3,11 @@
 The short version of every release — what you will actually notice.
 The full details are in the changelog.
 
+## v1.3.1 – 2026-12-28
+
+- **🔀 Show viewers a desktop window:** some game menus (e.g. Cyberpunk) are missing in the VR picture. Now you can switch the mirror to a desktop window and back – OBS keeps the same source. Choose the window once in *Options → VR mirror*.
+- **⌚ Switch it from your wrist:** add a button to your WayVR watch. Click the place you want on a picture of your watch and ViewShot adds it, with undo. It lights up while viewers see the desktop. Works with the WayVR default design and Cubee's design, other designs get a list of their buttons.
+
 ## v1.3.0 – 2026-12-27
 
 - **⬛ VR mirror without black bars:** some games (e.g. Cyberpunk VR) deliver a black strip at the side of the picture. ViewShot now finds it and cuts it off on its own – good for your live stream. Update the layer and restart the game first.

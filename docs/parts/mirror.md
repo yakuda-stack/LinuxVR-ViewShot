@@ -29,6 +29,29 @@
 
 **Grenzen:** nur Vulkan, nur das 3D-Bild des Spiels (Menüs auf eigener Ebene fehlen), Flatpak-Steam ungetestet (hat evtl. ein eigenes `/dev/shm`).
 
+## 🔀 Umschalten auf ein Desktop-Fenster
+
+**Ablauf:** Knopf in der App oder `linuxvr-viewshot --mirror-switch` schreibt `vr` / `desktop` in `~/.local/state/linuxvr-viewshot/mirror_source.json`. Das Spiegel-Fenster schaut alle 0,1 s hinein. `desktop` → Fenster über das ScreenCast-Portal holen und statt des VR-Bilds zeigen. Bis das erste Desktop-Bild da ist, läuft das VR-Bild weiter. Geht etwas schief, schreibt der Spiegel selbst wieder `vr` und den Grund in die Datei; die App zeigt ihn an.
+
+| Datei | Was |
+|---|---|
+| `app/src/mirror/switch.rs` | `State` lesen/schreiben, `run` = der Befehl (Exit-Code 4 = Spiegel nicht offen), `lamp` = WayVR-Knopf leuchten lassen (`wayvrctl panel-modify watch btn_viewshot set-sticky-state 1`). |
+| `app/src/mirror/desktop.rs` | `Desktop::want` startet/stoppt den Thread, `show` = Portal öffnen, `gst-launch-1.0` starten, Bilder holen. `pipeline` skaliert auf die Spiegel-Größe mit schwarzem Rand, höchstens 60 fps. `fill` liest ein ganzes Bild und merkt spätestens nach 0,1 s, wenn gestoppt wird. `pick` = Fenster neu wählen. |
+| `daemon/src/screencast.rs` | `with_token` = eigene Datei fürs gemerkte Fenster (`mirror_token`, das Desktop-GIF behält seins), `pick_again` = immer fragen. |
+| `app/src/wayvr.rs` | `Watch::find` = was ist installiert (immer die Uhr **ohne** unseren Knopf, damit Design und Nummern gleich bleiben), `install` / `undo` = ein- und ausbauen, `Found::suggestion` = Vorauswahl. |
+| `app/src/wayvr/xml.rs` | `design_of` erkennt das Design an seinen Knöpfen. `buttons` = alle Knöpfe mit Name, Befehl, Icon und Reihe. `Target` = Platz (ersetzen, daneben, über / links / unter der Uhrzeit), `edit` = passender Text vorher/nachher. Kommentare und Vorlagen in der XML zählen nicht. |
+| `app/src/wayvr/clock.rs` | Uhrzeit und Zeitzonen fürs Bild, aus `~/.config/wayvr/config.yaml` und `conf.d/` (letzte Datei gewinnt, wie bei WayVR). Gezeigt werden nur die Zonen, die das Design benutzt. Unbekannte Zone = Ortszeit, auch wie bei WayVR. |
+| `app/src/pages/options/mirror/source.rs` | Karte „Zuschauer-Bild umschalten“. |
+| `app/src/pages/options/mirror/wayvr.rs`, `app/ui/pages/options_mirror_wayvr.slint` | Karte „Knopf in WayVR“: Uhr zum Anklicken (`Watch`) oder Liste (`ButtonList`). `kind` / `index` = gewählter Platz. Wurde die Datei seit dem Anzeigen geändert, wird nicht eingebaut, sondern neu geladen. |
+
+**Standard-Design:** Dafür gibt es keine Datei auf der Platte, es steckt im Programm `wayvr`. `built_in` liest es dort heraus – so passt es zur installierten Version. Danach liegt es als eigene `watch.xml` da; Neuerungen an der Uhr aus WayVR-Updates kommen erst nach „Rückgängig“ wieder an. Ist das Design im Programm nicht lesbar (z. B. WayVR als AppImage), wird nichts geändert.
+
+**Rückgängig:** `~/.config/linuxvr-viewshot/wayvr_button.json` merkt sich den Text vorher/nachher. Nur diese Stelle wird zurückgetauscht, andere Änderungen bleiben. Zusätzlich liegt eine Kopie neben der Datei (`watch.xml.viewshot-backup`).
+
+**Icons:** `app/ui/icons/wayvr/` aus WayVR (GPL-3.0) und Cubees Theme (Material Symbols, Apache 2.0). Ein Knopf mit unbekanntem Icon zeigt „?“.
+
+**Testdateien:** `app/tests/wayvr/standard.xml` (aus WayVR) und `cubee.xml` (aus cubee-cb/linux-vr-compat), beide GPL-3.0.
+
 ## English
 
 **Flow:** the checkbox in *Options → VR mirror* starts the app a second time with `--mirror`. That process only shows the mirror window and creates shared memory (`/dev/shm/linuxvr-viewshot-mirror-<uid>`). The layer inside the game checks every 0.5 s whether it exists. Yes → it copies pictures into it. Window closed → the layer stops.
@@ -54,6 +77,19 @@
 **Black strip:** `gpu.rs` also copies each eye picture very small (`PROBE`) behind the picture in the buffer. The thread `work` measures the strip and stores it in `Borders`; for the next picture `draw` crops the field of view (`Eye::cropped`) and the copied part (`border::cut`) by the same share. Only a straight, hard edge from black to bright counts, up to 25 %. Too dark to measure = the last value stays.
 
 **Limits:** Vulkan only, only the game's 3D picture (menus on their own layer are missing), Flatpak Steam untested (may have its own `/dev/shm`).
+
+## 🔀 Switching to a desktop window
+
+**Flow:** the app or `linuxvr-viewshot --mirror-switch` writes `vr` / `desktop` to `~/.local/state/linuxvr-viewshot/mirror_source.json`; the mirror window checks it every 0.1 s and shows the window from the ScreenCast portal instead of VR. If something fails it writes `vr` and the reason itself.
+
+| File | What |
+|---|---|
+| `app/src/mirror/switch.rs` | State file, the command (exit code 4 = mirror not open), `lamp` = light up the WayVR button. |
+| `app/src/mirror/desktop.rs` | Thread: portal → `gst-launch-1.0` → pictures. `pick` = choose the window. |
+| `daemon/src/screencast.rs` | `with_token` (own file for the chosen window), `pick_again`. |
+| `app/src/wayvr.rs`, `app/src/wayvr/xml.rs` | Detects the design, lists the buttons, adds and removes ours. The default design is read from the `wayvr` program itself. Undo only swaps back this one spot. |
+| `app/src/wayvr/clock.rs` | Time and time zones for the picture, from the WayVR config. |
+| `app/src/pages/options/mirror/wayvr.rs`, `app/ui/pages/options_mirror_wayvr.slint` | The card: clickable watch or list. |
 
 ## Shader neu übersetzen / rebuild the shader
 

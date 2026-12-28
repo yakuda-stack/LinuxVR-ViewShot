@@ -1,10 +1,13 @@
 #[allow(dead_code)]
 #[path = "../../layer/src/mirror/shm.rs"]
 mod shm;
+pub mod desktop;
+pub mod switch;
 
 use crate::renderer;
 use crate::texts;
 use crate::ui::{MirrorWindow, Texts};
+use desktop::Desktop;
 use shm::Shared;
 use slint::{ComponentHandle, Image, Rgb8Pixel, SharedPixelBuffer, Weak};
 use std::io::Read;
@@ -13,12 +16,14 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use switch::{Source, State};
 use viewshot_core::settings;
 
 pub const FLAG: &str = "--mirror";
 pub const ALREADY_OPEN: i32 = 3;
 const CHILD_ENV: &str = "VIEWSHOT_MIRROR_CHILD";
 const POLL: Duration = Duration::from_millis(2);
+const SOURCE_EVERY: Duration = Duration::from_millis(100);
 const STATUS_EVERY: Duration = Duration::from_millis(250);
 const PICTURE_STALE: Duration = Duration::from_secs(2);
 static STOP: AtomicBool = AtomicBool::new(false);
@@ -59,8 +64,11 @@ pub fn run() -> i32 {
             return 1;
         }
     };
+    switch::save(&State::only(Source::Vr));
+    switch::lamp(false);
     let shown = show(&shared);
     shared.close();
+    switch::save(&State::only(Source::Vr));
     let Err(e) = shown else { return 0 };
     eprintln!("VR mirror: {e}");
     let software = renderer::backend("software");
@@ -145,10 +153,21 @@ pub fn set_status(window: &MirrorWindow, status: u32) {
 fn read(window: Weak<MirrorWindow>, shared: Arc<Shared>, running: Arc<AtomicBool>) {
     let busy = Arc::new(AtomicBool::new(false));
     let (mut seq, mut last, mut checked) = (0, None::<Instant>, None::<Instant>);
+    let (mut desktop, mut asked) = (Desktop::new(window.clone()), None::<Instant>);
     while running.load(Ordering::Acquire) {
         shared.beat();
         if STOP.swap(false, Ordering::AcqRel) {
             quit();
+        }
+        if asked.is_none_or(|t| t.elapsed() >= SOURCE_EVERY) {
+            asked = Some(Instant::now());
+            desktop.clean_up();
+            desktop.want(switch::load().source);
+        }
+        if desktop.showing() {
+            last = Some(Instant::now());
+            std::thread::sleep(POLL);
+            continue;
         }
         if !busy.load(Ordering::Acquire) {
             let picture = shared.read(&mut seq, |w, h, px| SharedPixelBuffer::<Rgb8Pixel>::clone_from_slice(px, w, h));
@@ -181,6 +200,7 @@ fn read(window: Weak<MirrorWindow>, shared: Arc<Shared>, running: Arc<AtomicBool
         }
         std::thread::sleep(POLL);
     }
+    desktop.finish();
 }
 
 #[cfg(test)]

@@ -1,3 +1,6 @@
+pub mod source;
+pub mod wayvr;
+
 use super::shot::layer;
 use crate::mirror;
 use crate::texts;
@@ -23,6 +26,8 @@ pub fn setup(window: &AppWindow) {
     let watcher = layer::Watcher::new(vec![settings::layer_file()]);
     apply(window, &layer::load());
     connect(window, &watcher);
+    source::setup(window);
+    wayvr::setup(window);
     let weak = window.as_weak();
     WATCH.with(|t| {
         watcher.start(t, move || {

@@ -1,8 +1,9 @@
 import { ComboBox } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Texts } from "../texts.slint";
-import { OptCard as Card, Dim, LinkButton, CheckBox } from "../widgets.slint";
+import { OptCard as Card, Dim, LinkButton, TabButton, CheckBox } from "../widgets.slint";
 import { RowLabel, SliderRow } from "options_shot_vr_widgets.slint";
+import { WayvrCard } from "options_mirror_wayvr.slint";
 
 export global OptionsMirrorState {
     in-out property <bool> open;
@@ -14,12 +15,19 @@ export global OptionsMirrorState {
     in-out property <float> smooth;
     in-out property <int> size: 1;
     in-out property <int> fps: 1;
+    in-out property <bool> desktop;
+    in-out property <bool> window;
+    in-out property <bool> picking;
+    in-out property <string> source-note;
+    in-out property <string> source-detail;
     callback toggled(bool);
     callback changed-bool(string, bool);
     callback changed-int(string, int);
     callback changed-choice(string, int);
     callback reset-picture();
     callback reset-quality();
+    callback show-desktop(bool);
+    callback pick-window();
 }
 
 component SwitchCard inherits Card {
@@ -53,6 +61,62 @@ component SwitchCard inherits Card {
     }
     Dim {
         text: Texts.t("mirror_only_hint");
+    }
+}
+
+component SourceCard inherits Card {
+    title: "🔀  " + Texts.t("mirror_source");
+    Dim {
+        text: Texts.t("mirror_source_hint");
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        RowLabel {
+            text: Texts.t("mirror_source_shows");
+        }
+        TabButton {
+            text: "🥽  " + Texts.t("mirror_source_vr");
+            checked: !OptionsMirrorState.desktop;
+            clicked => {
+                OptionsMirrorState.show-desktop(false);
+            }
+        }
+        TabButton {
+            text: "🖥  " + Texts.t("mirror_source_desktop");
+            checked: OptionsMirrorState.desktop;
+            clicked => {
+                OptionsMirrorState.show-desktop(true);
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        RowLabel {
+            text: Texts.t("mirror_source_window");
+        }
+        LinkButton {
+            text: Texts.t("mirror_source_pick");
+            enabled: !OptionsMirrorState.picking;
+            clicked => {
+                OptionsMirrorState.pick-window();
+            }
+        }
+        Text {
+            text: OptionsMirrorState.window ? "✓  " + Texts.t("mirror_source_picked") : Texts.t("mirror_source_none");
+            color: OptionsMirrorState.window ? Theme.ok : Theme.dim;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+    if OptionsMirrorState.source-note != "": Dim {
+        text: Texts.t1(OptionsMirrorState.source-note, "detail", OptionsMirrorState.source-detail);
+        color: Theme.bad;
+    }
+    Dim {
+        text: Texts.t("mirror_source_tip");
     }
 }
 
@@ -185,6 +249,8 @@ component QualityCard inherits Card {
 export component OptionsMirror inherits VerticalLayout {
     spacing: 12px;
     SwitchCard { }
+    SourceCard { }
+    WayvrCard { }
     PictureCard { }
     QualityCard { }
 }

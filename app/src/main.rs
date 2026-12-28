@@ -13,6 +13,7 @@ mod theme;
 mod tour;
 mod tutorial;
 mod ui;
+mod wayvr;
 mod welcome;
 
 fn main() {
